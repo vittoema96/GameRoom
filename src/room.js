@@ -7,7 +7,7 @@ import { defaults } from './settings.js';
  * Versione delle viste, delle azioni e dello stato salvato, da aumentare insieme a quella di public/room.js quando
  * cambiano. Chi ha la pagina vecchia aperta viene avvisato, e le partite salvate con un'altra versione si chiudono.
  */
-export const PROTOCOL = 17;
+export const PROTOCOL = 23;
 
 export const MAX_PLAYERS = 20;
 export const MAX_NAME = 14;
@@ -21,8 +21,6 @@ const LOBBY_KICK_MS = 10 * 60_000;
 const COLORS = 20;
 const FIRST_COLORS = 10;
 const LOG_SIZE = 200;
-/** Quanto vale il primo posto di ogni gioco nella classifica totale. */
-const TOP_POINTS = 1000;
 
 const BOT_NAMES = [
   'Rocky', 'Tyson', 'Carnera', 'Benvenuti', 'Foreman', 'Frazier', 'Holyfield', 'Marciano', 'Creed', 'Drago',
@@ -53,8 +51,8 @@ export class Room {
     this.names = {};
     /** Il colore di ognuno, da 0 a COLORS - 1: tra chi è in stanza non ce ne sono due uguali. */
     this.colors = {};
-    /** Id dei giochi scelti dall'host, in ordine. */
-    this.playlist = Object.keys(games).slice(0, 1);
+    /** Id dei giochi scelti dall'host, in ordine: all'inizio nessuno. */
+    this.playlist = [];
     this.settings = Object.fromEntries(Object.entries(games).map(([id, G]) => [id, defaults(G.SETTINGS)]));
     /** Con la votazione la scaletta la decidono i voti: ballots ha i giochi scelti da ognuno, per id del giocatore. */
     this.voting = false;
@@ -345,14 +343,10 @@ export class Room {
     this.event('Classifica totale');
   }
 
-  /** In ogni gioco il primo prende TOP_POINTS e gli altri in proporzione, così i giochi pesano tutti uguale. */
+  /** La somma dei punti dei singoli giochi, così come sono: l'equilibrio tra un gioco e l'altro sta nei loro punti. */
   #totals() {
-    const scaled = this.played.map(({ points }) => {
-      const best = Math.max(...Object.values(points));
-      return id => (best > 0 ? Math.round((TOP_POINTS * (points[id] ?? 0)) / best) : 0);
-    });
     const rows = this.players.map(({ id, name }) => {
-      const each = scaled.map(score => score(id));
+      const each = this.played.map(({ points }) => points[id] ?? 0);
       return { id, name, points: each.reduce((a, b) => a + b, 0), each };
     });
     return { games: this.played.map(p => this.#games[p.game].INFO.name), rows: rows.sort((a, b) => b.points - a.points) };

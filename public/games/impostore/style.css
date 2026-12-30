@@ -1,0 +1,127 @@
+/* Impostore, e i pezzi in comune con Falso d'Autore (imp-). */
+
+@font-face { font-family: Alfa; src: url(/vendor/alfa-slab-one.woff2) format('woff2'); font-display: block; }
+
+[data-skin=impostore] {
+  --mat: #a3202f;
+  --mat-deep: #931a29;
+  --ink: #fff0d9;
+  --paper: #6d0f1c;
+  --red: #ffb03a;
+  --blue: #ffd9b0;
+  --good: #1f7a4d;
+  --display: Alfa, Rockwell, serif;
+  --pattern: radial-gradient(circle at 50% 0, transparent 62%, var(--mat-deep) 63% 72%, transparent 73%) 0 0 / 44px 26px, var(--mat);
+}
+[data-skin=impostore] .logo { font-size: min(13vw, 56px); text-shadow: .05em .06em 0 var(--paper); }
+
+/* ---------- la pecora che non è una pecora */
+
+.wolf { display: block; overflow: visible; }
+.wolf .wool, .wolf .tuft { fill: #fff6e6; }
+.wolf .outline { fill: #2b0a10; stroke: #2b0a10; stroke-width: 11; }
+.wolf .leg { fill: none; stroke: #2b0a10; stroke-width: 13; stroke-linecap: round; }
+.wolf .fur { fill: #7b8394; }
+.wolf .inner { fill: #f3a3a3; }
+.wolf .eye { fill: #ffd23f; }
+.wolf .mouth { fill: #5c0f1b; }
+.wolf .tooth { fill: #fff; }
+.wolf .face { fill: #f1c79f; }
+.wolf .ink { fill: #2b0a10; }
+.wolf :is(.fur, .face, .tuft, .eye, .mouth) { stroke: #2b0a10; stroke-width: 5; stroke-linejoin: round; }
+.wolf :is(.eye, .mouth) { stroke-width: 3.5; }
+.wolf .line { fill: none; stroke: #2b0a10; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.wolf .mask { transform-box: fill-box; transform-origin: 80% 20%; animation: imp-mask 5s infinite cubic-bezier(.4, 0, .2, 1); }
+.wolf .beast { transform-box: fill-box; transform-origin: 50% 90%; animation: imp-grin 5s infinite; }
+@keyframes imp-mask { 0%, 38% { transform: none; } 41% { transform: rotate(-4deg); } 44% { transform: rotate(3deg); } 52%, 82% { transform: translate(14px, -66px) rotate(24deg); } 90%, 100% { transform: none; } }
+@keyframes imp-grin { 0%, 56%, 80%, 100% { transform: none; } 62%, 70% { transform: scale(1.07); } 66%, 74% { transform: scale(1.02); } }
+
+/* ---------- in testa a ogni schermata */
+
+.imp-next { margin-top: -4px; font-size: 14px; font-weight: 600; opacity: .85; }
+.imp-stakes { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; font-weight: 700; }
+.imp-stakes span { padding: 3px 10px; border: 1.5px solid currentColor; border-radius: 99px; }
+.imp-peek { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; border: 2px dashed var(--ink); background: none; text-align: left; }
+.imp-peek small { flex: none; font-size: 13px; font-weight: 600; }
+.imp-peek b { min-width: 0; font-size: 14px; text-align: right; overflow-wrap: anywhere; }
+.imp-peek.open { border-style: solid; color: var(--mat); background: var(--ink); }
+.imp-peek.open b { font: 400 18px/1.15 var(--display); text-transform: uppercase; }
+.imp-watching { padding: 8px 12px; border-radius: 10px; font-weight: 700; text-align: center; background: var(--paper); }
+
+/* ---------- la carta con la propria parola */
+
+.imp-count { font: 400 20px/1.2 var(--display); text-align: center; }
+.imp-card { flex: 1; min-height: 210px; max-height: 380px; display: grid; place-items: center; padding: 22px 18px; border-radius: 20px; text-align: center; color: var(--ink); background: repeating-linear-gradient(45deg, var(--paper) 0 12px, var(--mat-deep) 12px 24px); box-shadow: inset 0 0 0 6px var(--ink); }
+.imp-card.open { color: var(--mat); background: var(--ink); }
+.imp-front { display: grid; gap: 6px; padding: 14px 20px; border-radius: 14px; color: var(--mat); background: var(--ink); }
+.imp-front b { font: 400 22px/1.15 var(--display); }
+.imp-secret { display: grid; justify-items: center; gap: 8px; }
+.imp-secret small { font-size: 15px; font-weight: 700; }
+.imp-secret strong { max-width: 100%; font: 400 34px/1.1 var(--display); text-transform: uppercase; overflow-wrap: anywhere; text-wrap: balance; }
+.imp-secret p { font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.imp-badge { padding: 7px 16px 8px; border-radius: 10px; font: 400 22px/1.1 var(--display); color: var(--ink); background: var(--mat); transform: rotate(-2deg); }
+
+/* ---------- parole dette */
+
+.imp-field { display: grid; gap: 8px; }
+.imp-field label { margin-bottom: -4px; }
+.imp-field input:disabled { opacity: .6; }
+.imp-board { list-style: none; padding: 0 0 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.imp-board li { display: grid; align-content: start; justify-items: start; gap: 4px; padding: 8px 10px; border-radius: 12px; background: var(--paper); }
+.imp-board .who { font-size: 12px; padding: 0 7px; border-radius: 6px; }
+.imp-board .gone { opacity: .55; }
+.imp-board .gone .who { text-decoration: line-through; }
+.imp-words { display: grid; gap: 1px; min-width: 0; max-width: 100%; }
+.imp-words i { font-style: normal; font-size: 17px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.imp-words .none { font-weight: 500; opacity: .7; }
+.imp-writing { padding: 8px 0; font-weight: 600; text-align: center; }
+.imp-dots i { display: inline-block; width: 5px; height: 5px; margin-left: 4px; border-radius: 50%; background: currentColor; animation: imp-dot 1.2s infinite; }
+.imp-dots i:nth-child(2) { animation-delay: .2s; } .imp-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes imp-dot { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-6px); } }
+
+/* ---------- voto: titolo e tempo restano in vista */
+
+.imp-top { position: sticky; top: 0; z-index: 2; margin: calc(-1 * max(12px, env(safe-area-inset-top))) -16px 0; padding: max(12px, env(safe-area-inset-top)) 16px 4px; background: var(--mat); }
+.imp-top .hint { padding: 6px 0 2px; font-size: 15px; text-align: center; }
+.imp-suspects { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 9px; padding: 2px 0 8px; }
+.imp-suspect { display: grid; align-content: start; gap: 4px; min-height: 52px; padding: 9px 12px; border-radius: 12px; text-align: left; background: var(--who); }
+.imp-suspect > b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; }
+.imp-suspect small { font-weight: 600; }
+.imp-suspect:disabled { opacity: .5; }
+.imp-suspect[aria-pressed=true] { opacity: 1; box-shadow: 0 0 0 5px var(--ink); }
+.imp-suspect[aria-pressed=true]::after { content: '✓'; position: absolute; right: 10px; top: 6px; font-size: 18px; font-weight: 900; }
+
+/* ---------- verdetto */
+
+.imp-tally { list-style: none; padding: 0; display: grid; gap: 7px; }
+.imp-tally li { padding: 8px 12px; border-radius: 12px; background: var(--paper); animation: imp-in .35s both; }
+.imp-tally .top { box-shadow: inset 0 0 0 3px var(--ink); }
+.imp-tally div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.imp-tally .who { font-size: 14px; }
+.imp-tally small { display: block; margin-top: 3px; font-size: 13px; line-height: 1.3; }
+@keyframes imp-in { from { opacity: 0; transform: translateY(14px); } }
+.imp-out { margin: auto 0; display: grid; justify-items: center; gap: 12px; padding: 14px 0; text-align: center; font-weight: 700; }
+.imp-out h1 { max-width: 100%; padding: 8px 20px 10px; border-radius: 14px; font-size: 32px; overflow-wrap: anywhere; }
+.imp-stamp { padding: 9px 20px 10px; border-radius: 12px; font: 400 25px/1.1 var(--display); color: #fff; background: #37414f; transform: rotate(-3deg); animation: imp-stamp .4s cubic-bezier(.2, 1.4, .4, 1); }
+.imp-stamp.caught { background: var(--good); }
+@keyframes imp-stamp { from { transform: scale(2.6) rotate(-14deg); opacity: 0; } }
+.imp-hint { font-weight: 600; }
+.imp-hint b { text-transform: uppercase; }
+
+/* ---------- risultato */
+
+.imp-winner { font-size: 27px; text-align: center; }
+.imp-secret.told { gap: 3px; padding: 12px 16px 14px; border-radius: 16px; color: var(--mat); background: var(--ink); text-align: center; }
+.imp-culprits { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; font-weight: 700; }
+.imp-try { text-align: center; font-weight: 600; }
+.imp-rest { font-size: 13px; font-weight: 600; }
+.imp-gain { align-self: center; text-align: center; padding: 7px 18px 8px; border-radius: 10px; font: 400 19px/1.1 var(--display); color: var(--mat); background: var(--ink); }
+.imp-gain.none { color: var(--ink); background: none; }
+.imp-result .hint { padding-top: 0; text-align: center; }
+:is([data-game=impostore], [data-game=falso]) .final h1 { align-self: center; font-size: 34px; }
+
+@media (max-height: 640px) {
+  .imp-card { min-height: 170px; padding: 14px; }
+  .imp-secret strong { font-size: 27px; }
+  .imp-peek { min-height: 44px; }
+}

@@ -19,6 +19,8 @@ const ICONS = {
   undo: '<path d="M9 5L4 10l5 5"/><path d="M4 10h10a5 5 0 010 10h-3"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
   plus: '<path d="M12 4v16M4 12h16"/>',
+  sound: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9c1.5 2 1.5 4 0 6M18.5 6.5c3 3.5 3 7.5 0 11"/>',
+  mute: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>',
   speech: '<path d="M4 5h16v11h-9l-5 4v-4H4z"/>',
   crown: '<path d="M4 18h16l1-11-5 4-4-7-4 7-5-4z"/>',
   up: '<path d="M12 20V5M5 12l7-7 7 7"/>',

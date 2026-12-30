@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { doodle, DOODLES, SLOGANS } from '../src/games/tko/content.js';
 import { GameError } from '../src/errors.js';
-import { LOOK_MS, PODIUM_MS, REVEAL_MS, SUSPENSE_MS, VERDICT_MS } from '../src/games/tko/game.js';
+import { LOOK_MS, PODIUM_MS, POINTS, REVEAL_MS, SUSPENSE_MS, VERDICT_MS } from '../src/games/tko/game.js';
 import { Room } from '../src/room.js';
 import { isBlank } from '../src/sheet.js';
 import { seeded } from './seeded.js';
@@ -17,6 +17,7 @@ let people;
 function reset(seed = 42) {
   now = 1_000_000;
   room = new Room('TEST', () => now, seeded(seed));
+  room.playlist = ['tko'];
   people = [];
 }
 
@@ -81,7 +82,7 @@ test("solo l'host avvia, vede e cambia le impostazioni", () => {
   const estimate = () => view().games[0].estimateMs;
   const before = estimate();
   room.changeSetting(host(), 'tko', 'VOTE_SECONDS', 60);
-  assert.equal(estimate(), before + 2 * 2 * 40_000);
+  assert.equal(estimate(), before + (2 * 2 + 3) * 40_000);
   refused(() => room.changeSetting(host(), 'tko', 'constructor', 1));
   refused(() => room.resetSettings(people[1], 'tko'));
   room.resetSettings(host(), 'tko');
@@ -316,7 +317,7 @@ test('la parità va alla monetina', () => {
   assert.equal(room.game.phase, 'LOOK');
 });
 
-test('ogni voto dà punti a chi ha composto, disegnato e scritto, e i titoli a chi ha composto', () => {
+test('ogni maglietta paga in base ai voti presi in media, e i titoli vanno a chi ha composto', () => {
   join(3);
   oneRound();
   start(host());
@@ -326,18 +327,26 @@ test('ogni voto dà punti a chi ha composto, disegnato e scritto, e i titoli a c
   room.debugJump('LOOK');
   const shirts = Object.fromEntries(room.game.shirts.map(s => [s.id, s]));
   const expected = Object.fromEntries(people.map(p => [p.id, 0]));
-  const give = (id, points) => { if (id) expected[id] += points; };
+  // Con un round solo tutto vale il doppio.
+  const give = (id, points) => { if (id) expected[id] += Math.round(points * 2 / 10) * 10; };
+  const shares = {};
   for (let k = 1; k <= 2; k++) {
     room.debugSkip();
-    const { red } = view().match;
-    for (const p of people) room.game.vote(p, k, 0);
-    give(shirts[red.id].maker, 300);
-    give(authorOf(red.drawing), 150);
-    give(shirts[red.id].slogan.author, 150);
+    const { red, blue } = view().match;
+    // Il primo incontro finisce 3-0, il secondo 2-1.
+    people.forEach((p, n) => room.game.vote(p, k, k === 2 && n === 0 ? 1 : 0));
+    (shares[red.id] ??= []).push(k === 1 ? 1 : 2 / 3);
+    (shares[blue.id] ??= []).push(k === 1 ? 0 : 1 / 3);
     room.debugSkip();
   }
-  give(shirts[ranking()[0].id].maker, 500);
-  give(shirts[result().streak].maker, 500);
+  for (const [id, all] of Object.entries(shares)) {
+    const part = all.reduce((a, b) => a + b) / all.length;
+    give(shirts[id].maker, POINTS.maker * part);
+    give(authorOf(shirts[id].drawing), POINTS.artist * part);
+    give(shirts[id].slogan.author, POINTS.writer * part);
+  }
+  give(shirts[ranking()[0].id].maker, POINTS.title);
+  give(shirts[result().streak].maker, POINTS.title);
   const { standings } = view();
   assert.deepEqual(Object.fromEntries(standings.map(s => [s.id, s.points])), expected);
   assert.ok(standings.every((s, k) => !k || s.points <= standings[k - 1].points));
@@ -422,6 +431,57 @@ for (const count of [3, 5, 20]) {
     assert.deepEqual(view().results.map(r => r.round), [1, 2]);
   });
 }
+
+/** Gioca i due round, col primo che finisce in doppietta, e si ferma prima della finale. */
+function toFinals() {
+  begin(3, 'LOOK');
+  while (view().next !== 'FINALS') {
+    if (view().phase === 'VOTE') {
+      const { match } = view();
+      for (const p of people) room.game.vote(p, match.index, view().gameRound === 1 && match.index > 1 ? match.streaks.findIndex(n => n > 0) : 0);
+    }
+    room.debugSkip();
+  }
+}
+
+test('la finale: due semifinali incrociate, poi 800 punti a chi ha composto la campionessa', () => {
+  toFinals();
+  const { results, semifinals } = view();
+  assert.equal(results.length, 2);
+  assert.equal(new Set(semifinals.flat().map(s => s.id)).size, 4);
+  for (const [k, { ranking: all, streak }] of results.entries()) {
+    const ids = semifinals.map(pair => pair[k === 0 ? 0 : 1].id);
+    // Il primo round fornisce l'ultima rimasta alla prima semifinale, il secondo alla seconda.
+    const [last, second] = k === 0 ? [semifinals[0][0], semifinals[1][1]] : [semifinals[1][0], semifinals[0][1]];
+    assert.equal(last.id, all[0].id, `round ${ids}`);
+    assert.equal(second.id, streak === last.id ? all[1].id : streak);
+  }
+  const won = [];
+  for (let k = 1; k <= 3; k++) {
+    room.debugSkip();
+    const { match } = view();
+    assert.equal(match.stage, k < 3 ? 'semifinal' : 'final');
+    assert.deepEqual([match.index, match.total, match.streaks], [k, 3, [0, 0]]);
+    if (k === 3) assert.deepEqual([match.red.id, match.blue.id], won);
+    room.debugSkip();
+    for (const p of people) room.game.vote(p, k, 1);
+    won.push(match.blue.id);
+  }
+  const points = () => Object.fromEntries(room.game.standings().map(s => [people.find(p => p.id === s.id).name, s.points]));
+  const before = points();
+  room.debugSkip();
+  assert.equal(room.game.phase, 'FINAL');
+  const { champion } = view();
+  assert.equal(champion.id, won[2]);
+  // In finale i voti decidono solo chi vince.
+  const expected = { ...before, [champion.maker]: before[champion.maker] + POINTS.champion };
+  assert.deepEqual(points(), expected);
+});
+
+test('con un round solo niente finale', () => {
+  tournament(0, 0);
+  assert.equal(view().champion, null);
+});
 
 test('si arriva in fondo anche se nessuno disegna e scrive', () => {
   join(3);
@@ -518,6 +578,7 @@ test('una partita salvata e riaperta a ogni passo finisce come quella mai interr
     let game = new Room('TEST', () => time, rnd);
     const token = game.join('Vi').token;
     game.addBots(game.auth(token), 4);
+    game.choose(game.auth(token), ['tko']);
     game.start(game.auth(token));
     const views = [];
     while (game.game.phase !== 'FINAL') {

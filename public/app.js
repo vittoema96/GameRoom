@@ -192,8 +192,8 @@ function totalScreen() {
   const wait = h('p.hint');
   return {
     el: h('section.overall', {}, h('p.title', {}, 'Classifica totale'), h('div.podium', {}, winners.map(name => tint(h('h1', {}, name), name))),
-      ranking(rows, r => games.map((name, k) => `${name} ${r.each[k]}`).join(' · ')),
-      h('p.hint', {}, 'In ogni gioco il primo prende 1000 punti, gli altri in proporzione.'),
+      ranking(rows, r => games.map((name, k) => `${name} ${r.each[k].toLocaleString('it-IT', { useGrouping: 'always' })}`).join(' · ')),
+      h('p.hint', {}, 'La somma dei punti di tutti i giochi.'),
       h('footer', {}, back, wait, h('button.link', { type: 'button', onclick: leave }, 'Esci dalla stanza'))),
     update() {
       back.hidden = !isHost();
@@ -356,11 +356,12 @@ function gamesPanel() {
     shownGames.forEach(paintCard);
     place(line, lined.map(g => rows.get(g.id).row));
     place(posters, shownGames.map(g => cards.get(g.id).el));
-    othersTitle.hidden = !arranging || !shownGames.length;
+    othersTitle.hidden = !lined.length || !shownGames.length;
     const total = lined.reduce((sum, g) => sum + g.estimateMs, 0);
-    title.textContent = view.voting ? 'A cosa volete giocare?' : lined.length > 1 ? `In scaletta, circa ${minutes(total)} min` : 'Si gioca a';
+    title.textContent = view.voting ? 'A cosa volete giocare?' : lined.length > 1 ? `In scaletta, circa ${minutes(total)} min`
+      : arranging && !lined.length ? 'Scegli i giochi' : 'Si gioca a';
     note.textContent = view.voting ? standing()
-      : !arranging ? '' : lined.length > 1 ? 'Trascina i giochi per cambiare ordine.' : lined.length ? '' : 'Aggiungi almeno un gioco.';
+      : !arranging ? '' : lined.length > 1 ? 'Trascina i giochi per cambiare ordine.' : '';
     note.hidden = !note.textContent;
   };
   const standing = () => {

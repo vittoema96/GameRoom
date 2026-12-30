@@ -31,6 +31,7 @@ test('i messaggi malformati si rifiutano senza rompere la stanza', () => {
     { type: 'ballot', games: ['tko'] }, { type: 'nextGame', from: 0 }, { type: 'lobby' }]);
   assert.throws(() => room.debug({ type: 'jump', phase: 1 }), GameError);
   room.addBots(me, 2);
+  room.choose(me, ['tko']);
   room.start(me);
   room.debugSkip();
   refused([{}, { type: 'x' }, { type: 'start' }, { type: 'choose', games: [] }, { type: 'draw', round: 1 }, { type: 'draw', round: 1, strokes: [1] },

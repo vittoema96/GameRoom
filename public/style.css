@@ -70,6 +70,7 @@ button:disabled { cursor: default; }
 .small { min-height: 44px; font-size: 15px; }
 .square { flex: none; width: 60px; min-height: 60px; padding: 0; display: grid; place-items: center; }
 .link { min-height: 44px; background: none; text-decoration: underline; text-underline-offset: 3px; }
+.sound { text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 auto; }
 
 input, textarea, select { width: 100%; min-height: 54px; padding: 12px 14px; font-size: 18px; font-weight: 600; background: var(--paper); }
 textarea { resize: none; display: block; }
@@ -130,7 +131,7 @@ span.who { display: inline-block; max-width: 100%; padding: 1px 9px; border-radi
 
 /* ---------- classifica dei giocatori */
 
-.ranking { list-style: none; padding: 0; display: grid; gap: 6px; text-align: left; }
+.ranking { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; text-align: left; }
 .ranking li { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 5px 14px 5px 10px; border-radius: 10px; background: var(--paper); }
 .ranking i { flex: none; width: 26px; font: 400 18px/1 var(--display); text-align: center; }
 .ranking li > div { flex: 1; min-width: 0; line-height: 1.25; }

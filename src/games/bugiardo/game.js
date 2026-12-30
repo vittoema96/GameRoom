@@ -1,21 +1,29 @@
 import { GameError } from '../../errors.js';
 import { Game } from '../../game.js';
 import { integer, tidy } from '../../input.js';
+import { MAX_POINTS, tens } from '../../points.js';
 import { shuffle } from '../../random.js';
 import { setting } from '../../settings.js';
 import { guessed, same } from './answers.js';
 import { FACTS } from './facts.js';
 
 export const MAX_LENGTH = 30;
-/** Punti di chi sceglie la verità, e di chi ha scritto una bugia per ogni persona che ci casca. */
-export const TRUTH_POINTS = 500;
-export const LIE_POINTS = 250;
+/** Una bugia dà punti al massimo per queste persone ingannate: senza limite, in tanti una sola frase deciderebbe la partita. */
+export const MAX_FOOLED = 2;
+
+/**
+ * Punti in una partita di rounds frasi: truth a chi sceglie la verità, lie a chi ha scritto una bugia, per ogni persona che ci
+ * casca. La verità vale quanto una bugia riuscita del tutto.
+ */
+export const stakesFor = rounds => ({ truth: tens(MAX_POINTS / 2 / rounds), lie: tens(MAX_POINTS / 2 / MAX_FOOLED / rounds) });
 /** Le risposte tra cui scegliere sono almeno queste: se mancano si aggiungono bugie di riserva, che non danno punti. */
 export const MIN_OPTIONS = 5;
+/** Fino a qui le bugie si svelano una alla volta. Se sono di più, quelle scelte da una persona sola si svelano insieme. */
+export const MAX_LIES = 6;
 
 /**
  * Bugiardo. Ogni frase: WRITE (tutti completano una curiosità vera con una bugia), VOTE (tutti cercano la verità),
- * REVEAL, una volta per ogni bugia che ha ingannato qualcuno e per ultima la verità.
+ * REVEAL, una volta per ogni bugia che ha ingannato qualcuno (o per un gruppo, se sono tante) e per ultima la verità. Quello che è già svelato resta a vista.
  */
 export class Bugiardo extends Game {
   static INFO = { name: 'Bugiardo', tagline: 'La verità è la più assurda', minPlayers: 3, maxPlayers: 20 };
@@ -34,7 +42,7 @@ export class Bugiardo extends Game {
 
   /** In media inganna qualcuno circa una bugia ogni due giocatori. */
   static estimateMs(s, n) {
-    return 1000 * s.ROUNDS * (s.WRITE_SECONDS + s.VOTE_SECONDS + Math.ceil(n / 2) * s.LIE_SECONDS + s.TRUTH_SECONDS);
+    return 1000 * s.ROUNDS * (s.WRITE_SECONDS + s.VOTE_SECONDS + Math.min(MAX_LIES, Math.ceil(n / 2)) * s.LIE_SECONDS + s.TRUTH_SECONDS);
   }
 
   constructor(room, settings) {
@@ -51,12 +59,18 @@ export class Bugiardo extends Game {
     this.options = [];
     /** La posizione in options scelta da ognuno, per id. */
     this.votes = {};
-    /** Posizioni in options nell'ordine in cui si svelano, e a che punto si è. */
+    /** Gruppi di posizioni in options, nell'ordine in cui si svelano, e a che punto si è. */
     this.reveals = [];
     this.step = 0;
     this.points = {};
     /** Punti fatti da ognuno con questa frase. */
     this.gains = {};
+  }
+
+  /** Quanto prende chi ha scelto o scritto questa risposta, se l'hanno scelta voters persone. */
+  #worth(truth, voters) {
+    const stakes = stakesFor(this.settings.ROUNDS);
+    return truth ? stakes.truth : stakes.lie * Math.min(MAX_FOOLED, voters);
   }
 
   get fact() { return FACTS[this.asked.at(-1)]; }
@@ -162,18 +176,21 @@ export class Bugiardo extends Game {
     };
     this.options.forEach(({ authors, truth }, k) => {
       const voters = this.#votersOf(k);
-      if (truth) for (const id of voters) gain(id, TRUTH_POINTS);
-      else if (voters.length) for (const id of authors) gain(id, LIE_POINTS * voters.length);
+      if (truth) for (const id of voters) gain(id, this.#worth(true));
+      else if (voters.length) for (const id of authors) gain(id, this.#worth(false, voters.length));
     });
     // Prima le bugie che hanno ingannato meno persone, così si finisce con la migliore e poi con la verità.
     const fooled = [...this.options.keys()].filter(k => !this.options[k].truth && this.#votersOf(k).length);
-    this.reveals = [...fooled.sort((a, b) => this.#votersOf(a).length - this.#votersOf(b).length), this.options.findIndex(o => o.truth)];
+    const single = fooled.length > MAX_LIES ? fooled.filter(k => this.#votersOf(k).length === 1) : [];
+    const others = fooled.filter(k => !single.includes(k)).sort((a, b) => this.#votersOf(a).length - this.#votersOf(b).length);
+    this.reveals = [...(single.length ? [single] : []), ...others.map(k => [k]), [this.options.findIndex(o => o.truth)]];
   }
 
   #reveal(step) {
     this.step = step;
-    const { truth } = this.options[this.reveals[step]];
-    this.enter('REVEAL', 1000 * (truth ? this.settings.TRUTH_SECONDS : this.settings.LIE_SECONDS));
+    const group = this.reveals[step];
+    const { LIE_SECONDS, TRUTH_SECONDS } = this.settings;
+    this.enter('REVEAL', 1000 * (this.options[group[0]].truth ? TRUTH_SECONDS : group.length > 1 ? 2 * LIE_SECONDS : LIE_SECONDS));
   }
 
   standings() {
@@ -226,12 +243,19 @@ export class Bugiardo extends Game {
     return Object.assign(v, this.#revealed(me));
   }
 
+  /** Tutte le risposte, nell'ordine in cui si sono scelte: di quelle ancora da svelare si vede solo il testo. */
   #revealed(me) {
-    const option = this.reveals[this.step];
-    const { text, authors, truth } = this.options[option];
+    const current = this.reveals[this.step];
+    const { truth } = this.options[current[0]];
     const names = ids => ids.map(id => this.nameOf(id));
-    const v = { step: this.step, option: text, truth, voters: names(this.#votersOf(option)), authors: names(authors) };
-    v.points = truth ? TRUTH_POINTS : LIE_POINTS * v.voters.length;
+    const board = this.options.map(({ text, authors, truth: real }, k) => {
+      const row = { text, mine: authors.includes(me.id) };
+      // Con la verità si scoprono anche le bugie che non hanno ingannato nessuno.
+      if (!truth && !this.reveals.slice(0, this.step + 1).flat().includes(k)) return row;
+      const voters = names(this.#votersOf(k));
+      return Object.assign(row, { truth: real, voters, authors: names(authors), points: this.#worth(real, voters.length) });
+    });
+    const v = { step: this.step, current, board };
     if (truth) Object.assign(v, { about: this.fact.about, url: this.fact.url, gain: this.gains[me.id] ?? 0, ranking: this.ranking() });
     return v;
   }

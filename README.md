@@ -6,14 +6,17 @@ chiunque sia già dentro, così si entra a catena. Tutti hanno due schede, "Invi
 votato e a pari merito si giocano tutti. Sopra il pulsante di avvio c'è scritto chi non è in linea.
 
 Ogni gioco si apre con il suo menu, che dice in breve come si gioca. Alla fine l'host avvia il successivo, o riporta tutti
-in lobby. Ogni gioco mostra la sua classifica; se se ne fanno almeno due, alla fine c'è quella totale: in ogni gioco il
-primo prende 1000 punti e gli altri in proporzione.
+in lobby. Ogni gioco mostra la sua classifica; se se ne fanno almeno due, alla fine c'è quella totale, che somma i
+punti di tutti i giochi così come sono.
 
 | Gioco | Giocatori | Regole |
 |---|---|---|
 | T-KO, il torneo tra magliette | da 3 a 20, bot compresi | [src/games/tko](src/games/tko/README.md) |
 | Più o Meno | da 3 a 20, bot compresi | [src/games/piuomeno](src/games/piuomeno/README.md) |
 | Bugiardo | da 3 a 20, bot compresi | [src/games/bugiardo](src/games/bugiardo/README.md) |
+| Impostore | da 3 a 20, bot compresi | [src/games/impostore](src/games/impostore/README.md) |
+| Falso d'Autore, l'Impostore disegnato | da 3 a 20, bot compresi | [src/games/falso](src/games/falso/README.md) |
+| Stime | da 3 a 20, bot compresi | [src/games/stime](src/games/stime/README.md) |
 
 Tutto in JavaScript, ospitato gratis su Cloudflare: gli amici aprono un link, anche in 4G, e il computer resta spento.
 
@@ -83,6 +86,9 @@ assegna la stanza a caso tra 20 pastello, mai uguale a quello di un altro. `tint
 
 Orologio e caso sono iniettati, quindi i test simulano partite intere in pochi millisecondi.
 
+I suoni (`public/sound.js`) sono generati sul momento e spenti finché qualcuno non li accende sul suo telefono: un gioco li usa con
+`play('right')`, solo per quello che succede mentre si guarda, non per chi rientra a metà.
+
 Quando cambiano viste, azioni o stato salvato va aumentato `PROTOCOL`, sia in `src/room.js` sia in `public/room.js`.
 
 ## Aggiungere un gioco
@@ -91,7 +97,9 @@ Quando cambiano viste, azioni o stato salvato va aumentato `PROTOCOL`, sia in `s
    `estimateMs`, `start`, `advance`, `play` (le azioni dei telefoni), `autofill` (la mossa dei bot) e `phaseView` (cosa vede
    ognuno). Il più piccolo esempio completo è `Press`, in `test/room.test.js`.
    Per una pausa tra due fasi c'è `waitForReady(prossima, ms)`: la fase diventa `BREAK`.
-   Se il gioco dà punti, `standings()` li restituisce a fine partita. `this.memory` resta da una partita all'altra.
+   Se il gioco dà punti, `standings()` li restituisce a fine partita. La classifica totale li somma senza ritoccarli: in ogni
+   gioco una persona ne può fare al massimo circa 7000 (`MAX_POINTS` in `src/points.js`), contando tutti i round, in pochi come in
+   tanti. Se l'host aggiunge round, ognuno vale meno. `this.memory` resta da una partita all'altra.
 2. **Schermate:** `public/games/<gioco>/<gioco>.js`, un oggetto con `screens` (una funzione per fase), `key`, `announce` e
    `summary`, più `cover` (la copertina animata, un SVG) e `how` (le regole in 3 o 4
    righe). La fase `INTRO`, cioè il menu del gioco, la mostra già `app.js`. Le pause usano `readyBar()`;
@@ -106,3 +114,15 @@ Lobby, connessioni, salvataggio, pausa, bot e pagina di debug funzionano senza a
 
 Chiunque abbia il link può creare stanze. Il piano gratuito ha limiti giornalieri: se si superano, il gioco si ferma fino
 a mezzanotte UTC, senza addebiti.
+
+Contro gli abusi ci sono tre protezioni:
+
+- **Limite di richieste per indirizzo IP**, in `src/limits.js`: stanze create, ingressi, connessioni e disegni. Sono larghi, perché venti amici sullo stesso Wi-Fi hanno un indirizzo solo. Con `npm run dev` e `npm run wifi` sono
+  spenti. Ogni copia del server che Cloudflare tiene accesa conta per conto suo, quindi è un freno e non un tetto esatto.
+- **Connessioni inattive:** si chiude chi non si presenta entro 10 secondi o tace per 30, e solo chi è in stanza la tiene
+  accesa.
+- **Header di sicurezza**, in `public/_headers`: le pagine caricano solo file di questo sito e non si possono mettere in un
+  altro. Quindi niente script nell'HTML, attributi `style="…"` o risorse esterne: per gli stili c'è `el.style`, o `style` di `h()`.
+
+Non fermano chi vuole davvero consumare la quota, per esempio con molte richieste da più indirizzi o tenendo aperte più
+stanze tutto il giorno.

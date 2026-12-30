@@ -72,11 +72,10 @@ function pass(ms, online = people) {
 }
 
 test("solo l'host sceglie i giochi e l'ordine", () => {
-  assert.deepEqual(room.playlist, ['press'], 'il primo è già scelto');
+  assert.deepEqual(room.playlist, [], 'nessun gioco è già scelto');
   refused(() => room.choose(people[1], ['trio']));
   refused(() => room.choose(people[0], ['press', 'press']));
   refused(() => room.choose(people[0], ['x']));
-  room.choose(people[0], []);
   assert.match(view().problem, /almeno un gioco/);
   refused(() => room.start(people[0]));
   room.choose(people[0], ['solo', 'press']);
@@ -153,6 +152,7 @@ test("in lobby si può uscire dal browser per mandare l'invito senza perdere la 
 });
 
 test('chi ha il telefono bloccato a fine partita torna in lobby con gli altri', () => {
+  room.choose(people[0], ['press']);
   start(people[0]);
   pressAll();
   pass(15_000, people.slice(0, 2));
@@ -191,7 +191,7 @@ test('dopo almeno due giochi a punti si vede la classifica totale', () => {
   next(ada, 2);
   assert.equal(view().phase, 'TOTAL');
   assert.deepEqual(view().games, ['Punti', 'Punti']);
-  assert.deepEqual(view().rows.map(r => [r.name, r.points, r.each]), [['Leo', 1750, [750, 1000]], ['Ada', 1500, [1000, 500]], ['Vi', 1250, [500, 750]]]);
+  assert.deepEqual(view().rows.map(r => [r.name, r.points, r.each]), [['Leo', 4030, [30, 4000]], ['Vi', 3020, [20, 3000]], ['Ada', 2040, [40, 2000]]]);
   refused(() => room.start(ada));
   refused(() => room.choose(ada, ['a']));
   refused(() => room.lobby(leo));
@@ -208,6 +208,7 @@ test('dopo almeno due giochi a punti si vede la classifica totale', () => {
 });
 
 test('ogni gioco si presenta prima di cominciare', () => {
+  room.choose(people[0], ['press']);
   room.start(people[0]);
   assert.equal(view().phase, 'INTRO');
   assert.equal(view().totalMs, 20_000);
@@ -314,7 +315,6 @@ test("l'host prepara i giochi e poi pubblica la stanza", () => {
   const ada = room.join('Ada');
   const published = () => room.view(ada, false).published;
   assert.equal(published(), false);
-  room.choose(ada, []);
   refused(() => room.act(ada, { type: 'publish' }));
   room.act(ada, { type: 'voting', on: true });
   const { version } = room;

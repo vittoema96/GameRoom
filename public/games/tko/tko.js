@@ -2,6 +2,7 @@ import { burst, icon } from '/art.js';
 import { h } from '/dom.js';
 import { dye, Pad, picture } from '/drawing.js';
 import { act, clock, confirmBar, draftSaver, endBar, header, me, ranking, readyBar, roster, screen, tint, toast, view, who } from '/room.js';
+import { play } from '/sound.js';
 import { cover } from './cover.js';
 import { shirt } from './shirt.js';
 
@@ -12,7 +13,7 @@ export const tko = {
     ['pen', 'Disegna quello che ti pare'],
     ['speech', 'Scrivi slogan assurdi'],
     ['tee', 'Fai una maglietta con i pezzi degli altri'],
-    ['crown', 'Votate: chi vince resta sul ring'],
+    ['crown', 'Votate: chi vince resta sul ring, e alla fine c\'è la finalissima'],
   ],
 
   screens: {
@@ -21,7 +22,7 @@ export const tko = {
   },
 
   /** Il voto si apre sulla stessa schermata in cui si guardano le magliette, senza ridisegnarla. */
-  key: v => [v.phase === 'LOOK' ? 'VOTE' : v.phase, v.next, v.gameRound, v.round, v.match?.index].join('/'),
+  key: v => [v.phase === 'LOOK' ? 'VOTE' : v.phase, v.next, v.gameRound, v.round, v.match?.index, v.match?.stage].join('/'),
 
   announce: v => ({
     DRAW: v.round === 1 && v.gameRounds > 1
@@ -29,6 +30,7 @@ export const tko = {
       : [`Disegno ${v.round}`, 'Disegna!'],
     SLOGANS: ['Slogan!', 'Scrivine quanti ne vuoi'],
     MATCH: ['Spogliatoio', 'Componi la maglietta'],
+    LOOK: { semifinal: ['Semifinale', 'Chi vince va in finale'], final: ['Finale!', 'Chi vince è la campionessa'] }[v.match?.stage],
   })[v.phase],
 
   /** Riassunto delle impostazioni, per la lobby. */
@@ -98,7 +100,7 @@ function drawScreen() {
 // ------------------------------------------------------------------ pausa: si riparte quando sono tutti pronti
 
 function breakScreen() {
-  if (view.next === 'DRAW') return podiumScreen();
+  if (view.next === 'DRAW' || view.next === 'FINALS') return podiumScreen();
   const { next, code } = view;
   const [title, text, work] = {
     SLOGANS: ['Disegni finiti!', 'Adesso si scrivono gli slogan.',
@@ -238,9 +240,10 @@ function matchScreen() {
 // ------------------------------------------------------------------ ring: voto e risultato
 
 function band(note) {
-  const { index, total } = view.match;
-  return h('div.band', {}, h('div', {}, h('h1', {}, index === total ? 'Ultima sfida' : `Sfida ${index} di ${total}`),
-    h('p', {}, view.gameRounds > 1 ? `Round ${view.gameRound} di ${view.gameRounds}` : 'Chi vince resta')), clock(), note);
+  const { index, total, stage } = view.match;
+  const title = { semifinal: `Semifinale ${index}`, final: 'Finale' }[stage] ?? (index === total ? 'Ultima sfida' : `Sfida ${index} di ${total}`);
+  return h('div.band', {}, h('div', {}, h('h1', {}, title),
+    h('p', {}, stage ? 'Le migliori dei due round' : view.gameRounds > 1 ? `Round ${view.gameRound} di ${view.gameRounds}` : 'Chi vince resta')), clock(), note);
 }
 
 const inARow = n => (n === 1 ? '1 vittoria' : `${n} vittorie di fila`);
@@ -303,10 +306,12 @@ function resultScreen() {
   const show = ballot => {
     const { names, count } = sides[ballot.side];
     names.append(tint(h('li', {}, ballot.name), ballot.name));
+    if (live) play('pop');
     count.textContent = names.children.length;
   };
   const suspense = () => {
     ring.classList.add('suspense');
+    if (live) play('roll');
     // L'ultimo voto conta solo se può ancora cambiare l'esito.
     const lead = m.ballots.slice(0, -1).reduce((sum, b) => sum + (b.side ? -1 : 1), 0);
     const open = m.ballots.length > 1 && Math.abs(lead) <= 1;
@@ -315,19 +320,23 @@ function resultScreen() {
   const verdict = () => {
     ring.classList.remove('suspense');
     ring.classList.add('decided');
+    if (live) play('hit');
     const winner = sides[m.winner].el;
     const loser = sides[1 - m.winner].el;
     winner.classList.add('won');
     loser.classList.add('lost');
     winner.querySelector('.streak')?.remove();
-    winner.append(streakTag(m.streaks[m.winner] + 1));
+    winner.append(m.stage ? h('p.streak', {}, icon('crown'), m.stage === 'final' ? 'Campionessa!' : 'In finale!') : streakTag(m.streaks[m.winner] + 1));
     loser.append(h(`div.stamp${stamp === 'T-KO!' ? '.tko' : ''}`, { 'aria-hidden': 'true' }, burst(), h('b', {}, stamp)));
     note.textContent = m.coinFlip ? 'Parità, decide la monetina' : `Vince l'angolo ${CORNERS[m.winner][1]}`;
   };
   const later = (at, run) => (at <= elapsed ? (run(), 0) : setTimeout(run, at - elapsed));
   const ring = h('section.ring', {}, sides[0].el, band(note), sides[1].el);
   const voteAt = k => (k === m.ballots.length - 1 ? lastAt + m.suspenseMs : (k + 1) * m.revealMs);
+  // Chi rientra a metà ritrova subito quello che è già successo, senza sentirlo tutto insieme.
+  let live = false;
   const timers = [later(lastAt + 300, suspense), ...m.ballots.map((b, k) => later(voteAt(k), () => show(b))), later(verdictAt, verdict)];
+  live = true;
   return {
     el: ring,
     still: () => 'VS',
@@ -337,12 +346,13 @@ function resultScreen() {
 
 // ------------------------------------------------------------------ finale
 
+const card = (s, title, detail) => h('article', {}, h('h2', {}, title), h('p', {}, detail), tint(h('h1', {}, s.maker), s.maker),
+  h('div.champion', {}, shirt(view.code, s)), label(s));
+
 /** I due titoli di un round: l'ultima rimasta sul ring e la serie più lunga. Se coincidono è una doppietta. */
 function winners({ ranking, streak }) {
   const last = ranking[0];
   const longest = ranking.find(s => s.id === streak);
-  const card = (s, title, detail) => h('article', {}, h('h2', {}, title), h('p', {}, detail), tint(h('h1', {}, s.maker), s.maker),
-    h('div.champion', {}, shirt(view.code, s)), label(s));
   return last === longest
     ? h('div.winners.double', {}, card(last, 'Doppietta!', `Ultima rimasta e serie più lunga: ${inARow(last.wins)}`))
     : h('div.winners', {}, card(last, 'Ultima rimasta', inARow(last.wins)), card(longest, 'Serie più lunga', inARow(longest.wins)));
@@ -358,13 +368,17 @@ function beaten(results) {
 // Solo chi arriva dall'ultimo incontro vede l'annuncio: chi ricarica trova già i vincitori.
 const fresh = () => (screen?.key.includes('RESULT') ? '.fresh' : '');
 
-/** Fine di un round che non è l'ultimo. */
+/** Le due semifinali, dalla coppia di magliette che si affrontano. */
+const bracket = pairs => h('div.bracket', {}, pairs.map(([a, b]) => h('div', {}, shirt(view.code, a), h('b', {}, 'VS'), shirt(view.code, b))));
+
+/** Fine di un round: dopo c'è il prossimo, o la finale tra i premiati di tutti e due. */
 function podiumScreen() {
   const result = view.results.at(-1);
   const bar = readyBar();
   return {
     el: h(`section.final${fresh()}`, {}, h('p.title', {}, `Round ${result.round}: i vincitori`), winners(result),
-      h('p.hint', {}, `Tra poco comincia il round ${result.round + 1}, con disegni e slogan nuovi.`), bar.list, beaten([result]), bar.el),
+      view.semifinals ? [h('h2', {}, 'E ora le semifinali'), bracket(view.semifinals), h('p.hint', {}, 'Le due premiate di ogni round. Se una ha fatto doppietta, passa anche la seconda in classifica.')]
+        : h('p.hint', {}, `Tra poco comincia il round ${result.round + 1}, con disegni e slogan nuovi.`), bar.list, beaten([result]), bar.el),
     update: bar.update,
   };
 }
@@ -372,12 +386,13 @@ function podiumScreen() {
 function finalScreen() {
   const results = view.results.toReversed();
   const [latest, ...earlier] = results;
-  const several = earlier.length > 0;
+  const champion = view.champion && card(view.champion, 'Vince la finale!', '800 punti a chi l\'ha composta');
   const end = endBar();
   return {
     el: h(`section.final${fresh()}`, {},
-      h('p.title', {}, several ? `Round ${latest.round}: i vincitori` : 'E i vincitori sono…'), winners(latest),
-      earlier.map(r => h('div.earlier', {}, h('p.title', {}, `Round ${r.round}: i vincitori`), winners(r))),
+      champion ? [h('p.title', {}, 'La campionessa'), h('div.winners.double', {}, champion)] : null,
+      champion ? null : [h('p.title', {}, 'E i vincitori sono…'), winners(latest)],
+      (champion ? results : earlier).map(r => h('div.earlier', {}, h('p.title', {}, `Round ${r.round}: i vincitori`), winners(r))),
       h('h2', {}, 'Classifica'), ranking(view.standings),
       beaten(results),
       end.el),

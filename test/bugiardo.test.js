@@ -11,12 +11,14 @@ let now;
 let room;
 let people;
 
-beforeEach(() => {
+function reset() {
   now = 1_000_000;
   room = new Room('TEST', () => now, seeded(7));
   people = ['Ada', 'Leo', 'Vi', 'Zoe'].map(name => room.join(name));
   room.choose(people[0], ['bugiardo']);
-});
+}
+
+beforeEach(reset);
 
 const refused = run => assert.throws(run, GameError);
 const view = p => room.view(p, false);
@@ -79,6 +81,15 @@ test('500 punti a chi trova la verità, 250 a chi inganna per ogni persona', () 
   assert.deepEqual(room.game.standings().map(s => s.points), [1000, 250, 0, 0]);
 });
 
+test('una bugia dà punti al massimo per 2 persone ingannate, e con più frasi tutto vale meno', () => {
+  room.changeSetting(people[0], 'bugiardo', 'ROUNDS', 14);
+  begin();
+  lieAll();
+  vote(people[0], truth());
+  people.slice(1).forEach(p => vote(p, find(LIES[0])));
+  assert.deepEqual(room.game.standings().map(s => s.points), [250 + 2 * 130, 0, 0, 0]);
+});
+
 test('si svelano solo le bugie scelte, dalla meno creduta, poi la verità con la fonte', () => {
   begin();
   lieAll();
@@ -86,18 +97,45 @@ test('si svelano solo le bugie scelte, dalla meno creduta, poi la verità con la
   vote(people[1], find(LIES[0]));
   vote(people[2], find(LIES[0]));
   vote(people[3], truth());
-  let v = view(people[0]);
-  assert.deepEqual([v.option, v.voters, v.authors, v.points, v.truth], [LIES[1], ['Ada'], ['Leo'], 250, false]);
+  const told = () => {
+    const v = view(people[0]);
+    return { ...v, row: v.board[v.current[0]], open: v.board.filter(r => r.voters).map(r => r.text) };
+  };
+  let v = told();
+  assert.deepEqual(v.row, { text: LIES[1], mine: false, truth: false, voters: ['Ada'], authors: ['Leo'], points: 250 });
+  assert.deepEqual(v.open, [LIES[1]]);
   assert.ok(!('url' in v));
   pass(6200);
-  v = view(people[0]);
-  assert.deepEqual([v.option, v.voters, v.authors, v.points], [LIES[0], ['Leo', 'Vi'], ['Ada'], 500]);
+  v = told();
+  assert.deepEqual(v.row, { text: LIES[0], mine: true, truth: false, voters: ['Leo', 'Vi'], authors: ['Ada'], points: 500 });
+  assert.equal(v.open.length, 2, 'quella di prima resta svelata');
   pass(6200);
-  v = view(people[0]);
-  assert.deepEqual([v.option, v.voters, v.truth, v.gain, v.url], [room.game.fact.answer, ['Zoe'], true, 500, room.game.fact.url]);
+  v = told();
+  assert.deepEqual(v.row, { text: room.game.fact.answer, mine: false, truth: true, voters: ['Zoe'], authors: [], points: 500 });
+  assert.equal(v.open.length, 5, 'con la verità si scoprono anche le bugie non credute');
+  assert.deepEqual([v.gain, v.url], [500, room.game.fact.url]);
   pass(12_200);
   assert.equal(phase(), 'WRITE');
   assert.equal(room.game.round, 2);
+});
+
+test('le bugie scelte da una persona sola si svelano insieme, ma solo quando sono tante', () => {
+  const lies = [...LIES, 'tamburo', 'cocomero', 'ginocchio', 'pinguino'];
+  const steps = fooled => {
+    reset();
+    while (people.length <= fooled) people.push(room.join(`G${people.length}`));
+    begin();
+    lieAll(lies);
+    // Ognuno sceglie la bugia del vicino, l'ultimo una che è già stata scelta.
+    people.forEach((p, k) => vote(p, find(lies[k < fooled ? (k + 1) % fooled : 0])));
+    return room.game.reveals.map(group => group.length);
+  };
+  assert.deepEqual(steps(6), [1, 1, 1, 1, 1, 1, 1]);
+  assert.deepEqual(steps(7), [6, 1, 1]);
+  const v = view(people[0]);
+  assert.equal(v.board.filter(r => r.voters).length, 6);
+  assert.equal(v.totalMs, 12_000);
+  assert.ok(!('url' in v));
 });
 
 test('chi scrive la verità viene avvisato, solo lui, e deve scrivere altro prima di votare come tutti', () => {
@@ -138,7 +176,7 @@ test('le bugie di riserva arrivano a 5 risposte e non danno punti', () => {
   assert.equal(new Set(view(people[0]).options).size, 5);
   const reserve = room.game.options.findIndex(o => !o.truth);
   people.forEach(p => vote(p, reserve));
-  assert.deepEqual(view(people[0]).authors, []);
+  assert.deepEqual(view(people[0]).board[reserve].authors, []);
   assert.deepEqual(room.game.standings().map(s => s.points), [0, 0, 0, 0]);
 });
 

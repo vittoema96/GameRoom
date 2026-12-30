@@ -1,5 +1,6 @@
 import { h } from '/dom.js';
 import { act, confirmBar, draftSaver, endBar, header, me, ranking, roster, screen, tint, toast, view, who } from '/room.js';
+import { play } from '/sound.js';
 import { cover } from './cover.js';
 
 /** Le schermate di Bugiardo. Le regole stanno in src/games/bugiardo. */
@@ -13,7 +14,7 @@ export const bugiardo = {
 
   screens: { WRITE: writeScreen, VOTE: voteScreen, REVEAL: revealScreen, FINAL: finalScreen },
 
-  key: v => [v.phase, v.round, v.step].join('/'),
+  key: v => [v.phase, v.round].join('/'),
 
   announce: v => ({
     WRITE: [`Frase ${v.round}`, 'Inventa una bugia credibile'],
@@ -131,43 +132,89 @@ function voteScreen() {
 
 // ------------------------------------------------------------------ rivelazione
 
-/** Prima si vede chi l'ha scelta, dopo un attimo che cos'era. Chi rientra a metà riprende da dove sono gli altri. */
-const SUSPENSE_MS = 2400;
+/** Una risposta si illumina, poi si vede chi l'ha scelta e infine che cos'era. Chi rientra a metà riprende da dove sono gli altri. */
+const VOTERS_MS = 1000;
+const VERDICT_MS = 2600;
+const SETTLE_MS = [150, 800];
 
+/** La lista resta quella tra cui si è scelto: quello che si svela rimane scritto sulla sua riga. */
 function revealScreen() {
-  const { truth, option, voters, authors, points, gain, url } = view;
   const card = sentence();
-  card.fill(option);
-  card.el.classList.add('told');
-  const picked = h('div.bug-picked', {}, h('h2', {}, voters.length ? (voters.length === 1 ? 'L\'ha scelta' : 'L\'hanno scelta') : 'Non l\'ha scelta nessuno'),
-    h('div.bug-names', {}, voters.map((name, k) => {
-      const el = who(name);
-      el.style.animationDelay = `${Math.min(1.6, k * .25)}s`;
-      return el;
-    })));
-  const verdict = h(`div.bug-verdict${truth ? '.truth' : ''}`, { hidden: true }, h('b.bug-stamp', {}, truth ? 'Verità!' : 'Bugia!'));
-  if (truth) {
-    const { points: total } = view.ranking.find(r => r.id === view.me);
-    const place = view.ranking.findIndex(r => r.points === total) + 1;
-    verdict.append(...[
-      voters.length ? h('p', {}, voters.length === 1 ? `+${points} punti a chi ha indovinato` : `+${points} punti a testa`) : null,
-      h('a.bug-link', { href: url, target: '_blank', rel: 'noopener noreferrer' }, 'Leggi la fonte'),
-      h(`p.bug-gain${gain ? '' : '.none'}`, {}, gain ? `Con questa frase: +${gain} punti` : 'Niente punti con questa frase'),
-      h('p.hint', {}, `Sei al ${place}º posto con ${total} punti`)].filter(Boolean));
-  } else if (authors.length) {
-    verdict.append(h('p', {}, authors.length === 1 ? 'L\'ha scritta' : 'L\'hanno scritta'), h('div.bug-names', {}, authors.map(who)),
-      h('p.bug-points', {}, `+${points} punti${authors.length > 1 ? ' a testa' : ''}`));
-  } else {
-    verdict.append(h('p', {}, 'Questa l\'ha inventata il gioco: niente punti per nessuno.'));
-  }
-  const left = SUSPENSE_MS - (view.totalMs - view.remainingMs);
-  const timer = setTimeout(() => {
-    verdict.hidden = false;
-    card.el.classList.add(truth ? 'true' : 'false');
-  }, Math.max(0, left));
+  const note = h('div.bug-note', { 'aria-live': 'polite' });
+  const rows = view.board.map(({ text, mine }) => {
+    const story = h('div.bug-story');
+    const badge = h('small', {}, mine ? 'La tua bugia' : '');
+    return { el: h('li.bug-row', {}, h('div', {}, h('span', {}, text), badge), story), story, badge };
+  });
+  const top = h('div.bug-top', {}, header(title()), card.el, note);
+  let step = -1;
+  /** La riga da tenere in vista, tra quelle illuminate. */
+  let aimed = 0;
+  let timers = [];
+
+  const names = (label, list) => h('p', {}, h('i', {}, label), list.map(who));
+  const showVoters = k => {
+    const { voters, truth } = view.board[k];
+    rows[k].story.replaceChildren(voters.length ? names(voters.length > 1 ? 'L\'hanno scelta' : 'L\'ha scelta', voters) : h('p', {}, h('i', {}, truth ? 'Non l\'ha trovata nessuno' : 'Non ci è cascato nessuno')));
+  };
+  const showVerdict = k => {
+    const { truth, authors, voters, points } = view.board[k];
+    showVoters(k);
+    rows[k].el.classList.add(truth ? 'true' : 'false');
+    rows[k].badge.textContent = truth ? 'Verità!' : 'Bugia!';
+    if (!truth) rows[k].story.append(authors.length ? names(authors.length > 1 ? 'L\'hanno scritta' : 'L\'ha scritta', authors) : h('p', {}, h('i', {}, 'L\'ha inventata il gioco')));
+    if (voters.length && (truth || authors.length)) rows[k].story.append(h('b', {}, `+${points}${(truth ? voters : authors).length > 1 ? ' a testa' : ''}`));
+  };
+  const finish = () => {
+    rows.forEach((_, k) => showVerdict(k));
+    const [truth] = view.current;
+    card.fill(view.board[truth].text);
+    card.el.classList.add('true');
+    const { points } = view.ranking.find(r => r.id === view.me);
+    const place = view.ranking.findIndex(r => r.points === points) + 1;
+    rows[truth].story.append(h('a', { href: view.url, target: '_blank', rel: 'noopener noreferrer' }, `Fonte: ${view.about}`));
+    note.replaceChildren(h(`p.bug-gain${view.gain ? '' : '.none'}`, {}, view.gain ? `+${view.gain} punti` : 'Niente punti'), h('p', {}, `Sei al ${place}º posto con ${points}`));
+  };
+
+  /** Porta in vista la riga illuminata, sotto la frase che resta in alto. */
+  const focus = behavior => {
+    const { el } = rows[aimed];
+    el.style.scrollMarginTop = `${top.offsetHeight + 12}px`;
+    el.scrollIntoView({ block: 'nearest', behavior });
+  };
+  const light = () => {
+    timers.forEach(clearTimeout);
+    ({ step } = view);
+    const { current, board } = view;
+    const last = !!view.ranking;
+    const past = view.totalMs - view.remainingMs;
+    const together = current.length > 1;
+    board.forEach((row, k) => { if (!current.includes(k) && row.voters && !last) showVerdict(k); });
+    rows.forEach(({ el }, k) => el.classList.toggle('lit', current.includes(k)));
+    if (!together) card.fill(board[current[0]].text);
+    note.replaceChildren(h('p', {}, last ? 'E la verità è…' : together ? 'In ognuna è cascata una persona sola' : 'Vero o falso?'));
+    [aimed] = current;
+    focus(past < 1000 ? 'smooth' : 'auto');
+    const at = (ms, run) => setTimeout(run, Math.max(0, ms - past));
+    // La riga cresce e deve restare tutta in vista. Se la pagina si allunga ancora lo scorrimento si ferma prima: si ripete.
+    const settle = ms => SETTLE_MS.map(wait => at(ms + wait, () => focus('smooth')));
+    timers = [
+      at(VOTERS_MS, () => { current.forEach(showVoters); if (past < VOTERS_MS) play('pop'); }), ...settle(VOTERS_MS),
+      at(VERDICT_MS, () => {
+        if (last) finish();
+        else current.forEach(showVerdict);
+        if (past < VERDICT_MS) play(last ? 'right' : 'wrong');
+      }), ...settle(VERDICT_MS),
+    ];
+    if (last && past < 500) play('roll');
+    // Quelle svelate insieme possono non stare tutte sullo schermo: si scorrono una dopo l'altra.
+    const each = (view.totalMs - VERDICT_MS - 1500) / current.length;
+    current.slice(1).forEach((k, n) => timers.push(at(VERDICT_MS + 1000 + (n + 1) * each, () => { aimed = k; focus('smooth'); })));
+  };
   return {
-    el: h('section.bug-reveal', {}, header(title()), card.el, picked, verdict),
-    close: () => clearTimeout(timer),
+    el: h('section.bug-reveal', {}, top, h('ul.bug-board', {}, rows.map(r => r.el))),
+    update() { if (view.step !== step) light(); },
+    close: () => timers.forEach(clearTimeout),
   };
 }
 

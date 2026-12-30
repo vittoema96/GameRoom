@@ -1,6 +1,7 @@
 import { company, icon } from '/art.js';
 import { h } from '/dom.js';
 import { Link } from '/net.js';
+import { play, soundButton } from '/sound.js';
 
 /**
  * Il telefono dentro la stanza: connessione, vista corrente, schermata a video e pezzi comuni a tutti i giochi.
@@ -8,9 +9,10 @@ import { Link } from '/net.js';
  */
 
 /** Deve coincidere con PROTOCOL in src/room.js: chi ha aperta la pagina vecchia deve ricaricarla. */
-const PROTOCOL = 17;
+const PROTOCOL = 23;
 const DRAFT_MS = 700;
 const RETRY_MS = 1000;
+const UPDATING_MS = 5000;
 const app = document.getElementById('app');
 
 // ------------------------------------------------------------------ stato e rete
@@ -117,6 +119,7 @@ export function toast(text) {
 // ------------------------------------------------------------------ schermate
 
 /** Errore da cui il gioco non esce da solo: meglio dirlo che lasciare a schermo una fase già finita. */
+/** Oltre a ricaricare si può sempre uscire: se il guaio è nella stanza, ricaricando ci si torna dentro. */
 function fatal(title, text) {
   link.end();
   link = null;
@@ -127,12 +130,19 @@ function fatal(title, text) {
   delete app.dataset.game;
   dress();
   app.replaceChildren(h('section.fatal', { role: 'alert' }, company(), h('h1', {}, title), h('p', {}, text),
-    h('button.big', { type: 'button', onclick: () => location.reload() }, 'Ricarica')));
+    h('button.big', { type: 'button', onclick: () => location.reload() }, 'Ricarica'),
+    h('button.link', { type: 'button', onclick: () => handlers.onGone() }, 'Esci dalla stanza')));
 }
 
 function apply(next) {
   if (next.protocol !== PROTOCOL) {
-    fatal('Versione nuova', 'Il gioco è stato aggiornato: ricarica la pagina per continuare.');
+    if (next.protocol > PROTOCOL) {
+      fatal('Versione nuova', 'Il gioco è stato aggiornato: ricarica la pagina per continuare.');
+    } else {
+      // Durante una pubblicazione la stanza può girare per un po' col codice di prima: ricaricare a mano non serve.
+      fatal('Aggiornamento in corso', 'La stanza si sta aggiornando: riprovo da solo ogni pochi secondi. Se non passa, esci e creane una nuova.');
+      setTimeout(() => { if (!link && app.querySelector('.fatal')) location.reload(); }, UPDATING_MS);
+    }
     return;
   }
   try {
@@ -156,6 +166,8 @@ function show(next) {
     document.getElementById('toast').classList.remove('show');
     window.scrollTo(0, 0);
     if (moved) banner(announce);
+    if (moved && next.phase === 'FINAL') play('fanfare');
+    else if (moved && announce) play('start');
   }
   app.dataset.phase = next.phase;
   app.dataset.game = next.game ?? '';
@@ -239,6 +251,7 @@ function buzz(left) {
   const hit = BUZZES.find(([at]) => before > at && left <= at && before - left < 2);
   // Una fase breve sarebbe tutta un avviso: solo il conto alla rovescia.
   if (hit && (view.totalMs > 30_000 || hit[0] <= 3)) navigator.vibrate?.(hit[1]);
+  if (hit && hit[0] <= 3) play(hit[0] ? 'tick' : 'end');
 }
 
 function tickClock() {
@@ -307,7 +320,7 @@ export function readyBar() {
   let shown = '';
   return {
     list,
-    el: h('footer.ready', {}, clock(), button, status),
+    el: h('footer.ready', {}, clock(), button, status, soundButton()),
     update() {
       // Gli elementi restano gli stessi finché non cambia chi c'è: così si anima solo la spunta appena arrivata.
       const ids = view.players.map(p => p.id).join();

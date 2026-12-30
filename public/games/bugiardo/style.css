@@ -71,28 +71,31 @@
 .bug-option[aria-pressed=true] { background: var(--skin); box-shadow: inset 0 0 0 4px var(--ink); }
 .bug-option.bug-own { background: none; border: 2px dashed var(--ink); }
 
-/* ---------- rivelazione */
+/* ---------- rivelazione: la lista di prima, con una riga illuminata alla volta */
 
-.bug-reveal { text-align: center; }
-.bug-reveal header { text-align: left; }
-.bug-reveal .bug-card { padding-block: 18px; transition: box-shadow .2s; }
-.bug-reveal .bug-card.false { box-shadow: 0 0 0 5px var(--red); }
-.bug-reveal .bug-card.true { box-shadow: 0 0 0 5px var(--blue); }
-.bug-reveal .false .bug-gap { color: var(--paper); background: var(--red); }
+.bug-reveal .bug-card.true { box-shadow: inset 0 0 0 4px var(--blue); }
 .bug-reveal .true .bug-gap { color: var(--paper); background: var(--blue); }
-.bug-picked { display: grid; gap: 10px; padding-top: 8px; }
-.bug-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.bug-names .who { padding: 3px 12px 4px; border-radius: 10px; font-size: 16px; animation: bug-pop .35s cubic-bezier(.2, 1.6, .4, 1) backwards; }
-.bug-verdict { display: grid; justify-items: center; gap: 8px; margin-top: 10px; font-size: 17px; font-weight: 700; text-wrap: balance; }
-.bug-stamp { padding: 6px 24px 8px; border: 5px solid var(--ink); border-radius: 14px; font: 400 40px/1.05 var(--display); color: var(--paper); background: var(--red); transform: rotate(-4deg); animation: bug-stamp .35s cubic-bezier(.2, 1.4, .4, 1); }
-.truth .bug-stamp { background: var(--blue); transform: rotate(3deg); }
+.bug-note { min-height: 36px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 12px; font-weight: 700; text-align: center; }
+.bug-gain { padding: 6px 16px 7px; border-radius: 10px; font: 400 18px/1.1 var(--display); color: var(--mat); background: var(--ink); animation: bug-pop .35s cubic-bezier(.2, 1.6, .4, 1); }
+.bug-gain.none { padding-inline: 0; color: var(--ink); background: none; }
+.bug-board { list-style: none; padding: 0 0 16px; display: grid; gap: 8px; }
+.bug-row { scroll-margin-bottom: 16px; padding: 10px 16px; border: 3px solid transparent; border-radius: 12px; background: var(--paper); opacity: .6; transition: opacity .25s, transform .25s, background .25s; }
+.bug-row > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; }
+.bug-row > div:first-child span { min-width: 0; font-size: 17px; font-weight: 700; line-height: 1.2; text-transform: uppercase; overflow-wrap: anywhere; }
+.bug-row small { flex: none; font-size: 13px; font-weight: 700; }
+.bug-row.lit { opacity: 1; background: var(--skin); border-color: var(--ink); transform: scale(1.025); box-shadow: 0 0 0 6px rgb(255 216 61 / .45), 0 0 34px 6px var(--skin); }
+.bug-row:is(.true, .false) { opacity: 1; }
+.bug-row:is(.true, .false) small { padding: 3px 10px 4px; border-radius: 8px; font: 400 15px/1.1 var(--display); color: var(--paper); background: var(--red); transform: rotate(-3deg); animation: bug-stamp .35s cubic-bezier(.2, 1.4, .4, 1); }
+.bug-row.true { background: #c9f2df; border-color: var(--blue); }
+.bug-row.true small { background: var(--blue); }
+.bug-story { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 14px; }
+.bug-story:not(:empty) { margin-top: 6px; }
+.bug-story p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; animation: bug-pop .3s cubic-bezier(.2, 1.6, .4, 1); }
+.bug-story i { font-style: normal; font-weight: 600; }
+.bug-story .who { padding: 0 7px; border-radius: 6px; font-size: 13px; }
+.bug-story b { margin-left: auto; font: 400 16px/1 var(--display); }
+.bug-story a { flex: 0 0 100%; display: flex; align-items: center; min-height: 40px; color: inherit; font-weight: 600; text-underline-offset: 3px; }
 @keyframes bug-stamp { from { transform: scale(2.4); opacity: 0; } }
-.bug-verdict .bug-names .who { padding: 8px 20px 10px; border-radius: 14px; font: 400 24px/1.1 var(--display); }
-.bug-points { font: 400 22px/1.1 var(--display); }
-.bug-link { display: grid; align-items: center; min-height: 44px; color: inherit; text-underline-offset: 3px; }
-.bug-gain { width: 100%; padding: 10px; border-radius: 10px; font: 400 20px/1.1 var(--display); color: var(--mat); background: var(--ink); }
-.bug-gain.none { color: var(--ink); background: none; }
-.bug-verdict .hint { padding: 0; font-size: 16px; }
 
 /* ---------- classifica e fonti */
 
@@ -110,8 +113,7 @@
   .bug-card p { font-size: 17px; line-height: 1.35; }
   .bug-card .bug-source { margin-top: 4px; font-size: 12px; }
   .bug-option { min-height: 48px; font-size: 16px; }
-  .bug-reveal .bug-card { padding-block: 10px; }
-  .bug-stamp { font-size: 32px; }
+  .bug-row { padding: 7px 12px; }
 }
 @media (max-height: 600px) {
   .bug-right { padding: 6px 14px 8px; font-size: 14px; line-height: 1.25; }

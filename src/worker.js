@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { GameError } from './errors.js';
+import { allowed } from './limits.js';
 import { chance } from './random.js';
 import { PROTOCOL, Room } from './room.js';
 
@@ -11,12 +12,14 @@ const TICK_MS = 200;
 const SAVE_MS = 5000;
 /** Un telefono in silenzio così a lungo non c'è più, anche se la rete non l'ha ancora detto. */
 const SILENT_MS = 30_000;
+/** Chi apre una connessione deve presentarsi subito: il gioco lo fa appena è aperta. */
+const HELLO_MS = 10_000;
 /** Senza telefoni collegati la partita si ferma dopo questo tempo, e riprende da lì. */
 const FREEZE_MS = 30_000;
 /** Una stanza vuota è ferma e non consuma: l'invito mandato ora deve valere ancora quando gli amici lo aprono. */
 const ROOM_TTL_MS = 2 * 60 * 60_000;
 
-const json = (value, status = 200, headers = {}) => Response.json(value, { status, headers });
+const json = (value, status = 200, headers = {}) => Response.json(value, { status, headers: { 'X-Content-Type-Options': 'nosniff', ...headers } });
 const reply = result => json(result, result.status ?? 200);
 const refuse = (error, status) => ({ error, status });
 const NO_ROOM = refuse('Stanza non trovata', 404);
@@ -41,8 +44,14 @@ export default {
     const [, api, action, room, id] = url.pathname.split('/');
     if (api !== 'api') return debug ? env.ASSETS.fetch(request) : new Response('Non trovato', { status: 404 });
 
+    const route = `${request.method} ${action}`;
+    // In locale arriva tutto dallo stesso computer, anche venti telefoni di prova.
+    if (env.DEBUG !== '1' && !allowed(route, request.headers.get('CF-Connecting-IP'))) {
+      return reply(refuse('Troppe richieste: riprova tra un minuto', 429));
+    }
+
     const stub = code => env.ROOMS.get(env.ROOMS.idFromName(code));
-    switch (`${request.method} ${action}`) {
+    switch (route) {
       case 'POST create': {
         const { name } = await body(request);
         for (let k = 0; k < 10; k++) {
@@ -138,10 +147,11 @@ export class RoomObject extends DurableObject {
 
   async join(name) {
     if (!this.#room) return NO_ROOM;
-    this.#resume();
     const player = attempt(() => this.#room.join(name));
+    if (player.error) return player;
+    this.#resume();
     this.#publish();
-    return player.error ? player : { room: this.#room.code, token: player.token };
+    return { room: this.#room.code, token: player.token };
   }
 
   async piece(id) {
@@ -165,6 +175,7 @@ export class RoomObject extends DurableObject {
   async fetch() {
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
+    setTimeout(() => { if (!server.deserializeAttachment()) server.close(1008, 'Nessun saluto'); }, HELLO_MS);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -179,15 +190,16 @@ export class RoomObject extends DurableObject {
       this.#dismiss(ws, NO_ROOM);
       return;
     }
-    // L'allegato resta attaccato alla connessione anche se Cloudflare riavvia la stanza.
-    ws.serializeAttachment({ token, at: Date.now() });
-    this.#resume();
     const room = this.#room;
     const me = attempt(() => room.auth(token));
     if (me.error) {
       this.#dismiss(ws, me);
       return;
     }
+    // L'allegato resta attaccato alla connessione anche se Cloudflare riavvia la stanza.
+    ws.serializeAttachment({ token, at: Date.now() });
+    // Solo chi è in stanza la rimette in moto: una stanza ferma non consuma.
+    this.#resume();
     room.seen(me);
     if (message.t === 'act') {
       const result = attempt(() => room.act(me, message.body ?? {}));
@@ -247,12 +259,12 @@ export class RoomObject extends DurableObject {
 
   #tick() {
     const wall = Date.now();
-    const sockets = this.ctx.getWebSockets();
-    for (const ws of sockets) {
+    for (const ws of this.ctx.getWebSockets()) {
       const at = ws.deserializeAttachment()?.at;
-      if (at && wall - at > SILENT_MS) ws.close(1001, 'Silenzio');
+      if (!at) continue;
+      if (wall - at > SILENT_MS) ws.close(1001, 'Silenzio');
+      else this.#lonelySince = wall;
     }
-    if (sockets.length) this.#lonelySince = wall;
     this.#room.tick();
     this.#publish();
     const lonely = wall - this.#lonelySince > FREEZE_MS;

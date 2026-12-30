@@ -10,6 +10,8 @@
   --red: #d8341d;
   --blue: #3a35d6;
   --display: Fredoka, 'Arial Rounded MT Bold', sans-serif;
+  --red-soft: #f2a79c;
+  --blue-soft: #a5a2f4;
   --pattern: radial-gradient(circle, var(--mat-deep) 26%, transparent 29%) 0 0 / 22px 22px, var(--mat);
 }
 /* Il nome ha i colori delle risposte: blu di più, rosso di meno. */
@@ -48,13 +50,19 @@ body:has(.pom-mine) { background: var(--red); }
 .pom-mine .ropes i { background: var(--paper); }
 @keyframes pom-call { 50% { transform: scale(1.08); } }
 .pom-pick { margin: auto 0; display: grid; gap: 18px; color: var(--paper); }
-.pom-slider { -webkit-appearance: none; appearance: none; min-height: 64px; padding: 0; background: none; touch-action: none; cursor: grab; }
-.pom-slider::-webkit-slider-runnable-track { height: 20px; border-radius: 10px; background: linear-gradient(90deg, var(--mat) var(--value), var(--ink) var(--value)); }
-.pom-slider::-moz-range-track { height: 20px; border-radius: 10px; background: linear-gradient(90deg, var(--mat) var(--value), var(--ink) var(--value)); }
+/* Il centro della maniglia, larga 56px, va da 28px dal bordo sinistro a 28px dal destro: le tacche sono allineate lì. */
+.pom-slider { --at: calc(28px + (100% - 56px) * var(--value) / 100); position: relative; z-index: 1; -webkit-appearance: none; appearance: none; min-height: 64px; padding: 0; background: none; touch-action: none; cursor: grab; }
+.pom-slider::-webkit-slider-runnable-track { height: 20px; border-radius: 10px; background: linear-gradient(90deg, var(--mat) var(--at), var(--ink) var(--at)); }
+.pom-slider::-moz-range-track { height: 20px; border-radius: 10px; background: linear-gradient(90deg, var(--mat) var(--at), var(--ink) var(--at)); }
 .pom-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 56px; height: 56px; margin-top: -18px; border: 5px solid var(--ink); border-radius: 50%; background: var(--paper); }
 .pom-slider::-moz-range-thumb { box-sizing: border-box; width: 56px; height: 56px; border: 5px solid var(--ink); border-radius: 50%; background: var(--paper); }
 .pom-slider.untouched::-webkit-slider-runnable-track { background: var(--ink); }
 .pom-slider.untouched::-moz-range-track { background: var(--ink); }
+.pom-ticks { position: relative; height: 34px; margin: -10px 28px 0; }
+.pom-ticks i { position: absolute; top: 0; display: grid; justify-items: center; gap: 3px; transform: translateX(-50%); font: 700 12px/1 Archivo, sans-serif; font-variant-numeric: tabular-nums; }
+.pom-ticks i::before { content: ''; width: 3px; height: 9px; border-radius: 2px; background: currentColor; }
+.pom-ticks i:nth-child(5n + 1) { font-size: 15px; }
+.pom-ticks i:nth-child(5n + 1)::before { width: 4px; height: 15px; }
 .pom-fine { display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
 .pom-fine button { color: var(--ink); }
 .pom-mine .big.unready { color: var(--paper); background: color-mix(in srgb, var(--ink) 55%, var(--red)); }
@@ -70,8 +78,10 @@ body:has(.pom-mine) { background: var(--red); }
 .pom-bets .hint, .pom-watch .hint { text-align: center; }
 .pom-buttons { flex: 1; display: grid; gap: 8px; max-height: 440px; }
 .pom-bet { min-height: 62px; display: grid; align-content: center; gap: 2px; color: var(--paper); }
-.pom-bet.more { background: var(--blue); }
-.pom-bet.less { background: var(--red); }
+.pom-bet.more { color: var(--ink); background: var(--blue-soft); }
+.pom-bet.less { color: var(--ink); background: var(--red-soft); }
+.pom-bet.more.much { color: var(--paper); background: var(--blue); }
+.pom-bet.less.much { color: var(--paper); background: var(--red); }
 .pom-bet b { font: 400 19px/1.1 var(--display); }
 .pom-bet.much b { font-size: 24px; }
 .pom-bet span { font-size: 14px; font-weight: 600; }
@@ -79,10 +89,32 @@ body:has(.pom-mine) { background: var(--red); }
 .pom-buttons:has([aria-pressed=true]) .pom-bet:not([aria-pressed=true]) { opacity: .55; }
 .pom-bet:disabled:not([aria-pressed=true]) { color: var(--ink); background: none; border: 2px dashed var(--ink); opacity: .45; }
 
-.pom-track { position: relative; height: 20px; margin: 4px 0 40px; border-radius: 10px; background: var(--paper); }
-.pom-track i { position: absolute; inset: 0 auto 0 0; border-radius: 10px; background: var(--ink); }
-.pom-track u { position: absolute; top: -6px; width: 6px; height: 32px; margin-left: -3px; border-radius: 3px; background: var(--red); text-decoration: none; }
-.pom-track span { position: absolute; top: 34px; left: 3px; transform: translateX(-50%); font-weight: 700; color: var(--red); }
+/* ---------- il metro: le zone hanno i colori delle quattro risposte */
+
+.pom-meter { flex: none; padding: 0 8px; font-variant-numeric: tabular-nums; }
+.pom-zones { position: relative; height: 26px; border: 3px solid var(--ink); border-radius: 8px; background: var(--ink); }
+.pom-zones i { position: absolute; inset-block: 0; }
+.pom-zones i:first-child { border-radius: 5px 0 0 5px; }
+.pom-zones i:last-of-type { border-radius: 0 5px 5px 0; }
+.pom-zones .less { background: var(--red-soft); }
+.pom-zones .more { background: var(--blue-soft); }
+.pom-zones .less.much { background: var(--red); }
+.pom-zones .more.much { background: var(--blue); }
+.pom-zones s { position: absolute; bottom: 0; width: 2px; height: 8px; margin-left: -1px; background: var(--ink); opacity: .55; }
+.pom-pin { position: absolute; inset-block: -6px; width: 6px; margin-left: -3px; border-radius: 3px; background: var(--ink); }
+.pom-flag { position: relative; display: block; width: 0; margin-bottom: 7px; font: 400 15px/1 var(--display); }
+.pom-flag span { display: inline-block; padding: 3px 8px 4px; border-radius: 7px; color: var(--paper); background: var(--ink); }
+.pom-limits { position: relative; height: 20px; font-size: 13px; font-weight: 700; }
+.pom-limits small { position: absolute; top: 4px; transform: translateX(-50%); font-size: inherit; line-height: 1; }
+.pom-hand { position: absolute; z-index: 1; inset-block: -13px; width: 10px; margin-left: -5px; border: 2px solid var(--ink); border-radius: 5px; background: #ffd92e; }
+.landed .pom-hand { animation: pom-land .45s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes pom-land { from { transform: scale(2.2, 1.5); } }
+.pom-spin:not(.landed) { opacity: .55; }
+.pom-spin.landed { animation: pom-land .45s cubic-bezier(.2, 1.6, .4, 1); }
+.pom-result .pom-meter { margin: 6px 0 2px; }
+/* Mentre si scommette la percentuale è già scritta in grande lì sopra. */
+:is(.pom-bets, .pom-watch) .pom-flag { display: none; }
+:is(.pom-bets, .pom-watch) .pom-meter { padding-top: 6px; }
 .pom-outcome { display: grid; gap: 8px; animation: pom-in .3s ease-out; }
 @keyframes pom-in { from { opacity: 0; transform: translateY(12px); } }
 .pom-gain { padding: 10px; border-radius: 10px; font: 400 26px/1.1 var(--display); text-align: center; color: var(--mat); background: var(--ink); }
@@ -107,7 +139,7 @@ body:has(.pom-mine) { background: var(--red); }
   .pom-chosen b { font-size: 44px; }
   .pom-buttons { gap: 6px; }
   .pom-bet { min-height: 50px; padding-block: 4px; }
-  .pom-track { margin-bottom: 30px; }
+  .pom-zones { height: 22px; }
 }
 @media (max-width: 360px) {
   .pom-rows li { grid-template-columns: 104px 1fr auto; }
@@ -119,4 +151,7 @@ body:has(.pom-mine) { background: var(--red); }
   .pom-bet.much b { font-size: 21px; }
   .pom-chosen { padding: 0 6px; }
   .pom-chosen b { font-size: 36px; }
+}
+@media (max-height: 600px) {
+  .pom-bets .hint { padding: 0; font-size: 14px; }
 }

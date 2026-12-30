@@ -29,10 +29,12 @@ export function dye(el, fabric) {
   return el;
 }
 
+/** Un tratto può avere un inchiostro fuori dalla tavolozza (ink) ed essere in secondo piano (alpha). */
 function paintStroke(ctx, stroke) {
   const { c, w, p } = stroke;
   ctx.globalCompositeOperation = c === ERASER ? 'destination-out' : 'source-over';
-  ctx.strokeStyle = c === ERASER ? '#000' : COLORS[c][0];
+  ctx.globalAlpha = stroke.alpha ?? 1;
+  ctx.strokeStyle = c === ERASER ? '#000' : stroke.ink ?? COLORS[c][0];
   ctx.lineWidth = WIDTHS[w];
   ctx.beginPath();
   ctx.moveTo(p[0], p[1]);
@@ -44,7 +46,7 @@ function paintStroke(ctx, stroke) {
   ctx.stroke();
 }
 
-function paint(canvas, strokes) {
+export function paint(canvas, strokes) {
   const ctx = canvas.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -55,7 +57,8 @@ function paint(canvas, strokes) {
 
 const cache = new Map();
 
-function load(room, id) {
+/** I tratti di un disegno che sta tra i pieces del gioco: { strokes }. */
+export function load(room, id) {
   if (!cache.has(id)) {
     const loading = fetch(`/api/piece/${room}/${id}`).then(r => {
       if (!r.ok) throw new Error('Disegno non disponibile');

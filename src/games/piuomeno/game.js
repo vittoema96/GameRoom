@@ -1,29 +1,37 @@
 import { GameError } from '../../errors.js';
 import { Game } from '../../game.js';
 import { integer } from '../../input.js';
+import { MAX_POINTS, tens } from '../../points.js';
 import { shuffle } from '../../random.js';
 import { setting } from '../../settings.js';
 import { QUESTIONS } from './questions.js';
 
 /** Le quattro scommesse: il segno è la direzione, 2 vuol dire «molto». */
 export const BETS = [-2, -1, 1, 2];
-/** Punti di chi sceglie la percentuale se è esatta. Scalano fino a zero alla distanza PICK_RANGE. */
-export const PICK_POINTS = 500;
+/** Punti di una partita per le percentuali scelte, tutte esatte. */
+export const PICK_POOL = 2200;
+/** I punti di una percentuale scalano fino a zero a questa distanza. */
 export const PICK_RANGE = 30;
-/** Punti di una scommessa giusta, normale o «molto». */
-export const BET_POINTS = [100, 200];
+/** Punti di una partita indovinando sempre «molto»: si dividono tra i turni degli altri, così in tanti non pesano di più. */
+export const BET_POOL = MAX_POINTS - PICK_POOL;
+
+/** Quanto valgono la percentuale esatta e una scommessa giusta, normale o «molto», con count giocatori e rounds turni a testa. */
+export function stakesFor(count, rounds) {
+  const one = tens(BET_POOL / 2 / (count - 1) / rounds);
+  return { pick: tens(PICK_POOL / rounds), bets: [one, 2 * one] };
+}
 
 /** Punti di chi ha scelto: in proporzione alla distanza, arrotondati alla decina. */
-export function pickPoints(pick, answer) {
+export function pickPoints(pick, answer, stake) {
   const distance = Math.abs(pick - answer);
-  return Math.max(0, Math.round((PICK_POINTS * (PICK_RANGE - distance)) / PICK_RANGE / 10) * 10);
+  return Math.max(0, tens((stake * (PICK_RANGE - distance)) / PICK_RANGE));
 }
 
 /** «Di più» è giusto anche quando era molto di più. Se la percentuale era esatta sbagliano tutti. */
-export function betPoints(bet, pick, answer, much) {
+export function betPoints(bet, pick, answer, much, stakes) {
   const distance = (answer - pick) * Math.sign(bet);
-  if (Math.abs(bet) === 2) return distance >= much ? BET_POINTS[1] : 0;
-  return distance > 0 ? BET_POINTS[0] : 0;
+  if (Math.abs(bet) === 2) return distance >= much ? stakes[1] : 0;
+  return distance > 0 ? stakes[0] : 0;
 }
 
 /** Una scommessa che non può essere giusta non si può fare: con 90, «Molto di più» sarebbe oltre 100. */
@@ -44,7 +52,7 @@ export class PiuOMeno extends Game {
     MUCH: setting('Partita', '«Molto» vale da una distanza di', '', 5, 15, 5, 30),
     PICK_SECONDS: setting('Tempi', 'Per scegliere la percentuale', 's', 5, 30, 10, 120),
     GUESS_SECONDS: setting('Tempi', 'Per dire più o meno', 's', 5, 20, 5, 120),
-    RESULT_SECONDS: setting('Tempi', 'Per guardare il risultato', 's', 1, 10, 6, 30),
+    RESULT_SECONDS: setting('Tempi', 'Per guardare il risultato', 's', 1, 14, 9, 30),
   };
 
   static PHASES = [['PICK', 'Percentuale'], ['GUESS', 'Più o meno'], ['RESULT', 'Risultato'], ['FINAL', 'Classifica']];
@@ -68,6 +76,8 @@ export class PiuOMeno extends Game {
     /** Chi ha scommesso cosa in questo turno, per id. */
     this.bets = {};
     this.points = {};
+    /** Quanto valgono percentuali e scommesse: dipende da quanti si comincia. */
+    this.stakes = null;
     /** Nome di chi non ha scelto in tempo nel turno appena saltato. */
     this.skipped = null;
   }
@@ -114,6 +124,7 @@ export class PiuOMeno extends Game {
     const once = shuffle(this.players.map(p => p.id), this.rnd);
     this.order = Array.from({ length: this.settings.ROUNDS }, () => once).flat();
     for (const p of this.players) this.points[p.id] = 0;
+    this.stakes = stakesFor(this.players.length, this.settings.ROUNDS);
     this.#nextTurn();
   }
 
@@ -168,8 +179,8 @@ export class PiuOMeno extends Game {
   #score() {
     const { answer } = QUESTIONS[this.question];
     const gain = (id, points) => { this.points[id] += points; };
-    gain(this.picker, pickPoints(this.pick, answer));
-    for (const [id, bet] of Object.entries(this.bets)) gain(id, betPoints(bet, this.pick, answer, this.settings.MUCH));
+    gain(this.picker, pickPoints(this.pick, answer, this.stakes.pick));
+    for (const [id, bet] of Object.entries(this.bets)) gain(id, betPoints(bet, this.pick, answer, this.settings.MUCH, this.stakes.bets));
     this.event(`Risposta ${answer}%, ${this.nameOf(this.picker)} ha detto ${this.pick}%`);
   }
 
@@ -223,6 +234,7 @@ export class PiuOMeno extends Game {
     }
     v.pick = this.pick;
     if (this.phase === 'GUESS') {
+      v.stakes = this.stakes.bets;
       v.myBet = this.bets[me.id] ?? null;
       v.blocked = BETS.filter(bet => !possible(bet, this.pick, this.settings.MUCH));
       return v;
@@ -236,10 +248,10 @@ export class PiuOMeno extends Game {
     return {
       answer,
       ranking: this.ranking(),
-      pickPoints: pickPoints(this.pick, answer),
+      pickPoints: pickPoints(this.pick, answer, this.stakes.pick),
       bets: BETS.map(bet => ({
         bet,
-        points: betPoints(bet, this.pick, answer, MUCH),
+        points: betPoints(bet, this.pick, answer, MUCH, this.stakes.bets),
         players: Object.keys(this.bets).filter(id => this.bets[id] === bet).map(id => ({ id, name: this.nameOf(id) })),
       })),
     };

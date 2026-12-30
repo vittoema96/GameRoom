@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { network } from '../src/limits.js';
 
 // Il server gira solo su Cloudflare: qui bastano una classe minima al posto della sua e un database in memoria.
 registerHooks({
   resolve: (name, context, next) => (name === 'cloudflare:workers'
     ? { url: 'data:text/javascript,export class DurableObject { constructor(ctx, env) { Object.assign(this, { ctx, env }); } }', shortCircuit: true } : next(name, context)),
 });
-const { RoomObject } = await import('../src/worker.js');
+const { default: worker, RoomObject } = await import('../src/worker.js');
 
 function server() {
   const db = new DatabaseSync(':memory:');
@@ -35,7 +36,7 @@ function server() {
     await room.webSocketMessage(ws, JSON.stringify({ t: 'hello', token }));
     return ws;
   };
-  return { room, phone };
+  return { room, phone, sockets };
 }
 
 test('chi ricarica la pagina dopo essere risultato scollegato ritrova subito la sua bozza', async t => {
@@ -43,6 +44,9 @@ test('chi ricarica la pagina dopo essere risultato scollegato ritrova subito la 
   const { room, phone } = server();
   const { token } = await room.create('ABCD', 'Ada');
   await room.debug({ type: 'addBots', count: 2 });
+  const host = await phone(token);
+  await host.act({ type: 'choose', games: ['tko'] });
+  host.close();
 
   const drafts = {
     DRAW: [{ type: 'draw', round: 1, fabric: 3, strokes: [{ c: 0, w: 1, p: [10, 10, 20, 20] }] }, d => d.strokes.length === 1 && d.fabric === 3],
@@ -65,4 +69,63 @@ test('chi ricarica la pagina dopo essere risultato scollegato ritrova subito la 
     assert.equal((await room.debugView()).players[0].connected, true);
     after.close();
   }
+});
+
+/** Un secondo alla volta, perché l'orologio finto salta subito alla fine di ogni passo. */
+function wait(t, seconds) {
+  for (let k = 0; k < seconds; k++) t.mock.timers.tick(1000);
+}
+
+test('una stanza ferma riparte solo per chi ne fa parte', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: 1_000_000 });
+  const { room, phone } = server();
+  const { token } = await room.create('ABCD', 'Ada');
+  wait(t, 60);
+
+  const stranger = await phone('inventato');
+  assert.equal(stranger.received[0].t, 'gone');
+  assert.ok((await room.join('')).error);
+  wait(t, 20);
+
+  // L'orologio della partita si è fermato dopo circa 30 secondi e da lì non si è più mosso.
+  await phone(token);
+  assert.ok((await room.debugView()).log.at(-1).at < 1_000_000 + 32_000);
+});
+
+test('una connessione che non si presenta non tiene accesa la stanza', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: 1_000_000 });
+  const { room, sockets } = server();
+  await room.create('ABCD', 'Ada');
+  sockets.push({ deserializeAttachment: () => null, send() {}, close() {} });
+  wait(t, 60);
+  const { token } = await room.join('Ada');
+  assert.ok(token);
+  assert.ok((await room.debugView()).log.at(-1).at < 1_000_000 + 32_000);
+});
+
+test('oltre il limite per indirizzo la richiesta non arriva alla stanza', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 6_000_000 });
+  let created = 0;
+  const ROOMS = { idFromName: code => code, get: () => ({ create: async code => { created++; return { room: code, token: 't' }; } }) };
+  const create = (ip, env) => worker.fetch(new Request('https://gioco.test/api/create', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip }, body: '{"name":"Ada"}',
+  }), { ROOMS, ...env });
+
+  for (let k = 0; k < 10; k++) assert.equal((await create('192.0.2.7')).status, 200);
+  const refused = await create('192.0.2.7');
+  assert.equal(refused.status, 429);
+  assert.match((await refused.json()).error, /Troppe richieste/);
+  assert.equal(created, 10);
+  assert.equal((await create('192.0.2.8')).status, 200);
+  assert.equal((await create('192.0.2.7', { DEBUG: '1' })).status, 200);
+  t.mock.timers.tick(60_000);
+  assert.equal((await create('192.0.2.7')).status, 200);
+});
+
+test('un IPv6 vale per la sua rete, un IPv4 per sé', () => {
+  assert.equal(network('192.0.2.7'), '192.0.2.7');
+  assert.equal(network('2001:db8:1:2:aaaa::1'), '2001:db8:1:2');
+  assert.equal(network('2001:0db8:0001:0002:bbbb:cccc:dddd:eeee'), '2001:db8:1:2');
+  assert.equal(network('2001:db8::1'), '2001:db8:0:0');
+  assert.equal(network(null), '');
 });

@@ -1,0 +1,67 @@
+/* Falso d'Autore. I pezzi imp- stanno in ../impostore/style.css. */
+
+@font-face { font-family: Abril; src: url(/vendor/abril-fatface.woff2) format('woff2'); font-display: block; }
+
+[data-skin=falso] {
+  --mat: #f1e2bf;
+  --mat-deep: #e8d4a6;
+  --ink: #2c1a10;
+  --paper: #fffaf0;
+  --red: #b5271d;
+  --blue: #1b5f63;
+  --gold: #c8942a;
+  --good: #1b5f63;
+  --display: Abril, Didot, 'Bodoni MT', serif;
+  /* Una tappezzeria da museo. */
+  --pattern: radial-gradient(ellipse 7px 12px, var(--mat-deep) 98%, transparent) 0 0 / 36px 44px, radial-gradient(ellipse 7px 12px, var(--mat-deep) 98%, transparent) 18px 22px / 36px 44px, var(--mat);
+}
+[data-skin=falso] .logo { font-size: min(14vw, 60px); color: var(--red); text-shadow: none; }
+
+/* ---------- il capolavoro coi baffi */
+
+.forger { display: block; overflow: visible; }
+.forger .gilt { fill: #d9a63a; }
+.forger .bead { fill: #f3d27a; }
+.forger .sky { fill: #a9c3a0; }
+.forger .hills { fill: #6f8f6d; }
+.forger .hair { fill: #3b2114; }
+.forger .dress { fill: #6b3a1f; }
+.forger .flesh { fill: #f2cd97; }
+.forger :is(.gilt, .bead, .sky, .hair, .dress, .flesh) { stroke: #2c1a10; stroke-width: 4; stroke-linejoin: round; }
+.forger .bead { stroke-width: 2.5; }
+.forger .ink { fill: #2c1a10; }
+.forger .fine { fill: none; stroke: #2c1a10; stroke-width: 2.6; stroke-linecap: round; }
+.forger .stache { fill: none; stroke: #b5271d; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 100 200; animation: fal-left 5s infinite linear; }
+.forger .second { animation-name: fal-right; }
+.forger .look { animation: fal-look 5s infinite; }
+.forger .stick { fill: none; stroke: #2c1a10; stroke-width: 8; stroke-linecap: round; }
+.forger .ferrule { fill: none; stroke: #d9a63a; stroke-width: 7; }
+.forger .tip { fill: #b5271d; stroke: #2c1a10; stroke-width: 2.5; }
+.forger .brush { transform: translate(148px, 90px); animation: fal-brush 5s infinite linear; }
+@keyframes fal-left { 0%, 10% { stroke-dasharray: 0 200; stroke-opacity: 0; } 11% { stroke-opacity: 1; } 30%, 90% { stroke-dasharray: 100 200; stroke-opacity: 1; } 95%, 100% { stroke-dasharray: 100 200; stroke-opacity: 0; } }
+@keyframes fal-right { 0%, 36% { stroke-dasharray: 0 200; stroke-opacity: 0; } 37% { stroke-opacity: 1; } 56%, 90% { stroke-dasharray: 100 200; stroke-opacity: 1; } 95%, 100% { stroke-dasharray: 100 200; stroke-opacity: 0; } }
+@keyframes fal-brush { 0% { transform: translate(200px, 60px); } 10% { transform: translate(116px, 97px); } 20% { transform: translate(100px, 96px); } 30% { transform: translate(88px, 90px); } 36% { transform: translate(116px, 97px); } 46% { transform: translate(134px, 97px); } 56% { transform: translate(148px, 90px); } 66%, 100% { transform: translate(200px, 60px); } }
+@keyframes fal-look { 0%, 62%, 92%, 100% { transform: none; } 68%, 84% { transform: translateX(3px); } }
+
+/* ---------- il quadro */
+
+.fal-frame { align-self: center; width: min(100%, max(200px, 100dvh - 330px)); padding: 8px; border-radius: 6px; background: linear-gradient(135deg, #e9bd55, #b57f1c 45%, #efca6c 55%, #a87316); box-shadow: 0 0 0 2px var(--ink); }
+.fal-mine .fal-frame { width: min(100%, max(200px, 100dvh - 345px)); }
+.fal-frame canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 2px; background: #fffdf7; }
+.fal-mine .hint { padding: 0; font-size: 14px; text-align: center; }
+.fal-mine .size i { background: var(--mine); }
+.fal-mine .size { width: 36px; }
+.fal-mine .big { flex: 1; width: auto; }
+.fal-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px 10px; }
+.fal-sign { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.fal-legend .who { padding: 0 6px; font-size: 12px; border-radius: 6px; }
+.fal-dot { flex: none; width: 13px; height: 13px; border: 1.5px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #2c1a10; }
+.fal-stroke { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
+.imp-vote .fal-frame { width: min(100%, max(200px, 100dvh - 400px)); }
+.fal-shown { display: grid; justify-items: center; gap: 8px; }
+.fal-shown .fal-frame { width: min(100%, 300px); }
+.fal-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; margin-top: 12px; }
+.fal-gallery .fal-frame { width: 100%; }
+.fal-gallery figcaption { display: grid; margin-top: 6px; text-align: center; font-size: 14px; }
+.fal-gallery b { font: 400 19px/1.15 var(--display); }
+.fal-gallery b::first-letter { text-transform: uppercase; }

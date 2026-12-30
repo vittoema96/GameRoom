@@ -1,6 +1,7 @@
 import { GameError } from '../../errors.js';
 import { Game } from '../../game.js';
 import { integer, list } from '../../input.js';
+import { tens } from '../../points.js';
 import { shuffle } from '../../random.js';
 import { setting } from '../../settings.js';
 import { EMPTY_SHEET, isBlank, parseSheet } from '../../sheet.js';
@@ -17,15 +18,28 @@ export const VERDICT_MS = 6000;
 /** Tra i due round i vincitori si scoprono con calma: il tempo per dirsi pronti parte dopo. */
 export const PODIUM_MS = 7000;
 
-/** Punti per ogni voto preso da una maglietta, e per ogni titolo di fine round. */
-export const POINTS = { maker: 100, artist: 50, writer: 50, title: 500 };
+/**
+ * Punti di una maglietta in un round per chi compone, disegna e scrive: tutti se in ogni incontro la votano tutti, altrimenti
+ * in proporzione ai voti che prende in media. Così non conta quanti incontri fa, e in tanti non valgono più che in pochi. Poi
+ * quelli di ogni titolo di fine round e della campionessa della finale. Chi compone arriva a 5600; il resto fino a MAX_POINTS
+ * viene dai suoi disegni e slogan sulle magliette degli altri.
+ */
+export const POINTS = { maker: 1600, artist: 800, writer: 800, title: 400, champion: 800 };
+/** Con un round solo mancano il secondo e la finale: tutto vale di più, così la partita intera pesa uguale. */
+const SINGLE_ROUND = 2;
+/** Due semifinali e la finale. */
+const FINAL_MATCHES = 3;
 
 /** Pezzi di un giocatore nel round: id dei disegni, e slogan { id, author, text }. */
 const freshRound = () => ({ drawings: [], slogans: [], handDrawings: [], handSlogans: [] });
 
+/** Il punteggio di una maglietta in un torneo. shares è la somma, incontro per incontro, della parte di voti presa. */
+const freshScore = () => ({ wins: 0, votes: 0, matches: 0, shares: 0 });
+
 /**
  * T-KO, il torneo tra magliette. Un round: DRAW (più disegni di fila), SLOGANS, MATCH, poi per ogni incontro LOOK (si
- * guardano le magliette), VOTE e RESULT. I disegni consegnati stanno in pieces come { author, fabric, strokes }, con
+ * guardano le magliette), VOTE e RESULT. Dopo due round le quattro magliette premiate si giocano la finale, con le stesse
+ * tre fasi. I disegni consegnati stanno in pieces come { author, fabric, strokes }, con
  * author null se l'ha fatto il gioco; i fogli in corso stanno in drafts.
  */
 export class Tko extends Game {
@@ -53,7 +67,7 @@ export class Tko extends Game {
   static estimateMs(s, n) {
     const match = LOOK_MS + s.VOTE_SECONDS * 1000 + Math.min(REVEAL_MS * n, REVEAL_MAX_MS) + SUSPENSE_MS + VERDICT_MS;
     const pause = s.BREAK_SECONDS * 1000;
-    let total = (s.ROUNDS - 1) * (pause + PODIUM_MS);
+    let total = s.ROUNDS > 1 ? s.ROUNDS * (pause + PODIUM_MS) + FINAL_MATCHES * match : 0;
     for (let round = 1; round <= s.ROUNDS; round++) {
       total += 1000 * (drawingsIn(s, round) * s.DRAW_SECONDS + s.SLOGAN_SECONDS + s.MATCH_SECONDS) + 3 * pause + (n * s.SHIRTS - 1) * match;
     }
@@ -73,6 +87,8 @@ export class Tko extends Game {
     this.systemDoodles = [];
     /** Esito di ogni round: magliette in classifica, l'ultima rimasta per prima, e id di quella con la serie più lunga. */
     this.results = [];
+    /** La finale tra i vincitori dei due round: { pairs, winners }, id delle semifinaliste a coppie e di chi ha già vinto. */
+    this.finals = null;
     /** Torneo: id delle magliette in attesa, sul ring e vincente. */
     this.queue = [];
     this.matchIndex = 0;
@@ -187,6 +203,7 @@ export class Tko extends Game {
         break;
       case 'BREAK':
         if (this.next === 'DRAW') this.#startRound();
+        else if (this.next === 'FINALS') this.#nextMatch();
         else if (this.next === 'SLOGANS') this.enter('SLOGANS', this.settings.SLOGAN_SECONDS * 1000);
         else if (this.next === 'MATCH') this.enter('MATCH', this.settings.MATCH_SECONDS * 1000);
         else this.#startTournament();
@@ -255,7 +272,7 @@ export class Tko extends Game {
     for (const p of this.players) {
       this.#completeShirts(p);
       for (const [d, s] of p.game.shirtDraft) {
-        this.shirts.push({ id: this.newId('t'), maker: p.id, drawing: p.game.handDrawings[d], slogan: p.game.handSlogans[s], wins: 0, votes: 0 });
+        this.shirts.push({ id: this.newId('t'), maker: p.id, drawing: p.game.handDrawings[d], slogan: p.game.handSlogans[s], ...freshScore() });
       }
     }
   }
@@ -288,7 +305,41 @@ export class Tko extends Game {
     this.#nextMatch();
   }
 
+  /**
+   * Da ogni round passano le due magliette premiate; dopo una doppietta la seconda è la prima delle altre in classifica. In
+   * semifinale si incrociano: l'ultima rimasta di un round contro la seconda dell'altro. Si riparte da zero vittorie.
+   */
+  #prepareFinals() {
+    const [first, second] = this.results.map(({ ranking, streak }) => {
+      const [last, ...others] = ranking;
+      return [last, others.find(s => s.id === streak) ?? others[0]].map(s => ({ ...s, ...freshScore() }));
+    });
+    this.shirts = [...first, ...second];
+    this.finals = { pairs: [[first[0].id, second[1].id], [second[0].id, first[1].id]], winners: [] };
+    this.matchIndex = 0;
+    this.winner = null;
+  }
+
+  #nextFinal() {
+    const { pairs, winners } = this.finals;
+    if (this.matchIndex === FINAL_MATCHES) {
+      const champion = this.#shirt(this.winner);
+      this.#award(champion.maker, POINTS.champion);
+      this.event(`Campionessa: ${this.#label(champion)}`);
+      this.finish();
+      return;
+    }
+    [this.red, this.blue] = pairs[this.matchIndex] ?? winners;
+    this.winner = null;
+    this.matchIndex++;
+    this.enter('LOOK', LOOK_MS);
+  }
+
   #nextMatch() {
+    if (this.finals) {
+      this.#nextFinal();
+      return;
+    }
     if (!this.queue.length) {
       this.#closeRound();
       return;
@@ -306,11 +357,17 @@ export class Tko extends Game {
     // Chi perde esce, quindi le vittorie di una maglietta sono sempre di fila. A pari serie il titolo va a chi non è già
     // l'ultima rimasta, poi a chi ha preso più voti.
     const [streak] = [...this.shirts].sort((a, b) => b.wins - a.wins || last(a) - last(b) || b.votes - a.votes);
+    this.#payShirts();
     for (const s of [ranking[0], streak]) this.#award(s.maker, POINTS.title);
     this.results.push({ round: this.gameRound, streak: streak.id, ranking });
     this.event(`Round ${this.gameRound}: ultima rimasta ${this.#label(ranking[0])}, serie più lunga ${this.#label(streak)}`);
     if (this.gameRound < this.settings.ROUNDS) this.#break('DRAW', PODIUM_MS);
-    else this.finish();
+    else if (this.settings.ROUNDS > 1) {
+      this.#prepareFinals();
+      this.#break('FINALS', PODIUM_MS);
+    } else {
+      this.finish();
+    }
   }
 
   #closeVote() {
@@ -323,12 +380,13 @@ export class Tko extends Game {
     const winner = redWins ? red : blue;
     this.winner = winner.id;
     winner.wins++;
+    this.finals?.winners.push(winner.id);
     red.votes += this.redVotes;
     blue.votes += this.blueVotes;
+    const total = this.redVotes + this.blueVotes;
     for (const [s, votes] of [[red, this.redVotes], [blue, this.blueVotes]]) {
-      this.#award(s.maker, votes * POINTS.maker);
-      this.#award(this.pieces.get(s.drawing).author, votes * POINTS.artist);
-      this.#award(s.slogan.author, votes * POINTS.writer);
+      s.matches++;
+      s.shares += total ? votes / total : 0;
     }
     this.event(`${this.#label(red)} ${this.redVotes}-${this.blueVotes} ${this.#label(blue)}`
       + (this.coinFlip ? ` (monetina: ${this.#label(winner)})` : ''));
@@ -345,7 +403,17 @@ export class Tko extends Game {
   /** I pezzi del gioco non hanno autore, quindi non danno punti a nessuno. */
   #award(id, points) {
     const p = this.players.find(x => x.id === id);
-    if (p) p.game.points += points;
+    if (p) p.game.points += tens(points * (this.settings.ROUNDS > 1 ? 1 : SINGLE_ROUND));
+  }
+
+  /** A fine round ogni maglietta paga chi l'ha fatta. Con più magliette a testa ognuna vale meno. */
+  #payShirts() {
+    for (const s of this.shirts) {
+      const part = s.shares / Math.max(1, s.matches) / this.settings.SHIRTS;
+      this.#award(s.maker, POINTS.maker * part);
+      this.#award(this.pieces.get(s.drawing).author, POINTS.artist * part);
+      this.#award(s.slogan.author, POINTS.writer * part);
+    }
   }
 
   standings() {
@@ -382,9 +450,13 @@ export class Tko extends Game {
     }
   }
 
-  /** Dal primo round si arriva anche a una fase già vista: è quella del round dopo. */
+  /** Dal primo round si arriva anche a una fase già vista: è quella del round dopo, o della finale. */
   passed(target) {
-    return super.passed(target) && this.gameRound === this.settings.ROUNDS;
+    // In questa pausa resta solo la finale.
+    const passed = super.passed(target) || (this.next === 'FINALS' && this.phase === 'BREAK' && ['DRAW', 'SLOGANS', 'MATCH'].includes(target));
+    if (!passed || this.gameRound < this.settings.ROUNDS) return false;
+    const again = this.settings.ROUNDS > 1 && (!this.finals || this.matchIndex < FINAL_MATCHES);
+    return !(again && ['LOOK', 'VOTE', 'RESULT'].includes(target));
   }
 
   // ---------------------------------------------------------------- viste
@@ -408,13 +480,15 @@ export class Tko extends Game {
         if (withDrafts) v.draft = me.game.shirtDraft;
         break;
       case 'BREAK':
-        if (this.next === 'DRAW') v.results = this.#resultsView();
+        if (this.next === 'DRAW' || this.next === 'FINALS') v.results = this.#resultsView();
+        if (this.next === 'FINALS') v.semifinals = this.finals.pairs.map(ids => ids.map(id => this.#shirtView(this.#shirt(id), false)));
         v.written = this.players.reduce((sum, p) => sum + p.game.slogans.length, 0);
         v.myDrawings = me.game.drawings.filter(id => this.pieces.get(id).author === me.id).map(id => this.#drawingView(id));
         v.myShirts = this.shirts.filter(s => s.maker === me.id).map(s => this.#shirtView(s, false));
         break;
       case 'FINAL':
         v.results = this.#resultsView();
+        v.champion = this.finals && this.#shirtView(this.#shirt(this.winner), true);
         break;
       default:
         v.match = this.#matchView(me);
@@ -450,11 +524,12 @@ export class Tko extends Game {
     const blue = this.#shirt(this.blue);
     const v = {
       index: this.matchIndex,
-      total: this.shirts.length - 1,
+      total: this.finals ? FINAL_MATCHES : this.shirts.length - 1,
+      stage: !this.finals ? null : this.matchIndex === FINAL_MATCHES ? 'final' : 'semifinal',
       red: this.#shirtView(red, decided),
       blue: this.#shirtView(blue, decided),
       // Vittorie prima di questo incontro: la nuova si festeggia solo col verdetto.
-      streaks: [red, blue].map(s => s.wins - (this.winner === s.id ? 1 : 0)),
+      streaks: this.finals ? [0, 0] : [red, blue].map(s => s.wins - (this.winner === s.id ? 1 : 0)),
       myVote: me.game.vote,
       voters: this.players.filter(p => !p.left).length,
       voted: this.#votes(0) + this.#votes(1),
