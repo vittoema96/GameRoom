@@ -196,8 +196,9 @@ export class RoomObject extends DurableObject {
       this.#send(ws, { t: 'done', id: message.id, ...result });
       return;
     }
-    this.#publish();
+    // Prima la vista con la bozza: il telefono costruisce la schermata con la prima che riceve.
     this.#send(ws, message.t === 'hello' ? { t: 'state', view: room.view(me, true) } : { t: 'pong' });
+    this.#publish();
   }
 
   async webSocketClose(ws) {

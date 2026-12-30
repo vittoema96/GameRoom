@@ -62,8 +62,9 @@ function goHome(message) {
 
 // ------------------------------------------------------------------ ingresso
 
+/** L'ingresso. Chi arriva da un invito scrive solo il nome: la stanza c'è già, crearne un'altra non c'entra. */
 function homeScreen() {
-  const invited = (params.get('room') ?? '').toUpperCase();
+  const invited = (new URLSearchParams(location.search).get('room') ?? '').toUpperCase();
   let savedName = '';
   try { savedName = localStorage.getItem('game-room-name') ?? ''; } catch { /* niente nome precompilato */ }
   const name = h('input', { id: 'name', maxLength: 14, value: savedName, autocomplete: 'nickname', placeholder: 'Come ti chiami?' });
@@ -76,20 +77,24 @@ function homeScreen() {
       if (location.search) history.replaceState(null, '', '/');
       connect();
     } catch (e) {
+      // Invito scaduto: si torna all'ingresso normale, con il nome già scritto.
+      if (invited && e.status === 404) {
+        history.replaceState(null, '', '/');
+        try { localStorage.setItem('game-room-name', name.value.trim()); } catch { /* facoltativo */ }
+        app.replaceChildren(homeScreen());
+        toast('Questa stanza non esiste più');
+        return;
+      }
       toast(e.status ? e.message : 'Il server non risponde');
       if (!name.value.trim()) name.focus();
     }
   };
-  const join = h('button.big', { type: 'submit' }, 'Entra');
-  const create = h('button', { type: 'button', onclick: () => go('/api/create', {}) }, 'Crea una stanza');
-  (invited ? create : join).className = 'second';
-  if (!invited) create.className = 'big';
-  const joinRow = [h('label', { for: 'code' }, 'Codice della stanza'), h('div.join', {}, code, join)];
-  const either = h('p.either', {}, 'oppure');
+  const join = h(invited ? 'button.big' : 'button.second', { type: 'submit' }, 'Entra');
+  const create = h('button.big', { type: 'button', onclick: () => go('/api/create', {}) }, 'Crea una stanza');
   return h('form.home', { onsubmit: e => { e.preventDefault(); go('/api/join', { room: code.value }); } },
-    h('div.poster', {}, company(), h('h1.logo', {}, 'Game Room'), h('p.tagline', {}, 'Una stanza, tanti giochi')),
+    h('div.poster', {}, company(), h('h1.logo', {}, 'Game Room'), h('p.tagline', {}, invited ? `Ti hanno invitato nella stanza ${invited}` : 'Una stanza, tanti giochi')),
     h('label', { for: 'name' }, 'Il tuo nome'), name,
-    invited ? [...joinRow, either, create] : [create, either, ...joinRow]);
+    invited ? join : [create, h('p.either', {}, 'oppure'), h('label', { for: 'code' }, 'Codice della stanza'), h('div.join', {}, code, join)]);
 }
 
 // ------------------------------------------------------------------ lobby
