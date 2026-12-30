@@ -1,0 +1,12 @@
+{
+  "name": "game-room",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // I file di public sono serviti così come sono, tranne la pagina di debug: vedi src/worker.js.
+  "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/debug*"] },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomObject" }] },
+  // Il piano gratuito ammette solo Durable Object con SQLite.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomObject"] }]
+}

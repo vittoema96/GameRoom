@@ -1,0 +1,326 @@
+import { DurableObject } from 'cloudflare:workers';
+import { GameError } from './errors.js';
+import { chance } from './random.js';
+import { PROTOCOL, Room } from './room.js';
+
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const CODE = /^[A-Z]{4}$/;
+const MAX_MESSAGE = 1024 * 1024;
+const TICK_MS = 200;
+/** Ogni quanto si salvano bozze, presenze e orologio. Il resto si salva appena cambia. */
+const SAVE_MS = 5000;
+/** Un telefono in silenzio così a lungo non c'è più, anche se la rete non l'ha ancora detto. */
+const SILENT_MS = 30_000;
+/** Senza telefoni collegati la partita si ferma dopo questo tempo, e riprende da lì. */
+const FREEZE_MS = 30_000;
+/** Una stanza vuota è ferma e non consuma: l'invito mandato ora deve valere ancora quando gli amici lo aprono. */
+const ROOM_TTL_MS = 2 * 60 * 60_000;
+
+const json = (value, status = 200, headers = {}) => Response.json(value, { status, headers });
+const reply = result => json(result, result.status ?? 200);
+const refuse = (error, status) => ({ error, status });
+const NO_ROOM = refuse('Stanza non trovata', 404);
+
+/** Le regole rifiutano lanciando GameError; dal Durable Object al Worker passa come dato. */
+function attempt(run) {
+  try {
+    return run();
+  } catch (e) {
+    if (e instanceof GameError) return refuse(e.message, e.status);
+    throw e;
+  }
+}
+
+// ------------------------------------------------------------------ indirizzi
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    // DEBUG lo accendono solo i comandi locali: online la pagina di debug non esiste, perché mostra autori e comanda i timer.
+    const debug = env.DEBUG === '1' && ['localhost', '127.0.0.1'].includes(url.hostname);
+    const [, api, action, room, id] = url.pathname.split('/');
+    if (api !== 'api') return debug ? env.ASSETS.fetch(request) : new Response('Non trovato', { status: 404 });
+
+    const stub = code => env.ROOMS.get(env.ROOMS.idFromName(code));
+    switch (`${request.method} ${action}`) {
+      case 'POST create': {
+        const { name } = await body(request);
+        for (let k = 0; k < 10; k++) {
+          const code = randomCode();
+          const result = await stub(code).create(code, name);
+          if (result) return reply(result);
+        }
+        return reply(refuse('Troppe stanze aperte, riprova più tardi', 503));
+      }
+      case 'POST join': {
+        const { name, room: raw } = await body(request);
+        const code = String(raw ?? '').trim().toUpperCase();
+        return reply(CODE.test(code) ? await stub(code).join(name) : NO_ROOM);
+      }
+      case 'GET piece': {
+        const piece = CODE.test(room) ? await stub(room).piece(id) : NO_ROOM;
+        return piece.error ? reply(piece) : json(piece, 200, { 'Cache-Control': 'private, max-age=86400, immutable' });
+      }
+      case 'GET socket':
+        if (request.headers.get('Upgrade') !== 'websocket') return reply(refuse('Atteso un WebSocket', 426));
+        // Il browser manda sempre Origin: un altro sito non può aprire connessioni a nome di chi lo visita.
+        if (request.headers.get('Origin') !== url.origin) return reply(refuse('Origine non valida', 403));
+        return CODE.test(room) ? stub(room).fetch(request) : reply(NO_ROOM);
+      case 'GET lan':
+        // Solo con "npm run wifi": l'indirizzo del computer sulla rete, per il QR.
+        return json({ url: env.LAN ?? null });
+      case 'GET debug':
+        if (debug && CODE.test(room)) return reply(await stub(room).debugView());
+        break;
+      case 'POST debug':
+        if (debug && CODE.test(room)) return reply(await stub(room).debug(await body(request)));
+        break;
+    }
+    return reply(refuse('Non trovato', 404));
+  },
+};
+
+function randomCode() {
+  return Array.from(crypto.getRandomValues(new Uint32Array(4)), n => LETTERS[n % LETTERS.length]).join('');
+}
+
+/** Un oggetto vuoto se non è JSON: poi mancherà il nome, e lo dirà il gioco. */
+async function body(request) {
+  // Il tipo JSON obbliga i siti esterni a un preflight CORS, che qui non viene mai concesso.
+  if (!request.headers.get('Content-Type')?.startsWith('application/json')) return {};
+  const text = await request.text();
+  return (text.length < 4096 && parse(text)) || {};
+}
+
+function parse(text) {
+  try {
+    const value = JSON.parse(text);
+    return value && typeof value === 'object' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+// ------------------------------------------------------------------ una stanza
+
+/** Ogni telefono tiene aperto un WebSocket; a ogni cambiamento ognuno riceve la propria vista. */
+export class RoomObject extends DurableObject {
+  #sql;
+  #room = null;
+  #ticker = null;
+  /** Differenza tra l'orologio vero e quello della partita, che si ferma quando non c'è nessuno. */
+  #offset = 0;
+  #frozenAt = null;
+  #lonelySince = 0;
+  #savedAt = 0;
+  #sentVersion = 0;
+  /** Pezzi e bozze già salvati: chiave della riga e oggetto. */
+  #saved = new Map();
+
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.#sql = ctx.storage.sql;
+    ctx.blockConcurrencyWhile(async () => this.#restore());
+  }
+
+  /** null se il codice è già usato da un'altra partita. */
+  async create(code, name) {
+    if (this.#room) return null;
+    const room = new Room(code, () => this.#now(), chance);
+    const host = attempt(() => room.join(name));
+    if (host.error) return host;
+    this.#room = room;
+    this.#resume();
+    this.#save();
+    await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
+    return { room: code, token: host.token };
+  }
+
+  async join(name) {
+    if (!this.#room) return NO_ROOM;
+    this.#resume();
+    const player = attempt(() => this.#room.join(name));
+    this.#publish();
+    return player.error ? player : { room: this.#room.code, token: player.token };
+  }
+
+  async piece(id) {
+    return this.#room?.piece(id) ?? refuse('Pezzo non trovato', 404);
+  }
+
+  async debugView() {
+    return this.#room ? this.#room.debugView() : NO_ROOM;
+  }
+
+  async debug(command) {
+    if (!this.#room) return NO_ROOM;
+    this.#resume();
+    const result = attempt(() => this.#room.debug(command));
+    this.#publish();
+    return result ?? {};
+  }
+
+  // ---------------------------------------------------------------- telefoni
+
+  async fetch() {
+    const [client, server] = Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(server);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(ws, text) {
+    const message = typeof text === 'string' && text.length <= MAX_MESSAGE ? parse(text) : null;
+    const token = message?.t === 'hello' ? message.token : ws.deserializeAttachment()?.token;
+    if (typeof token !== 'string') {
+      ws.close(1008, 'Messaggio non valido');
+      return;
+    }
+    if (!this.#room) {
+      this.#dismiss(ws, NO_ROOM);
+      return;
+    }
+    // L'allegato resta attaccato alla connessione anche se Cloudflare riavvia la stanza.
+    ws.serializeAttachment({ token, at: Date.now() });
+    this.#resume();
+    const room = this.#room;
+    const me = attempt(() => room.auth(token));
+    if (me.error) {
+      this.#dismiss(ws, me);
+      return;
+    }
+    room.seen(me);
+    if (message.t === 'act') {
+      const result = attempt(() => room.act(me, message.body ?? {}));
+      // Prima lo stato e poi la risposta: quando il telefono sa che l'azione è passata ha già la vista nuova.
+      this.#publish();
+      this.#send(ws, { t: 'done', id: message.id, ...result });
+      return;
+    }
+    this.#publish();
+    this.#send(ws, message.t === 'hello' ? { t: 'state', view: room.view(me, true) } : { t: 'pong' });
+  }
+
+  async webSocketClose(ws) {
+    try { ws.close(1000); } catch { /* già chiuso */ }
+  }
+
+  async webSocketError() { /* il telefono si ricollega da solo */ }
+
+  /** Se qualcosa è cambiato salva e manda a tutti la vista nuova. */
+  #publish() {
+    const room = this.#room;
+    if (room.version === this.#sentVersion) return;
+    this.#sentVersion = room.version;
+    this.#save();
+    for (const ws of this.ctx.getWebSockets()) {
+      const token = ws.deserializeAttachment()?.token;
+      if (!token) continue;
+      const view = attempt(() => room.view(room.auth(token), false));
+      if (view.error) this.#dismiss(ws, view);
+      else this.#send(ws, { t: 'state', view });
+    }
+  }
+
+  #dismiss(ws, { error }) {
+    this.#send(ws, { t: 'gone', error });
+    ws.close(1000);
+  }
+
+  #send(ws, message) {
+    try { ws.send(JSON.stringify(message)); } catch { /* si è appena chiuso */ }
+  }
+
+  // ---------------------------------------------------------------- orologio
+
+  #now() {
+    return this.#frozenAt ?? Date.now() - this.#offset;
+  }
+
+  #resume() {
+    this.#lonelySince = Date.now();
+    if (this.#ticker) return;
+    if (this.#frozenAt !== null) this.#offset = Date.now() - this.#frozenAt;
+    this.#frozenAt = null;
+    this.#ticker = setInterval(() => this.#tick(), TICK_MS);
+  }
+
+  #tick() {
+    const wall = Date.now();
+    const sockets = this.ctx.getWebSockets();
+    for (const ws of sockets) {
+      const at = ws.deserializeAttachment()?.at;
+      if (at && wall - at > SILENT_MS) ws.close(1001, 'Silenzio');
+    }
+    if (sockets.length) this.#lonelySince = wall;
+    this.#room.tick();
+    this.#publish();
+    const lonely = wall - this.#lonelySince > FREEZE_MS;
+    if (lonely || wall - this.#savedAt >= SAVE_MS) this.#save(true);
+    if (lonely) {
+      this.#frozenAt = this.#now();
+      clearInterval(this.#ticker);
+      this.#ticker = null;
+    }
+  }
+
+  // ---------------------------------------------------------------- memoria
+
+  /**
+   * Salva la partita, che così sopravvive ai riavvii di Cloudflare. Le bozze cambiano di continuo, quindi si
+   * scrivono solo con drafts. Senza un await in mezzo, Cloudflare scrive tutto insieme o niente.
+   */
+  #save(drafts = false) {
+    const sql = this.#sql;
+    const room = this.#room;
+    sql.exec('CREATE TABLE IF NOT EXISTS room (id INTEGER PRIMARY KEY, protocol INTEGER, json TEXT, clock INTEGER, wall INTEGER)');
+    sql.exec('CREATE TABLE IF NOT EXISTS piece (id TEXT PRIMARY KEY, json TEXT)');
+    const pieces = new Map([
+      ...[...room.game?.pieces ?? []].map(([id, piece]) => [`piece ${id}`, piece]),
+      ...[...room.game?.drafts ?? []].map(([id, draft]) => [`draft ${id}`, draft]),
+    ]);
+    for (const id of this.#saved.keys()) {
+      if (pieces.has(id)) continue;
+      sql.exec('DELETE FROM piece WHERE id = ?', id);
+      this.#saved.delete(id);
+    }
+    for (const [id, piece] of pieces) {
+      if (this.#saved.get(id) === piece || (id.startsWith('draft') && !drafts)) continue;
+      sql.exec('INSERT OR REPLACE INTO piece (id, json) VALUES (?, ?)', id, JSON.stringify(piece));
+      this.#saved.set(id, piece);
+    }
+    sql.exec('INSERT OR REPLACE INTO room (id, protocol, json, clock, wall) VALUES (1, ?, ?, ?, ?)',
+      PROTOCOL, JSON.stringify(room), this.#now(), Date.now());
+    if (drafts) this.#savedAt = Date.now();
+  }
+
+  /** Riapre la partita salvata, con l'orologio fermo a dov'era. */
+  #restore() {
+    if (!this.#sql.exec("SELECT 1 FROM sqlite_master WHERE name = 'room'").toArray().length) return;
+    const [row] = this.#sql.exec('SELECT protocol, json, clock FROM room').toArray();
+    if (row?.protocol !== PROTOCOL) {
+      this.#sql.exec('DELETE FROM room');
+      this.#sql.exec('DELETE FROM piece');
+      return;
+    }
+    const pieces = this.#sql.exec('SELECT id, json FROM piece').toArray().map(r => [r.id, JSON.parse(r.json)]);
+    this.#saved = new Map(pieces);
+    const kind = name => pieces.filter(([id]) => id.startsWith(name)).map(([id, piece]) => [id.split(' ')[1], piece]);
+    this.#room = Room.load(JSON.parse(row.json), kind('piece'), kind('draft'), () => this.#now(), chance);
+    this.#frozenAt = row.clock;
+    if (this.ctx.getWebSockets().length) this.#resume();
+  }
+
+  /** Chiude le stanze abbandonate. */
+  async alarm() {
+    if (this.#room) {
+      const last = this.#ticker ? Date.now() : this.#sql.exec('SELECT wall FROM room').one().wall;
+      if (Date.now() - last < ROOM_TTL_MS) {
+        await this.ctx.storage.setAlarm(last + ROOM_TTL_MS + 1000);
+        return;
+      }
+    }
+    this.#room = null;
+    this.#saved.clear();
+    await this.ctx.storage.deleteAll();
+  }
+}

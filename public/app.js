@@ -1,0 +1,517 @@
+import { company, icon } from '/art.js';
+import { h } from '/dom.js';
+import { GAMES } from '/games/index.js';
+import { request } from '/net.js';
+import { act, enter, hostName, isHost, leave, ranking, readyBar, screen, tint, toast, view, who } from '/room.js';
+
+/**
+ * Ingresso, scelta dei giochi, stanza e classifica totale, con l'identità della Game Room. Dentro un gioco le schermate e
+ * l'identità sono quelle di games/.
+ */
+
+const app = document.getElementById('app');
+const params = new URLSearchParams(location.search);
+
+// ------------------------------------------------------------------ sessione
+// Nella pagina di debug ogni telefono riceve la propria identità nell'hash, per non dividersi il localStorage.
+
+const embedded = params.has('embed');
+/** Se da quando la pagina è aperta si è già giocato. */
+let played = false;
+let session = embedded ? parseSession(location.hash.slice(1)) : parseSession(stored());
+
+function stored() {
+  try { return localStorage.getItem('game-room') ?? ''; } catch { return ''; }
+}
+
+function parseSession(text) {
+  const [room, token] = text.split('.');
+  return room && token ? { room, token } : null;
+}
+
+function setSession(next) {
+  session = next;
+  if (embedded) return;
+  try {
+    if (next) localStorage.setItem('game-room', `${next.room}.${next.token}`);
+    else localStorage.removeItem('game-room');
+  } catch { /* navigazione privata: la sessione vive solo in questa scheda */ }
+}
+
+function connect() {
+  enter(session, { describe, onGone: goHome });
+}
+
+/** Quale schermata serve per questa vista: vedi enter. */
+function describe(v) {
+  if (v.phase === 'TOTAL') return { key: 'TOTAL', build: totalScreen, announce: ['Totale!', 'Chi ha vinto la serata?'] };
+  if (!v.game) return { key: 'LOBBY', build: lobbyScreen };
+  played = true;
+  const game = GAMES[v.game];
+  const look = { skin: v.game };
+  if (v.phase === 'INTRO') return { key: `${v.position}/INTRO`, build: introScreen, ...look };
+  return { key: `${v.position}/${game.key(v)}`, build: game.screens[v.phase], announce: game.announce(v), ...look };
+}
+
+function goHome(message) {
+  played = false;
+  setSession(null);
+  app.replaceChildren(homeScreen());
+  if (message) toast(message);
+}
+
+// ------------------------------------------------------------------ ingresso
+
+function homeScreen() {
+  const invited = (params.get('room') ?? '').toUpperCase();
+  let savedName = '';
+  try { savedName = localStorage.getItem('game-room-name') ?? ''; } catch { /* niente nome precompilato */ }
+  const name = h('input', { id: 'name', maxLength: 14, value: savedName, autocomplete: 'nickname', placeholder: 'Come ti chiami?' });
+  const code = h('input.code', { id: 'code', maxLength: 4, value: invited, autocomplete: 'off', autocapitalize: 'characters', placeholder: 'ABCD' });
+  const go = async (path, body) => {
+    try {
+      const joined = await request('POST', path, { name: name.value, ...body });
+      try { localStorage.setItem('game-room-name', name.value.trim()); } catch { /* facoltativo */ }
+      setSession(joined);
+      if (location.search) history.replaceState(null, '', '/');
+      connect();
+    } catch (e) {
+      toast(e.status ? e.message : 'Il server non risponde');
+      if (!name.value.trim()) name.focus();
+    }
+  };
+  const join = h('button.big', { type: 'submit' }, 'Entra');
+  const create = h('button', { type: 'button', onclick: () => go('/api/create', {}) }, 'Crea una stanza');
+  (invited ? create : join).className = 'second';
+  if (!invited) create.className = 'big';
+  const joinRow = [h('label', { for: 'code' }, 'Codice della stanza'), h('div.join', {}, code, join)];
+  const either = h('p.either', {}, 'oppure');
+  return h('form.home', { onsubmit: e => { e.preventDefault(); go('/api/join', { room: code.value }); } },
+    h('div.poster', {}, company(), h('h1.logo', {}, 'Game Room'), h('p.tagline', {}, 'Una stanza, tanti giochi')),
+    h('label', { for: 'name' }, 'Il tuo nome'), name,
+    invited ? [...joinRow, either, create] : [create, either, ...joinRow]);
+}
+
+// ------------------------------------------------------------------ lobby
+
+/** Nomi in una frase: "Ada, Leo e Vi". */
+const names = list => new Intl.ListFormat('it').format(list);
+
+/**
+ * La stanza. Chi la crea decide prima se scegliere i giochi o farli votare, poi la pubblica. Da lì tutti hanno due schede:
+ * "Invita", con il QR, così ognuno può far entrare il prossimo, e "Giochi". I giocatori restano a vista in entrambe.
+ */
+function lobbyScreen() {
+  // All'inizio serve il QR; tornando da una partita ci sono già tutti.
+  let tab = played ? 'games' : 'invite';
+  const show = next => { tab = next; screen.update(); window.scrollTo(0, 0); };
+  const tabButton = (name, sign, text) => h('button', { type: 'button', role: 'tab', id: `tab-${name}`, 'aria-controls': `panel-${name}`, onclick: () => show(name) }, icon(sign), text);
+  const steps = h('h1.setup', {}, 'Chi sceglie i giochi?');
+  const tabs = h('div.lobby-tabs', { role: 'tablist' }, tabButton('invite', 'phone', 'Invita'), tabButton('games', 'dice', 'Giochi'));
+
+  const invite = h('div.invite');
+  showInvite(invite);
+  const invitePanel = h('div.panel', { id: 'panel-invite', role: 'tabpanel', 'aria-labelledby': 'tab-invite' }, invite);
+  const games = gamesPanel();
+  const gamesBox = h('div.panel', { id: 'panel-games', role: 'tabpanel', 'aria-labelledby': 'tab-games' }, games.el);
+
+  const count = h('h2');
+  const list = h('ul.players');
+  const people = h('div.people', {}, count, list);
+  const status = h('p.hint', { 'aria-live': 'polite' });
+  const start = h('button.big', { type: 'button', onclick: () => act('start') }, 'Si comincia');
+  const publish = h('button.big', { type: 'button', onclick: () => act('publish') }, 'Pubblica la stanza');
+  const fill = h('button.second', { type: 'button', onclick: () => act('addBots', { count: view.missing }) });
+
+  const player = p => h(`li${p.connected ? '' : '.away'}`, {}, tint(h('div', {}, h('b', {}, p.name),
+    p.id === view.host ? h('small', {}, 'host') : p.bot ? h('small', {}, 'bot') : p.connected ? null : h('small', {}, 'non in linea'),
+    isHost() && p.id !== view.me
+      ? h('button.remove', { type: 'button', 'aria-label': `Rimuovi ${p.name}`, onclick: () => act('remove', { player: p.id }) }, icon('close'))
+      : null), p.name));
+
+  let shown = '';
+  const code = h('strong');
+  const el = h('section.lobby', {},
+    h('div.room', {}, h('span', {}, 'Stanza'), code, h('button.link', { type: 'button', onclick: leave }, 'Esci')),
+    steps, tabs, invitePanel, people, gamesBox, h('footer.launch', {}, status, fill, start, publish));
+  return {
+    el,
+    update() {
+      const host = isHost();
+      // Finché la stanza non è pubblicata l'host prepara i giochi; codice, QR e giocatori arrivano dopo.
+      const setup = host && !view.published;
+      code.textContent = setup ? '' : view.code;
+      steps.hidden = !setup;
+      people.hidden = setup;
+      publish.hidden = !setup;
+      tabs.hidden = setup;
+      tabs.children[1].lastChild.data = view.voting ? 'Vota' : 'Giochi';
+      for (const b of tabs.children) b.setAttribute('aria-selected', String(b.id === `tab-${tab}`));
+      invitePanel.hidden = setup || tab !== 'invite';
+      gamesBox.hidden = !setup && tab !== 'games';
+
+      const key = JSON.stringify([view.players, view.host]);
+      if (key !== shown) {
+        shown = key;
+        count.textContent = view.players.length === 1 ? 'Per ora ci sei solo tu' : `Siete in ${view.players.length}`;
+        list.replaceChildren(...view.players.map(player), ...(host && view.players.length < 20
+          ? [h('li', {}, h('button.add', { type: 'button', onclick: () => act('addBots', { count: 1 }) }, icon('plus'), 'Bot'))] : []));
+      }
+      games.update();
+
+      const { problem, missing, playlist } = view;
+      if (setup) {
+        start.hidden = fill.hidden = true;
+        publish.disabled = !view.voting && !playlist.length;
+        status.textContent = publish.disabled ? 'Aggiungi almeno un gioco' : 'Poi compare il QR per far entrare gli altri';
+        return;
+      }
+      const away = view.players.filter(p => !p.connected).map(p => p.name);
+      start.hidden = !host || !!problem;
+      start.classList.toggle('unready', away.length > 0);
+      fill.hidden = !host || !missing;
+      fill.textContent = missing === 1 ? 'Aggiungi un bot' : `Aggiungi ${missing} bot`;
+      status.textContent = problem
+        ?? (away.length ? `${names(away)} non ${away.length === 1 ? 'è' : 'sono'} in linea`
+          : host ? `Tutti in linea. Si gioca a ${names(playlist.map(g => g.name))}`
+          : `Quando ci siete tutti, ${hostName()} fa partire i giochi.`);
+    },
+  };
+}
+
+/** Dopo l'ultimo gioco, se se ne sono fatti almeno due. */
+function totalScreen() {
+  const { games, rows } = view;
+  const winners = rows.filter(r => r.points === rows[0].points).map(r => r.name);
+  const back = h('button.big', { type: 'button', onclick: () => act('lobby') }, 'Torna alla lobby');
+  const wait = h('p.hint');
+  return {
+    el: h('section.overall', {}, h('p.title', {}, 'Classifica totale'), h('div.podium', {}, winners.map(name => tint(h('h1', {}, name), name))),
+      ranking(rows, r => games.map((name, k) => `${name} ${r.each[k]}`).join(' · ')),
+      h('p.hint', {}, 'In ogni gioco il primo prende 1000 punti, gli altri in proporzione.'),
+      h('footer', {}, back, wait, h('button.link', { type: 'button', onclick: leave }, 'Esci dalla stanza'))),
+    update() {
+      back.hidden = !isHost();
+      wait.hidden = isHost();
+      wait.textContent = `Aspettiamo ${hostName()} per tornare in lobby.`;
+    },
+  };
+}
+
+const minutes = ms => Math.max(1, Math.round(ms / 60_000));
+
+/** Come funziona un gioco, in poche righe con un'icona. */
+const howTo = game => h('ol.how', {}, game.how.map(([name, text]) => h('li', {}, icon(name), h('span', {}, text))));
+
+/**
+ * A cosa si gioca. L'host sceglie i giochi e li mette in ordine trascinandoli, oppure li fa votare; gli altri vedono cosa si
+ * gioca, o votano.
+ */
+function gamesPanel() {
+  const title = h('h2');
+  const note = h('p.note');
+  const line = h('ol.lineup');
+  const othersTitle = h('h2', {}, 'Aggiungi');
+  const posters = h('ol.games');
+  const dialogs = h('div');
+  const panels = new Map();
+  const panel = id => {
+    if (!panels.has(id)) {
+      panels.set(id, settingsPanel(id));
+      dialogs.append(panels.get(id).el);
+    }
+    return panels.get(id);
+  };
+  const mode = (on, name, text) => h('button', { type: 'button', onclick: () => act('voting', { on }) }, h('b', {}, name), h('span', {}, text));
+  const modes = h('div.who-picks', { role: 'group', 'aria-label': 'Chi sceglie i giochi' },
+    mode(false, 'Scelgo io', 'Decidi giochi e ordine'), mode(true, 'Si vota', 'Vincono i più votati'));
+
+  // Scelte e voti cambiano subito sul telefono: più tocchi di fila non devono aspettare il server.
+  let ids = [];
+  let mine = new Set();
+  let sending = 0;
+  let dragging = false;
+  const send = async (type, games) => {
+    paint();
+    sending++;
+    await act(type, { games });
+    if (--sending === 0) screen?.update?.();
+  };
+  const choose = next => { ids = next; send('choose', ids); };
+  const vote = id => {
+    if (!mine.delete(id)) mine.add(id);
+    send('ballot', [...mine]);
+  };
+  const move = (id, to) => {
+    const next = ids.filter(x => x !== id);
+    next.splice(Math.max(0, to), 0, id);
+    if (next.join() !== ids.join()) choose(next);
+  };
+
+  const tool = (game, name, label, onclick) => h('button.tool', { type: 'button', 'aria-label': `${label}: ${game.name}`, title: label, onclick }, icon(name));
+  const settings = game => (isHost() && game.settings.length ? tool(game, 'sliders', 'Impostazioni', () => panel(game.id).open()) : null);
+
+  /** Si trascina dalla maniglia; le altre righe si spostano per fare posto. Con la tastiera si usano le frecce. */
+  const drag = (id, row) => e => {
+    if (e.button || ids.length < 2) return;
+    e.preventDefault();
+    const grip = e.currentTarget;
+    grip.setPointerCapture(e.pointerId);
+    const rows = [...line.children];
+    const from = rows.indexOf(row);
+    const step = rows[1].offsetTop - rows[0].offsetTop;
+    let to = from;
+    dragging = true;
+    row.classList.add('dragged');
+    const slide = ev => {
+      const dy = Math.max(-from * step, Math.min((rows.length - 1 - from) * step, ev.clientY - e.clientY));
+      to = from + Math.round(dy / step);
+      row.style.transform = `translateY(${dy}px) scale(1.02)`;
+      rows.forEach((r, k) => {
+        if (r !== row) r.style.transform = k > from && k <= to ? `translateY(${-step}px)` : k < from && k >= to ? `translateY(${step}px)` : '';
+      });
+    };
+    const drop = ev => {
+      grip.removeEventListener('pointermove', slide);
+      dragging = false;
+      line.classList.add('settling');
+      row.classList.remove('dragged');
+      for (const r of rows) r.style.transform = '';
+      if (ev.type === 'pointerup') move(id, to);
+      paint();
+      requestAnimationFrame(() => line.classList.remove('settling'));
+    };
+    grip.addEventListener('pointermove', slide);
+    grip.addEventListener('pointerup', drop, { once: true });
+    grip.addEventListener('pointercancel', drop, { once: true });
+  };
+
+  // Righe e manifesti restano gli stessi: rifarli a ogni voto farebbe ripartire le animazioni e chiuderebbe le istruzioni.
+  const rows = new Map(view.games.map(game => {
+    const { id, name } = game;
+    const order = h('i');
+    const detail = h('span');
+    const tools = h('div.tools');
+    const row = h('li', { 'data-skin': id });
+    const grip = h('button.grip', {
+      type: 'button', title: 'Trascina per cambiare ordine', onpointerdown: drag(id, row),
+      onkeydown: e => {
+        const delta = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+        if (!delta) return;
+        e.preventDefault();
+        move(id, ids.indexOf(id) + delta);
+        grip.focus();
+      },
+    }, icon('grip'));
+    row.append(grip, order, h('div.art', {}, GAMES[id].cover()), h('div.about', {}, h('b', {}, name), detail), tools);
+    return [id, { row, grip, order, detail, tools }];
+  }));
+  const cards = new Map(view.games.map(({ id, name, tagline }) => {
+    const voters = h('div.voters');
+    const tools = h('div.tools');
+    const el = h('li.game', { 'data-skin': id }, h('div.art', {}, GAMES[id].cover()),
+      h('div.about', {}, h('b', {}, name), h('span', {}, tagline), voters), tools,
+      h('details', {}, h('summary', {}, 'Come si gioca'), howTo(GAMES[id])));
+    return [id, { el, voters, tools }];
+  }));
+
+  const place = (list, elements) => {
+    if (elements.length !== list.children.length || elements.some((el, k) => list.children[k] !== el)) list.replaceChildren(...elements);
+  };
+  const paintRow = (game, k) => {
+    const { grip, order, detail, tools } = rows.get(game.id);
+    grip.hidden = ids.length < 2;
+    grip.setAttribute('aria-label', `Sposta ${game.name}, ${k + 1} di ${ids.length}`);
+    order.hidden = ids.length < 2;
+    order.textContent = String(k + 1);
+    detail.textContent = `${minutes(game.estimateMs)} min, ${GAMES[game.id].summary?.(valuesOf(game)).toLowerCase() ?? game.tagline}`;
+    tools.replaceChildren(...[settings(game), tool(game, 'close', 'Togli', () => choose(ids.filter(id => id !== game.id)))].filter(Boolean));
+  };
+  const paintCard = game => {
+    const { voters, tools } = cards.get(game.id);
+    voters.hidden = !view.voting;
+    if (view.voting) {
+      const wanted = mine.has(game.id);
+      const people = view.players.filter(p => (p.id === view.me ? wanted : game.voters.includes(p.id)));
+      voters.replaceChildren(h('strong', {}, people.length === 1 ? '1 voto' : `${people.length} voti`), ...people.map(p => who(p.name)));
+      tools.replaceChildren(...[h('button.want', { type: 'button', 'aria-pressed': String(wanted), 'aria-label': `Voglio giocare a ${game.name}`, onclick: () => vote(game.id) },
+        wanted ? [icon('check'), 'Votato'] : 'Lo voglio'), settings(game)].filter(Boolean));
+    } else {
+      tools.replaceChildren(...(isHost() ? [h('button.want', { type: 'button', 'aria-label': `Aggiungi ${game.name}`, onclick: () => choose([...ids, game.id]) }, icon('plus'), 'Aggiungi')] : []));
+    }
+  };
+  const paint = () => {
+    if (dragging) return;
+    const find = id => view.games.find(g => g.id === id);
+    const arranging = isHost() && !view.voting;
+    const lined = arranging ? ids.map(find) : [];
+    // Votando i manifesti restano fermi, per non spostare i pulsanti sotto le dita.
+    const shownGames = view.voting ? view.games : arranging ? view.games.filter(g => !ids.includes(g.id)) : ids.map(find);
+    lined.forEach(paintRow);
+    shownGames.forEach(paintCard);
+    place(line, lined.map(g => rows.get(g.id).row));
+    place(posters, shownGames.map(g => cards.get(g.id).el));
+    othersTitle.hidden = !arranging || !shownGames.length;
+    const total = lined.reduce((sum, g) => sum + g.estimateMs, 0);
+    title.textContent = view.voting ? 'A cosa volete giocare?' : lined.length > 1 ? `In scaletta, circa ${minutes(total)} min` : 'Si gioca a';
+    note.textContent = view.voting ? standing()
+      : !arranging ? '' : lined.length > 1 ? 'Trascina i giochi per cambiare ordine.' : lined.length ? '' : 'Aggiungi almeno un gioco.';
+    note.hidden = !note.textContent;
+  };
+  const standing = () => {
+    const ahead = view.playlist.map(g => g.name);
+    return !ahead.length ? 'Vota tutti quelli che vuoi. Si gioca il più votato.'
+      : ahead.length === 1 ? `In testa: ${ahead[0]}` : `A pari merito, si giocano tutti: ${names(ahead)}`;
+  };
+
+  let shown = '';
+  return {
+    el: h('div.playlist', {}, modes, title, note, line, othersTitle, posters, dialogs),
+    update() {
+      for (const p of panels.values()) p.update();
+      modes.hidden = !isHost();
+      [...modes.children].forEach((b, k) => b.setAttribute('aria-pressed', String(view.voting === (k === 1))));
+      if (!sending) {
+        ids = view.playlist.map(g => g.id);
+        mine = new Set(view.games.filter(g => g.voters.includes(view.me)).map(g => g.id));
+      }
+      const key = JSON.stringify([view.games, ids, view.playlist, view.host, view.voting, view.voting && view.players, [...mine]]);
+      if (key === shown || dragging) return;
+      shown = key;
+      paint();
+    },
+  };
+}
+
+/** Il menu di un gioco: copertina, regole in breve e chi è pronto. */
+function introScreen() {
+  const game = GAMES[view.game];
+  const { name, tagline } = view.intro;
+  const bar = readyBar();
+  return {
+    el: h('section.opening', {}, h('div.poster', {}, game.cover(), h('h1.logo', {}, name), h('p.tagline', {}, tagline)),
+      howTo(game), bar.list, bar.el),
+    update: bar.update,
+  };
+}
+
+const valuesOf = game => Object.fromEntries(game.settings.map(s => [s.key, s.value]));
+
+/** Impostazioni di un gioco, nel pannello che sale dal basso. Lo vede solo l'host. */
+function settingsPanel(id) {
+  const titleId = `settings-${id}`;
+  const title = h('h2', { id: titleId });
+  const length = h('p.length');
+  const body = h('div.groups');
+  const reset = h('button.link', { type: 'button', onclick: () => send('resetSettings') }, 'Ripristina');
+  const dialog = h('dialog.settings', { 'data-skin': id, 'aria-labelledby': titleId, onclick: e => { if (e.target === dialog) dialog.close(); } },
+    h('div.sheet-body', {},
+      h('div.settings-head', {}, title, reset),
+      body,
+      h('div.settings-foot', {}, length, h('button.big', { type: 'button', onclick: () => dialog.close() }, 'Fatto'))));
+  let rows = null;
+  let pending = 0;
+
+  const send = async (type, payload) => {
+    pending++;
+    await act(type, { game: id, ...payload }, { quiet: true });
+    if (--pending === 0) screen?.update?.();
+  };
+  const row = s => {
+    let value = s.value;
+    const output = h('b', { 'aria-live': 'polite' });
+    const button = (name, delta) => h('button', {
+      type: 'button', 'aria-label': `${s.group}, ${s.label}: ${delta > 0 ? 'aumenta' : 'riduci'}`,
+      // Il valore cambia subito: più tocchi di fila non devono aspettare il server.
+      onclick: () => {
+        set(Math.max(s.min, Math.min(s.max, value + delta)));
+        send('setting', { key: s.key, value });
+      },
+    }, icon(name));
+    const less = button('minus', -s.step);
+    const more = button('plus', s.step);
+    const el = h('div.rule', {}, h('span', {}, s.label), h('div.stepper', {}, less, output, more));
+    const set = next => {
+      value = next;
+      output.textContent = s.unit ? `${value} ${s.unit}` : String(value);
+      less.disabled = value <= s.min;
+      more.disabled = value >= s.max;
+      el.classList.toggle('changed', value !== s.initial);
+    };
+    set(value);
+    return { el, set };
+  };
+  const update = () => {
+    const game = view.games?.find(g => g.id === id);
+    if (!game?.settings) { if (dialog.open) dialog.close(); return; }
+    const { settings } = game;
+    if (!rows) {
+      rows = settings.map(row);
+      title.textContent = game.name;
+      body.replaceChildren(...[...new Set(settings.map(s => s.group))].map(g =>
+        h('section', {}, h('h3', {}, g), settings.map((s, k) => (s.group === g ? rows[k].el : null)))));
+    }
+    if (pending) return;
+    const values = valuesOf(game);
+    settings.forEach((s, k) => {
+      rows[k].set(s.value);
+      rows[k].el.hidden = Object.entries(s.needs ?? {}).some(([key, min]) => values[key] < min);
+    });
+    reset.hidden = settings.every(s => s.value === s.initial);
+    const players = Math.max(game.minPlayers, view.players.length);
+    length.textContent = `In ${players} dura al massimo circa ${minutes(game.estimateMs)} minuti.`;
+  };
+  return { el: dialog, update, open() { update(); dialog.showModal(); } };
+}
+
+/** Il foglio di condivisione del telefono, o la copia dove non c'è. Servono entrambi https: sul Wi-Fi di prova resta il QR. */
+function shareButton(url) {
+  if (!navigator.share && !navigator.clipboard) return null;
+  return h('button.small', {
+    type: 'button',
+    onclick: async () => {
+      try {
+        if (navigator.share) await navigator.share({ title: 'Game Room', text: `Entra nella stanza ${view.code}`, url });
+        else { await navigator.clipboard.writeText(url); toast('Link copiato'); }
+      } catch (e) {
+        if (e.name !== 'AbortError') toast('Non riesco a condividere: copia il link qui sopra');
+      }
+    },
+  }, icon('up'), h('span', {}, navigator.share ? 'Manda il link' : 'Copia il link'));
+}
+
+const LOCAL = ['localhost', '127.0.0.1', '[::1]'];
+
+/**
+ * "localhost" su un altro telefono sarebbe il telefono stesso: serve l'indirizzo di rete del computer. Se il server non lo sa
+ * resta un QR di prova, che vale solo qui.
+ */
+async function publicOrigin() {
+  if (!LOCAL.includes(location.hostname)) return location.origin;
+  try { return (await request('GET', '/api/lan')).url ?? location.origin; } catch { return location.origin; }
+}
+
+async function showInvite(box) {
+  const { code } = view;
+  const origin = await publicOrigin();
+  const url = `${origin}/?room=${code}`;
+  const qr = window.qrcode(0, 'M');
+  qr.addData(url);
+  qr.make();
+  const n = qr.getModuleCount();
+  const canvas = h('canvas', { width: n + 8, height: n + 8, role: 'img', 'aria-label': `Codice QR per entrare: ${url}` });
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, n + 8, n + 8);
+  ctx.fillStyle = '#17130f';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) ctx.fillRect(c + 4, r + 4, 1, 1);
+  box.replaceChildren(h('div.qr', {}, canvas), h('p', {}, url.replace(/^https?:\/\//, '')), shareButton(url) ?? '',
+    LOCAL.includes(new URL(origin).hostname) ? h('p.hint', {}, 'Di prova: vale solo su questo computer') : '');
+}
+
+// ------------------------------------------------------------------ avvio
+
+const invitedTo = params.get('room')?.toUpperCase();
+if (!embedded && session && invitedTo && invitedTo !== session.room) setSession(null);
+if (session) connect();
+else app.replaceChildren(homeScreen());

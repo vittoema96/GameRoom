@@ -1,0 +1,555 @@
+import { GameError } from './errors.js';
+import { GAMES } from './games/index.js';
+import { integer, list, string, tidy } from './input.js';
+import { defaults } from './settings.js';
+
+/**
+ * Versione delle viste, delle azioni e dello stato salvato, da aumentare insieme a quella di public/room.js quando
+ * cambiano. Chi ha la pagina vecchia aperta viene avvisato, e le partite salvate con un'altra versione si chiudono.
+ */
+export const PROTOCOL = 16;
+
+export const MAX_PLAYERS = 20;
+export const MAX_NAME = 14;
+
+const DISCONNECT_MS = 8000;
+const HOST_MIGRATION_MS = 20_000;
+/** In lobby si esce spesso dal browser, per esempio per mandare l'invito: si aspetta di più. */
+const LOBBY_HOST_MS = 120_000;
+const LOBBY_KICK_MS = 10 * 60_000;
+/** Quanti colori ha un giocatore: i primi sono i più diversi tra loro. Le tinte stanno in public/room.js. */
+const COLORS = 20;
+const FIRST_COLORS = 10;
+const LOG_SIZE = 200;
+/** Quanto vale il primo posto di ogni gioco nella classifica totale. */
+const TOP_POINTS = 1000;
+
+const BOT_NAMES = [
+  'Rocky', 'Tyson', 'Carnera', 'Benvenuti', 'Foreman', 'Frazier', 'Holyfield', 'Marciano', 'Creed', 'Drago',
+  'Clubber', 'LaMotta', 'Duran', 'Hagler', 'Leonard', 'Hearns', 'Lewis', 'Klitschko', 'Fury',
+];
+
+/**
+ * La stanza: chi c'è, chi è l'host, quali giochi si fanno e in che ordine. Le regole di ogni gioco stanno in games/.
+ * Non conosce la rete: l'orologio e il caso arrivano da fuori, quindi una serata intera si può simulare in un test.
+ *
+ * JSON.stringify(room) è la partita salvata, e Room.load la riapre. I pezzi pesanti dei giochi stanno a parte.
+ */
+export class Room {
+  #clock;
+  #rnd;
+  #games;
+
+  constructor(code, clock, rnd, games = GAMES) {
+    this.#clock = clock;
+    this.#rnd = rnd;
+    this.#games = games;
+    this.code = code;
+    this.version = 1;
+    this.nextId = 1;
+    this.players = [];
+    this.host = null;
+    /** Nome di chiunque sia passato di qui: i crediti restano anche se uno esce. */
+    this.names = {};
+    /** Il colore di ognuno, da 0 a COLORS - 1: tra chi è in stanza non ce ne sono due uguali. */
+    this.colors = {};
+    /** Id dei giochi scelti dall'host, in ordine. */
+    this.playlist = Object.keys(games).slice(0, 1);
+    this.settings = Object.fromEntries(Object.entries(games).map(([id, G]) => [id, defaults(G.SETTINGS)]));
+    /** Con la votazione la scaletta la decidono i voti: ballots ha i giochi scelti da ognuno, per id del giocatore. */
+    this.voting = false;
+    /** Prima l'host decide come si scelgono i giochi, poi pubblica la stanza: da lì vede il QR per gli altri. */
+    this.published = false;
+    this.ballots = {};
+    /** Posizione nella scaletta del gioco in corso; in lobby game è null. */
+    this.position = 0;
+    this.game = null;
+    /** Punti dei giochi già finiti in questa serata: { game, points }, con i punti per id del giocatore. */
+    this.played = [];
+    /** Classifica totale, mostrata dopo l'ultimo gioco: { games, rows }. */
+    this.finale = null;
+    /** Quello che ogni gioco ricorda da una partita all'altra, per id del gioco. */
+    this.memories = {};
+    this.log = [];
+  }
+
+  static load(saved, pieces, drafts, clock, rnd, games = GAMES) {
+    const room = Object.assign(new Room(saved.code, clock, rnd, games), saved);
+    if (saved.game) room.game = games[room.playing].load(room, saved.game, pieces, drafts);
+    return room;
+  }
+
+  get now() { return this.#clock(); }
+  get rnd() { return this.#rnd; }
+  /** La memoria del gioco in corso. */
+  get memory() { return (this.memories[this.playing] ??= {}); }
+  /** Id del gioco in corso. */
+  get playing() { return this.playlist[this.position]; }
+
+  newId(prefix) { return `${prefix}${this.nextId++}`; }
+
+  // ---------------------------------------------------------------- giocatori
+
+  join(rawName) {
+    const name = tidy(rawName);
+    if (!name) throw new GameError('Scrivi il tuo nome');
+    if (name.length > MAX_NAME) throw new GameError(`Nome troppo lungo: massimo ${MAX_NAME} caratteri`);
+    const known = this.players.find(p => !p.bot && sameName(p.name, name));
+    return known && !known.connected ? this.#rejoin(known) : this.#add(name, false);
+  }
+
+  /** Telefono scarico o cambiato: con lo stesso nome si riprende il proprio posto, se non è più collegato. */
+  #rejoin(p) {
+    p.token = this.#rnd.id();
+    p.left = false;
+    this.seen(p);
+    return p;
+  }
+
+  #add(name, bot) {
+    if (this.game || this.finale) throw new GameError('La partita è già iniziata');
+    if (this.players.length >= MAX_PLAYERS) throw new GameError(`Stanza piena: massimo ${MAX_PLAYERS} giocatori`);
+    if (this.players.some(p => sameName(p.name, name))) throw new GameError(`C'è già qualcuno che si chiama ${name}`);
+    const p = {
+      id: this.newId('p'),
+      /** Cambia quando il giocatore rientra da un altro telefono: il vecchio resta fuori. */
+      token: this.#rnd.id(),
+      name,
+      bot,
+      lastSeen: this.now,
+      connected: true,
+      left: false,
+      /** Lo stato di questo giocatore nel gioco in corso: lo gestisce il gioco. */
+      game: {},
+    };
+    // Chi entra ha già il codice: la stanza è pubblica di fatto.
+    if (this.players.length) this.published = true;
+    this.colors[p.id] = this.#freeColor();
+    this.players.push(p);
+    this.names[p.id] = name;
+    if (!this.host && !bot) this.host = p.id;
+    this.event(`${name} è in stanza${bot ? ' (bot)' : ''}`);
+    return p;
+  }
+
+  /** A caso tra quelli liberi, cominciando dai più diversi. */
+  #freeColor() {
+    const taken = new Set(this.players.map(p => this.colors[p.id]));
+    const free = [...Array(COLORS).keys()].filter(c => !taken.has(c));
+    const first = free.filter(c => c < FIRST_COLORS);
+    const pool = first.length ? first : free;
+    return pool[this.#rnd.int(pool.length)];
+  }
+
+  auth(token) {
+    const p = this.players.find(x => !x.bot && !x.left && x.token === token);
+    if (!p) throw new GameError('Non sei più in questa stanza', 403);
+    return p;
+  }
+
+  seen(p) {
+    p.lastSeen = this.now;
+    if (!p.connected && !p.left) {
+      p.connected = true;
+      this.event(`${p.name}: di nuovo in linea`);
+    }
+  }
+
+  addBots(by, count) {
+    this.requireHost(by);
+    for (let k = 0; k < Math.min(MAX_PLAYERS, count); k++) {
+      this.#add(BOT_NAMES.find(n => !this.players.some(p => sameName(p.name, n))) ?? `Bot ${this.nextId}`, true);
+    }
+  }
+
+  remove(by, playerId) {
+    this.requireHost(by);
+    this.#requireLobby();
+    const p = this.players.find(x => x.id === playerId && x !== by);
+    if (p) this.#drop(p);
+  }
+
+  leave(p) {
+    if (!this.game || this.game.over) {
+      this.#drop(p);
+      return;
+    }
+    p.left = true;
+    p.connected = false;
+    this.event(`${p.name} lascia la partita`);
+    if (p.id === this.host) this.#migrateHost();
+    this.game.advanceIfAllDone();
+  }
+
+  #drop(p) {
+    this.players = this.players.filter(x => x !== p);
+    p.left = true;
+    delete this.ballots[p.id];
+    if (!this.game) this.#countVotes();
+    this.event(`${p.name} non è più in stanza`);
+    if (p.id === this.host) {
+      this.host = null;
+      this.#migrateHost();
+    }
+  }
+
+  #migrateHost() {
+    const next = this.players.find(p => !p.bot && p.connected && p.id !== this.host)
+      ?? (this.host ? null : this.players.find(p => !p.bot));
+    if (!next) return;
+    this.host = next.id;
+    this.event(`Nuovo host: ${next.name}`);
+  }
+
+  // ---------------------------------------------------------------- scaletta e impostazioni
+
+  /** I giochi della serata, in ordine e senza ripetizioni. */
+  choose(by, ids) {
+    this.requireHost(by);
+    this.#requireLobby();
+    if (this.voting) throw new GameError('I giochi li decide la votazione');
+    if (new Set(ids).size !== ids.length || !ids.every(id => Object.hasOwn(this.#games, id))) throw new GameError('Scaletta non valida', 400);
+    this.playlist = ids;
+    this.event(`Scaletta: ${ids.map(id => this.#games[id].INFO.name).join(', ') || 'vuota'}`);
+  }
+
+  /** L'host decide se i giochi li sceglie lui o si votano. */
+  publish(by) {
+    this.requireHost(by);
+    if (!this.voting && !this.playlist.length) throw new GameError('Scegli almeno un gioco');
+    if (this.published) return;
+    this.published = true;
+    this.event('Stanza pubblicata');
+  }
+
+  setVoting(by, voting) {
+    this.requireHost(by);
+    this.#requireLobby();
+    if (this.voting === voting) return;
+    this.voting = voting;
+    this.ballots = {};
+    // Tornando indietro resta quello che aveva vinto, da ritoccare a mano.
+    this.#countVotes();
+    this.event(voting ? 'I giochi si votano' : "I giochi li sceglie l'host");
+  }
+
+  /** I giochi che un giocatore ha voglia di fare: anche tutti o nessuno. */
+  vote(p, ids) {
+    this.#requireLobby();
+    if (!this.voting) throw new GameError("I giochi li sceglie l'host");
+    if (!ids.every(id => Object.hasOwn(this.#games, id))) throw new GameError('Voto non valido', 400);
+    this.ballots[p.id] = [...new Set(ids)];
+    this.#countVotes();
+    this.event(`${p.name} vota ${this.ballots[p.id].map(id => this.#games[id].INFO.name).join(', ') || 'nessun gioco'}`);
+  }
+
+  #votersOf(id) {
+    return this.players.filter(p => this.ballots[p.id]?.includes(id)).map(p => p.id);
+  }
+
+  /** Si gioca il più votato, o tutti quelli a pari merito. */
+  #countVotes() {
+    if (!this.voting) return;
+    const votes = Object.keys(this.#games).map(id => [id, this.#votersOf(id).length]);
+    const most = Math.max(...votes.map(([, n]) => n));
+    this.playlist = votes.filter(([, n]) => n && n === most).map(([id]) => id);
+  }
+
+  changeSetting(by, gameId, key, value) {
+    this.requireHost(by);
+    this.#requireLobby();
+    const { SETTINGS, INFO } = this.#gameClass(gameId);
+    if (!Object.hasOwn(SETTINGS, key)) throw new GameError('Impostazione sconosciuta', 400);
+    const s = SETTINGS[key];
+    this.settings[gameId][key] = Math.max(s.min, Math.min(s.max, value));
+    this.event(`${INFO.name}, ${s.group}, ${s.label}: ${this.settings[gameId][key]}`);
+  }
+
+  resetSettings(by, gameId) {
+    this.requireHost(by);
+    this.#requireLobby();
+    this.settings[gameId] = defaults(this.#gameClass(gameId).SETTINGS);
+    this.event('Impostazioni iniziali');
+  }
+
+  #gameClass(id) {
+    if (!Object.hasOwn(this.#games, id)) throw new GameError('Gioco sconosciuto', 400);
+    return this.#games[id];
+  }
+
+  // ---------------------------------------------------------------- andamento della serata
+
+  start(by) {
+    this.requireHost(by);
+    this.#start();
+  }
+
+  #start() {
+    this.#requireLobby();
+    const problem = this.#problem();
+    if (problem) throw new GameError(problem);
+    this.position = 0;
+    this.played = [];
+    this.#play();
+  }
+
+  /** Perché non si può ancora cominciare, guardando i giochi che restano. */
+  #problem() {
+    if (!this.playlist.length) return this.voting ? 'Votate almeno un gioco' : 'Scegli almeno un gioco';
+    const n = this.players.length;
+    for (const id of this.playlist.slice(this.position)) {
+      const { name, minPlayers, maxPlayers } = this.#games[id].INFO;
+      if (n < minPlayers) return `${name}: si gioca almeno in ${minPlayers}, bot compresi`;
+      if (n > maxPlayers) return `${name}: si gioca al massimo in ${maxPlayers}`;
+    }
+    return null;
+  }
+
+  #play() {
+    for (const p of this.players) p.game = {};
+    const G = this.#games[this.playing];
+    this.game = new G(this, { ...this.settings[this.playing] });
+    this.event(`${G.INFO.name}: si comincia in ${this.players.length}`);
+    this.game.open();
+  }
+
+  /** Dopo un gioco finito si passa al prossimo della scaletta. from evita che un doppio tocco ne salti uno. */
+  nextGame(by, from) {
+    this.requireHost(by);
+    if (!this.game?.over || from !== this.position) throw new GameError('Troppo tardi: il gioco è cambiato');
+    this.#nextGame();
+  }
+
+  #nextGame() {
+    this.#record();
+    this.players = this.players.filter(p => !p.left);
+    this.position++;
+    // Se nel frattempo si è rimasti in troppo pochi per il prossimo, la serata finisce qui.
+    if (this.playing && !this.#problem()) this.#play();
+    else this.#closeNight();
+  }
+
+  #record() {
+    const standings = this.game.standings();
+    if (standings) this.played.push({ game: this.playing, points: Object.fromEntries(standings.map(s => [s.id, s.points])) });
+  }
+
+  /** Con almeno due giochi a punti si vede la classifica totale, poi la lobby. */
+  #closeNight() {
+    if (this.played.length < 2) {
+      this.#backToLobby();
+      return;
+    }
+    this.#clearGame();
+    this.finale = this.#totals();
+    this.event('Classifica totale');
+  }
+
+  /** In ogni gioco il primo prende TOP_POINTS e gli altri in proporzione, così i giochi pesano tutti uguale. */
+  #totals() {
+    const scaled = this.played.map(({ points }) => {
+      const best = Math.max(...Object.values(points));
+      return id => (best > 0 ? Math.round((TOP_POINTS * (points[id] ?? 0)) / best) : 0);
+    });
+    const rows = this.players.map(({ id, name }) => {
+      const each = scaled.map(score => score(id));
+      return { id, name, points: each.reduce((a, b) => a + b, 0), each };
+    });
+    return { games: this.played.map(p => this.#games[p.game].INFO.name), rows: rows.sort((a, b) => b.points - a.points) };
+  }
+
+  /** L'host chiude la serata prima della fine della scaletta, o lascia la classifica totale. */
+  lobby(by) {
+    this.requireHost(by);
+    if (this.finale) {
+      this.#backToLobby();
+      return;
+    }
+    if (!this.game?.over) throw new GameError('Il gioco non è ancora finito');
+    this.#record();
+    this.#closeNight();
+  }
+
+  #backToLobby() {
+    this.#clearGame();
+    // Per la serata dopo si vota da capo.
+    this.ballots = {};
+    this.#countVotes();
+    this.event('Si torna in lobby');
+  }
+
+  #clearGame() {
+    // Chi ha solo il telefono bloccato resta: se non torna lo toglie l'host, o il tempo.
+    this.players = this.players.filter(p => !p.left);
+    for (const p of this.players) p.game = {};
+    this.position = 0;
+    this.game = null;
+    this.finale = null;
+  }
+
+  tick() {
+    for (const p of [...this.players]) {
+      if (p.bot || p.left) continue;
+      const silent = this.now - p.lastSeen;
+      if (p.connected && silent > DISCONNECT_MS) {
+        p.connected = false;
+        this.event(`${p.name}: connessione persa`);
+      }
+      if (!this.game && silent > LOBBY_KICK_MS) this.#drop(p);
+      else if (p.id === this.host && silent > (this.game ? HOST_MIGRATION_MS : LOBBY_HOST_MS)) this.#migrateHost();
+    }
+    this.game?.tick();
+  }
+
+  // ---------------------------------------------------------------- messaggi
+
+  /** Un messaggio di un telefono. Quelli che non riguardano la stanza vanno al gioco in corso. */
+  act(me, body) {
+    switch (body.type) {
+      case 'start': return this.start(me);
+      case 'choose': return this.choose(me, list(body.games));
+      case 'voting': return this.setVoting(me, body.on === true);
+      case 'publish': return this.publish(me);
+      case 'ballot': return this.vote(me, list(body.games));
+      case 'setting': return this.changeSetting(me, string(body.game), string(body.key), integer(body.value));
+      case 'resetSettings': return this.resetSettings(me, string(body.game));
+      case 'addBots': return this.addBots(me, integer(body.count));
+      case 'remove': return this.remove(me, string(body.player));
+      case 'nextGame': return this.nextGame(me, integer(body.from));
+      case 'lobby': return this.lobby(me);
+      case 'leave': return this.leave(me);
+      default:
+        if (!this.game) throw new GameError('Troppo tardi: la fase è cambiata');
+        return this.game.act(me, body);
+    }
+  }
+
+  /** Comandi della pagina di debug, che esiste solo in locale. */
+  debug(body) {
+    const { game } = this;
+    switch (body.type) {
+      case 'addBots': return this.addBots({ id: this.host }, integer(body.count));
+      case 'pause': return game?.debugPause(true);
+      case 'resume': return game?.debugPause(false);
+      case 'time': return game?.debugAddTime(integer(body.ms));
+      case 'autofill': return game?.debugAutofill();
+      case 'skip': return this.debugSkip();
+      case 'jump': return this.debugJump(string(body.phase));
+      default: throw new GameError('Azione sconosciuta', 400);
+    }
+  }
+
+  /** Come se fosse scaduto il tempo; a gioco finito, come se l'host passasse al prossimo. */
+  debugSkip() {
+    if (this.finale) this.#backToLobby();
+    else if (!this.game) this.#start();
+    else if (this.game.over) this.#nextGame();
+    else this.game.proceed();
+  }
+
+  debugJump(phase) {
+    if (this.finale) this.#backToLobby();
+    if (!this.game) {
+      this.#start();
+      if (this.game.phase === phase) return;
+    }
+    this.game.debugJump(phase);
+  }
+
+  // ---------------------------------------------------------------- viste
+
+  view(me, withDrafts) {
+    const { game } = this;
+    const v = {
+      protocol: PROTOCOL,
+      v: this.version,
+      code: this.code,
+      me: me.id,
+      host: this.host,
+      // Per nome, perché crediti e classifiche citano anche chi è uscito.
+      colors: Object.fromEntries(Object.entries(this.names).map(([id, name]) => [name, this.colors[id]])),
+      players: this.players.filter(p => !p.left).map(p => this.#playerView(p)),
+      position: this.position,
+      playlist: this.playlist.map(id => ({ id, name: this.#games[id].INFO.name })),
+      game: game ? this.playing : null,
+    };
+    if (game?.phase === 'INTRO') v.intro = { name: game.constructor.INFO.name, tagline: game.constructor.INFO.tagline };
+    if (this.finale) return Object.assign(v, { phase: 'TOTAL', ...this.finale });
+    // Chiudendo adesso si vedrebbe la classifica totale?
+    if (game?.over) v.total = this.played.length + (game.standings() ? 1 : 0) > 1;
+    return Object.assign(v, game ? game.view(me, withDrafts) : this.#lobbyView(me));
+  }
+
+  #lobbyView(me) {
+    return {
+      phase: 'LOBBY',
+      voting: this.voting,
+      published: this.published,
+      problem: this.#problem(),
+      missing: Math.max(0, ...this.playlist.map(id => this.#games[id].INFO.minPlayers - this.players.length)),
+      games: Object.entries(this.#games).map(([id, G]) => {
+        const settings = this.settings[id];
+        return {
+          id,
+          ...G.INFO,
+          voters: this.voting ? this.#votersOf(id) : [],
+          estimateMs: G.estimateMs(settings, Math.max(G.INFO.minPlayers, this.players.length)),
+          settings: me.id === this.host ? Object.entries(G.SETTINGS).map(([key, s]) => ({ key, ...s, value: settings[key] })) : undefined,
+        };
+      }),
+    };
+  }
+
+  #playerView(p) {
+    return { id: p.id, name: p.name, bot: p.bot, connected: p.connected, ...this.game?.playerView(p) };
+  }
+
+  /** Un pezzo da mostrare sui telefoni, o undefined. */
+  piece(id) {
+    const piece = this.game?.pieces.get(id);
+    return piece && this.game.pieceView(piece);
+  }
+
+  /** Stato completo, senza token, per la pagina di debug. */
+  debugView() {
+    const { game } = this;
+    const PHASES = this.playing ? this.#games[this.playing].PHASES : [];
+    return {
+      code: this.code,
+      game: this.playing ? this.#games[this.playing].INFO.name : null,
+      playlist: this.playlist,
+      position: this.position,
+      phase: game?.phase ?? (this.finale ? 'TOTAL' : 'LOBBY'),
+      next: ['INTRO', 'BREAK'].includes(game?.phase) ? game.next : null,
+      paused: game?.paused ?? false,
+      remainingMs: game?.timed ? game.remaining : null,
+      version: this.version,
+      ...game?.debugView(),
+      players: this.players.map(p => ({ ...this.#playerView(p), host: p.id === this.host, left: p.left, ...game?.debugPlayer(p) })),
+      jumps: PHASES.filter(([, label]) => label).map(([phase, label]) => ({ phase, label, enabled: !game || (!game.over && !game.passed(phase)) })),
+      log: this.log,
+    };
+  }
+
+  // ---------------------------------------------------------------- utilità
+
+  requireHost(p) {
+    if (p.id !== this.host) throw new GameError("Può farlo solo l'host", 403);
+  }
+
+  #requireLobby() {
+    if (this.game || this.finale) throw new GameError('Troppo tardi: la partita è iniziata');
+  }
+
+  changed() {
+    this.version++;
+  }
+
+  event(text) {
+    this.changed();
+    if (this.log.length >= LOG_SIZE) this.log.shift();
+    this.log.push({ at: this.now, text });
+  }
+}
+
+const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();

@@ -1,0 +1,122 @@
+/* Più o Meno */
+
+@font-face { font-family: Fredoka; src: url(/vendor/fredoka.woff2) format('woff2'); font-display: block; }
+
+[data-skin=piuomeno] {
+  --mat: #cbbcff;
+  --mat-deep: #b9a6fb;
+  --ink: #1d1442;
+  --paper: #fffdff;
+  --red: #d8341d;
+  --blue: #3a35d6;
+  --display: Fredoka, 'Arial Rounded MT Bold', sans-serif;
+  --pattern: radial-gradient(circle, var(--mat-deep) 26%, transparent 29%) 0 0 / 22px 22px, var(--mat);
+}
+/* Il nome ha i colori delle risposte: blu di più, rosso di meno. */
+[data-skin=piuomeno] .logo { font-size: min(15vw, 62px); text-shadow: none; color: transparent; background: linear-gradient(90deg, var(--blue) 50%, var(--red) 50%); -webkit-background-clip: text; background-clip: text; width: max-content; max-width: 100%; margin: 0 auto; }
+
+/* ---------- il percento */
+
+.percent { display: block; overflow: visible; }
+.percent .body, .percent .eyeball { fill: var(--paper); }
+.percent .more { fill: var(--blue); }
+.percent .less { fill: var(--red); }
+.percent .ink { fill: var(--ink); }
+.percent :is(.body, .eyeball, .more, .less, .line) { stroke: var(--ink); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.percent .line { fill: none; }
+.percent .slash { stroke: var(--ink); stroke-width: 11; stroke-linecap: round; }
+.percent .mark { fill: none; stroke: #fff; stroke-width: 8; stroke-linecap: round; }
+.percent g { transform-box: fill-box; transform-origin: 50% 100%; }
+.sign-more { animation: raise 2.4s infinite; }
+.sign-less { animation: raise 2.4s 1.2s infinite; }
+.pupils { animation: glance 2.4s infinite; }
+.bob { animation: bob 1.2s infinite; }
+@keyframes raise { 0%, 50%, 100% { transform: none; } 12%, 36% { transform: translateY(-22px) scale(1.08); } }
+@keyframes glance { 0%, 50%, 100% { transform: translate(0, 0); } 10%, 38% { transform: translate(8px, -6px); } 60%, 88% { transform: translate(-8px, -6px); } }
+@keyframes bob { 50% { transform: scale(1.03, .97); } }
+
+.pom-question { padding: 12px 16px 16px; border-radius: 10px; background: var(--paper); color: var(--ink); }
+.pom-question small { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 700; color: var(--red); }
+.pom-question p { font-size: 21px; font-weight: 700; line-height: 1.25; text-wrap: balance; }
+.pom-question .pom-source { margin: 8px 0 0; font-weight: 500; color: inherit; opacity: .75; }
+.pom-number { display: block; text-align: center; font: 400 84px/1 var(--display); font-variant-numeric: tabular-nums; }
+
+/* Il turno di chi sceglie: tutta la pagina cambia colore, così non si confonde con l'attesa. */
+body:has(.pom-mine) { background: var(--red); }
+.pom-mine header { color: var(--paper); }
+.pom-mine header h1 { font-size: 36px; animation: pom-call .5s 3 ease-in-out; }
+.pom-mine .ropes i { background: var(--paper); }
+@keyframes pom-call { 50% { transform: scale(1.08); } }
+.pom-pick { margin: auto 0; display: grid; gap: 18px; color: var(--paper); }
+.pom-slider { -webkit-appearance: none; appearance: none; min-height: 64px; padding: 0; background: none; touch-action: none; cursor: grab; }
+.pom-slider::-webkit-slider-runnable-track { height: 20px; border-radius: 10px; background: linear-gradient(90deg, var(--mat) var(--value), var(--ink) var(--value)); }
+.pom-slider::-moz-range-track { height: 20px; border-radius: 10px; background: linear-gradient(90deg, var(--mat) var(--value), var(--ink) var(--value)); }
+.pom-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 56px; height: 56px; margin-top: -18px; border: 5px solid var(--ink); border-radius: 50%; background: var(--paper); }
+.pom-slider::-moz-range-thumb { box-sizing: border-box; width: 56px; height: 56px; border: 5px solid var(--ink); border-radius: 50%; background: var(--paper); }
+.pom-slider.untouched::-webkit-slider-runnable-track { background: var(--ink); }
+.pom-slider.untouched::-moz-range-track { background: var(--ink); }
+.pom-fine { display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
+.pom-fine button { color: var(--ink); }
+.pom-mine .big.unready { color: var(--paper); background: color-mix(in srgb, var(--ink) 55%, var(--red)); }
+
+.pom-who { margin: auto 0; display: grid; justify-items: center; gap: 10px; text-align: center; text-wrap: balance; }
+.pom-who h2 { font-size: 24px; overflow-wrap: anywhere; }
+.pom-who > .who { padding: 14px 26px 16px; border-radius: 18px; font: 400 36px/1.1 var(--display); animation: pom-think 1.6s infinite ease-in-out; }
+@keyframes pom-think { 50% { transform: translateY(-8px) rotate(-2deg); } }
+
+.pom-chosen { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 6px; }
+.pom-chosen span { min-width: 0; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.pom-chosen b { font: 400 56px/1 var(--display); }
+.pom-bets .hint, .pom-watch .hint { text-align: center; }
+.pom-buttons { flex: 1; display: grid; gap: 8px; max-height: 440px; }
+.pom-bet { min-height: 62px; display: grid; align-content: center; gap: 2px; color: var(--paper); }
+.pom-bet.more { background: var(--blue); }
+.pom-bet.less { background: var(--red); }
+.pom-bet b { font: 400 19px/1.1 var(--display); }
+.pom-bet.much b { font-size: 24px; }
+.pom-bet span { font-size: 14px; font-weight: 600; }
+.pom-bet[aria-pressed=true] { box-shadow: 0 0 0 4px var(--mat), 0 0 0 9px var(--ink); z-index: 1; }
+.pom-buttons:has([aria-pressed=true]) .pom-bet:not([aria-pressed=true]) { opacity: .55; }
+.pom-bet:disabled:not([aria-pressed=true]) { color: var(--ink); background: none; border: 2px dashed var(--ink); opacity: .45; }
+
+.pom-track { position: relative; height: 20px; margin: 4px 0 40px; border-radius: 10px; background: var(--paper); }
+.pom-track i { position: absolute; inset: 0 auto 0 0; border-radius: 10px; background: var(--ink); }
+.pom-track u { position: absolute; top: -6px; width: 6px; height: 32px; margin-left: -3px; border-radius: 3px; background: var(--red); text-decoration: none; }
+.pom-track span { position: absolute; top: 34px; left: 3px; transform: translateX(-50%); font-weight: 700; color: var(--red); }
+.pom-outcome { display: grid; gap: 8px; animation: pom-in .3s ease-out; }
+@keyframes pom-in { from { opacity: 0; transform: translateY(12px); } }
+.pom-gain { padding: 10px; border-radius: 10px; font: 400 26px/1.1 var(--display); text-align: center; color: var(--mat); background: var(--ink); }
+.pom-gain.none { color: var(--ink); background: none; }
+.pom-rows { list-style: none; padding: 0; display: grid; gap: 4px; }
+.pom-rows li { display: grid; grid-template-columns: 128px 1fr auto; gap: 8px; align-items: baseline; padding: 8px 12px; border-radius: 8px; line-height: 1.25; border: 2px solid transparent; opacity: .7; }
+.pom-rows .right { opacity: 1; background: var(--paper); }
+.pom-rows li > span { min-width: 0; display: flex; flex-wrap: wrap; gap: 4px; font-size: 14px; }
+.pom-rows em { font: 400 16px/1 var(--display); }
+.pom-outcome .hint { padding: 2px 0; text-align: center; }
+
+[data-game=piuomeno] .final h1 { align-self: center; font-size: 34px; }
+
+/* Telefoni bassi o stretti: il pulsante di conferma e le quattro risposte devono stare nello schermo. */
+@media (max-height: 700px) {
+  .pom-question { padding: 8px 14px 10px; }
+  .pom-question .pom-source { margin-top: 4px; }
+  .pom-question p { font-size: 18px; }
+  .pom-number { font-size: 60px; }
+  .pom-mine header h1 { font-size: 26px; white-space: nowrap; }
+  .pom-pick { gap: 6px; }
+  .pom-chosen b { font-size: 44px; }
+  .pom-buttons { gap: 6px; }
+  .pom-bet { min-height: 50px; padding-block: 4px; }
+  .pom-track { margin-bottom: 30px; }
+}
+@media (max-width: 360px) {
+  .pom-rows li { grid-template-columns: 104px 1fr auto; }
+}
+@media (max-height: 600px) {
+  .pom-question p { font-size: 17px; line-height: 1.2; }
+  .pom-buttons { gap: 6px; }
+  .pom-bet { min-height: 44px; padding-block: 1px; }
+  .pom-bet.much b { font-size: 21px; }
+  .pom-chosen { padding: 0 6px; }
+  .pom-chosen b { font-size: 36px; }
+}

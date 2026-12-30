@@ -1,0 +1,219 @@
+/* T-KO. I pezzi comuni stanno in /style.css. */
+
+@font-face { font-family: Bowlby; src: url(/vendor/bowlby-one.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: Anton; src: url(/vendor/anton.woff2) format('woff2'); font-display: block; }
+
+/* Il manifesto di un incontro. */
+[data-skin=tko] {
+  --mat: #ffc91f;
+  --mat-deep: #f5b400;
+  --ink: #17130f;
+  --paper: #fffdf7;
+  --red: #dc2b27;
+  --blue: #1f50cc;
+  --display: Bowlby, 'Arial Black', sans-serif;
+  /* Le scritte delle magliette, ovunque compaiano: sempre maiuscole. */
+  --slogan: Anton, Impact, 'Arial Narrow', sans-serif;
+  --pattern: repeating-conic-gradient(from 0deg at var(--ray, 50% 190px), var(--mat) 0 10deg, var(--mat-deep) 10deg 20deg);
+}
+[data-skin=tko] .logo {
+  position: relative; font-size: min(17vw, 76px); letter-spacing: .03em; color: var(--red); text-shadow: none;
+  -webkit-text-stroke: .11em var(--ink); paint-order: stroke fill; transform: rotate(-4deg);
+}
+
+/* ---------- la maglietta pugile */
+
+.mascot { display: block; overflow: visible; }
+.mascot .fabric { fill: var(--paper); }
+.mascot .glove { fill: var(--red); }
+.mascot .tape { fill: var(--paper); }
+.mascot .ink { fill: var(--ink); }
+.mascot .line { fill: none; }
+.mascot .fabric, .mascot .glove, .mascot .tape, .mascot .line, .mascot .line path { stroke: var(--ink); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.mascot .tape, .mascot .thin { stroke-width: 3.5; }
+.glove-left, .glove-right { transform-box: fill-box; }
+.mascot .glove-left { animation: jab 1.6s ease-in-out infinite; }
+.mascot .glove-right { animation: jab 1.6s .8s ease-in-out infinite; }
+@keyframes jab { 0%, 60%, 100% { transform: none; } 75% { transform: translateY(-9px) rotate(-5deg); } }
+
+/* Ogni momento della partita ha il suo tappeto. */
+body:has([data-game=tko][data-phase=DRAW]) { --mat: #4fcbbd; --mat-deep: #36b5a7; }
+body:has([data-game=tko][data-phase=SLOGANS]) { --mat: #ff9fc0; --mat-deep: #f783ab; }
+body:has([data-game=tko][data-phase=MATCH]) { --mat: #ff9d42; --mat-deep: #f28722; }
+
+/* ---------- maglietta */
+
+.shirt { position: relative; aspect-ratio: 104 / 101; width: 100%; }
+.shirt > .tee { position: absolute; inset: 0; height: 100%; }
+.print { position: absolute; left: 29%; top: 16.5%; width: 42%; aspect-ratio: 1; }
+.picture { display: block; width: 100%; height: 100%; }
+.blank-print { height: 100%; border: 2px dashed currentColor; border-radius: 6px; opacity: .3; }
+.slogan { position: absolute; left: 27%; top: 61.5%; width: 46%; height: 28%; display: flex; align-items: center; justify-content: center; }
+.slogan span { max-width: 100%; font-family: var(--slogan); text-transform: uppercase; line-height: 1.16; text-align: center; text-wrap: balance; color: var(--print, var(--ink)); }
+
+/* ---------- suggerimenti */
+
+.idea { display: flex; align-items: center; gap: 10px; }
+.idea p { flex: 1; font-weight: 700; line-height: 1.2; text-wrap: balance; }
+.idea button { display: flex; align-items: center; gap: 6px; padding: 6px 14px 6px 10px; }
+.closed .idea button { opacity: .4; pointer-events: none; }
+
+/* ---------- pausa */
+
+.break { justify-content: center; text-align: center; }
+.break h1 { font-size: 34px; margin-top: auto; }
+.break > .hint { font-size: 18px; }
+.mine { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 10px 0; }
+.mine .thumb { flex: 0 1 31%; height: auto; aspect-ratio: 1; padding: 0; border-radius: 10px; overflow: hidden; }
+.mine .thumb canvas { width: 100%; height: 100%; }
+.mine .shirt { flex: 0 1 min(70%, 34dvh); }
+.mine .shirt:not(:only-child) { flex-basis: 46%; }
+.total { font-size: 20px; font-weight: 700; }
+.total b { display: block; font: 400 96px/1.1 var(--display); }
+
+/* ---------- slogan */
+
+.compose { display: grid; gap: 8px; }
+.compose textarea { font: 400 21px/1.25 var(--slogan); text-transform: uppercase; }
+.compose ::placeholder { font: 500 18px/1.4 Archivo, sans-serif; text-transform: none; }
+.closed .compose textarea { opacity: .5; }
+.written { list-style: none; padding: 0; display: grid; gap: 6px; }
+.written li { display: flex; align-items: center; min-height: 48px; padding-left: 14px; border-radius: 10px; background: var(--paper); font: 400 18px/1.25 var(--slogan); text-transform: uppercase; }
+.written span { flex: 1; min-width: 0; padding: 8px 0; overflow-wrap: anywhere; }
+.closed .remove { visibility: hidden; }
+.match footer { position: sticky; bottom: 0; z-index: 1; margin: auto -16px 0; padding: 8px 16px max(12px, env(safe-area-inset-bottom)); background: var(--mat); }
+.match { margin-bottom: calc(-1 * max(12px, env(safe-area-inset-bottom))); }
+
+/* ---------- abbinamento */
+
+.tabs { display: flex; padding: 3px; border-radius: 12px; background: var(--paper); }
+.tabs button { flex: 1; padding: 4px; font-size: 14px; background: none; }
+.preview { width: min(66%, 100dvh - 477px - 19px * var(--rows, 1)); min-width: 180px; align-self: center; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 8px; }
+.thumb { padding: 4px; height: 104px; background: var(--fabric); display: grid; place-items: center; }
+.thumb canvas { width: 96px; height: 96px; }
+.phrases { display: grid; gap: 6px; }
+.phrase { padding: 8px 14px; font: 400 18px/1.25 var(--slogan); text-transform: uppercase; text-align: left; overflow-wrap: anywhere; }
+.thumb[aria-pressed=true], .phrase[aria-pressed=true] { box-shadow: 0 0 0 4px var(--ink); }
+.match .used { opacity: .45; }
+.closed .thumbs, .closed .phrases, .closed .tabs { opacity: .45; pointer-events: none; }
+
+/* ---------- ring */
+
+#app:has(.ring) { max-width: 560px; height: 100dvh; padding: 0; }
+.ring { gap: 0 !important; }
+.corner { position: relative; flex: 1; min-height: 0; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: 0; color: #fff; overflow: hidden; container-type: size; }
+.corner:active:not(:disabled) { transform: none; }
+.corner:focus-visible { outline-color: #fff; outline-offset: -6px; }
+/* Retino da stampa. */
+.corner.red { background: radial-gradient(#b81d1a 34%, transparent 36%) 0 0 / 14px 14px var(--red); }
+.corner.blue { background: radial-gradient(#173fa6 34%, transparent 36%) 0 0 / 14px 14px var(--blue); }
+.corner .shirt { flex: none; width: min(92cqw, 98cqh); transition: transform .18s ease-out; }
+.corner[aria-pressed=true] .shirt { transform: scale(1.03) rotate(-3deg); }
+.ring:has([aria-pressed=true]) .corner[aria-pressed=false] .shirt { opacity: .5; }
+.vote { position: absolute; right: 12px; bottom: 12px; padding: 12px 18px; font: 400 17px/1 var(--display); color: var(--ink); background: var(--paper); border-radius: 10px; }
+.corner[aria-pressed=true] .vote { background: var(--mat); }
+.band { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px 12px; align-items: center; padding: 10px 14px; color: var(--paper); background: var(--ink); }
+.band h1 { font-size: 18px; }
+.band p { font-size: 14px; line-height: 1.25; }
+.band > p { text-align: right; font-weight: 700; text-wrap: balance; }
+.band .clock { display: contents; }
+.band .seconds { width: 54px; height: 54px; display: grid; place-items: center; font-size: 25px; color: var(--ink); background: var(--mat); border-radius: 50%; }
+.still .ropes { visibility: hidden; }
+.band .ropes { grid-row: 2; grid-column: 1 / -1; }
+.band .ropes i { transform-origin: center; }
+
+.verdict { text-align: left; font-weight: 600; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.verdict b { font: 400 54px/1 var(--display); }
+.names { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.names li { padding: 2px 7px; font-size: 13px; line-height: 18px; font-weight: 700; border-radius: 6px; animation: pop .3s cubic-bezier(.2, 1.6, .4, 1) both; }
+.names:has(li:nth-child(5)) li { padding: 0 5px; font-size: 12px; line-height: 16px; }
+.names:has(li:nth-child(5)) { gap: 3px; }
+/* Stanza piena: numero più piccolo ed etichetta su tre righe, così ci stanno anche venti nomi. */
+.side:has(li:nth-child(5)) { gap: 5px; }
+.side:has(li:nth-child(5)) b { font-size: 32px; }
+.side:has(li:nth-child(5)) .names { margin: 3px 0; }
+.side:has(li:nth-child(5)) dt { display: none; }
+.side:has(li:nth-child(5)) .label dd { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side:has(li:nth-child(5)) .label { padding: 7px 9px; gap: 1px; }
+.side:has(li:nth-child(5)) .label .icon { grid-row: 1; }
+.side .names:has(li:nth-child(9)) { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.side .names:has(li:nth-child(9)) li { min-width: 0; padding: 0 4px; font-size: 11px; line-height: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* L'etichetta cucita: chi ha fatto cosa. Sul ring compare col verdetto. */
+.label { position: relative; margin: 0; padding: 9px 11px; display: grid; gap: 3px; text-align: left; color: var(--ink); background: var(--paper); border-radius: 4px; }
+.label::after { content: ''; position: absolute; inset: 3px; border: 1.5px dashed var(--ink); border-radius: 2px; opacity: .3; pointer-events: none; }
+.label div { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 7px; align-items: center; }
+.label .icon { width: 16px; height: 16px; grid-row: 1 / 3; }
+.label dt { font-size: 11px; line-height: 12px; font-weight: 600; }
+.label dd .who { padding: 0 6px; border-radius: 5px; border-width: 1px; }
+.label dd { margin: 0; font-size: 14px; line-height: 16px; font-weight: 800; overflow-wrap: anywhere; }
+.side { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.side .label { visibility: hidden; }
+.side .label { padding-inline: 8px; }
+.side .label dd { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-height: 300px) { .side .verdict b { font-size: 34px; } }
+.decided .side .label { visibility: visible; animation: pop .35s .9s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes pop { from { transform: scale(.4); opacity: 0; } }
+.corner:has(.verdict) .shirt { width: min(60cqw, 98cqh); }
+/* La maglietta in carica porta in alto le sue vittorie. */
+.streak { position: absolute; left: 10px; top: 10px; z-index: 1; display: flex; align-items: center; gap: 5px; padding: 4px 9px 4px 7px; font-size: 13px; line-height: 18px; font-weight: 800; color: var(--ink); background: var(--mat); border-radius: 8px; }
+.streak .icon { width: 16px; height: 16px; }
+.won .streak { animation: pop .35s .7s cubic-bezier(.2, 1.6, .4, 1) both; }
+/* Prima di votare le magliette salgono sul ring e basta. */
+.looking .vote { visibility: hidden; }
+.vote { animation: pop .3s cubic-bezier(.2, 1.6, .4, 1) both; }
+.looking .vote { animation: none; }
+.looking .corner:not(.reigning) .shirt { animation: enter .6s cubic-bezier(.2, 1.3, .4, 1) both; }
+.looking .corner.blue .shirt { --from: 110%; }
+@keyframes enter { from { transform: translateX(var(--from, -110%)); } }
+/* Il riflettore passa da un angolo all'altro finché non arriva l'ultimo voto. */
+.suspense .corner::after { content: ''; position: absolute; inset: 0; background: var(--ink); opacity: 0; animation: spot .7s ease-in-out infinite alternate; }
+.suspense .corner.blue::after { animation-direction: alternate-reverse; }
+@keyframes spot { from { opacity: 0; } to { opacity: .6; } }
+.lost .shirt { animation: ko .6s cubic-bezier(.5, 0, .8, .6) both; }
+.won .shirt { animation: win .5s .4s ease-out both; }
+.stamp { position: absolute; left: min(32cqw, 50cqh); top: 50%; width: 132px; height: 132px; margin: -66px; display: grid; place-items: center; transform: rotate(-9deg); animation: stamp .35s .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+.stamp > * { grid-area: 1 / 1; }
+.burst { width: 100%; fill: var(--mat); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; overflow: visible; }
+.stamp b { max-width: 100px; font: 400 17px/1 var(--display); color: var(--ink); text-align: center; }
+.stamp.tko b { font-size: 29px; }
+@keyframes ko { 30% { transform: rotate(7deg); } to { transform: translateY(12%) rotate(-82deg) scale(.84); opacity: .75; } }
+@keyframes win { 50% { transform: scale(1.07) rotate(2deg); } }
+@keyframes stamp { from { transform: rotate(20deg) scale(2.4); opacity: 0; } }
+
+/* ---------- finale */
+
+.final { text-align: center; }
+.final .title { margin-top: 6px; font: 400 20px/1 var(--display); }
+.winners { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.winners.double { grid-template-columns: 1fr; }
+.final article { min-width: 0; display: grid; gap: 8px; align-content: start; justify-items: center; }
+.final article h2 { font-size: 16px; }
+.final article p { margin-top: -6px; font-size: 14px; font-weight: 700; text-wrap: balance; }
+.final h1.who { color: #1c1712; background: var(--who); }
+.final h1 { max-width: 100%; padding: 8px 10px 10px; font-size: 16px; color: var(--mat); background: var(--ink); border-radius: 8px; transform: rotate(-3deg); overflow-wrap: anywhere; }
+.champion { width: 100%; }
+.final article .label { width: 100%; }
+.double h2 { font-size: 26px !important; }
+.double h1 { padding: 8px 20px 12px; font-size: 38px; }
+.double .champion { width: min(100%, 46dvh); }
+.double .label { width: auto !important; max-width: 100%; grid-auto-flow: column; grid-auto-columns: minmax(0, auto); gap: 14px; padding: 12px 16px; }
+.earlier { display: grid; gap: 10px; margin-top: 22px; padding-top: 20px; border-top: 3px dashed var(--ink); }
+.fresh > .title { animation: pop .4s both; }
+.fresh > .winners article > :is(h2, p) { animation: fade .4s var(--at, 1.2s) both; }
+.fresh > .winners article:nth-child(2) { --at: 4.2s; }
+.fresh > .winners h1 { animation: crown .5s calc(var(--at, 1.2s) + 1.2s) cubic-bezier(.2, 1.6, .4, 1) both; }
+.fresh > .winners .champion { animation: pop .5s calc(var(--at, 1.2s) + 1.6s) cubic-bezier(.2, 1.6, .4, 1) both; }
+.fresh > .winners article .label { animation: pop .4s calc(var(--at, 1.2s) + 2.2s) both; }
+.fresh > h2, .fresh > .hint, .fresh .crew, .fresh .ranking, .fresh .gallery, .fresh footer, .fresh .earlier { animation: fade .5s 7s both; }
+@keyframes crown { from { transform: rotate(12deg) scale(2.6); opacity: 0; } }
+@keyframes fade { from { opacity: 0; } }
+.final > h2 { margin-top: 20px; }
+.gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 12px; }
+.gallery figure { min-width: 0; }
+.gallery figcaption { margin-top: 6px; }
+.final footer { padding-top: 16px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lost .shirt { opacity: .5; }
+}

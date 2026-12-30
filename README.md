@@ -1,0 +1,107 @@
+# Game Room
+
+Una stanza, tanti giochi da fare insieme, ognuno sul proprio telefono. L'host crea la stanza e decide chi sceglie i giochi:
+lui, ordinandoli col trascinamento, oppure tutti, votando. Poi la pubblica e gli altri entrano col QR. Lo vede
+chiunque sia già dentro, così si entra a catena. Tutti hanno due schede, "Invita" e "Giochi" (o "Vota"). Votando, ognuno sceglie tutti quelli che vuole, si gioca il più
+votato e a pari merito si giocano tutti. Sopra il pulsante di avvio c'è scritto chi non è in linea.
+
+Ogni gioco si apre con il suo menu, che dice in breve come si gioca. Alla fine l'host avvia il successivo, o riporta tutti
+in lobby. Ogni gioco mostra la sua classifica; se se ne fanno almeno due, alla fine c'è quella totale: in ogni gioco il
+primo prende 1000 punti e gli altri in proporzione.
+
+| Gioco | Giocatori | Regole |
+|---|---|---|
+| T-KO, il torneo tra magliette | da 3 a 20, bot compresi | [src/games/tko](src/games/tko/README.md) |
+| Più o Meno | da 3 a 20, bot compresi | [src/games/piuomeno](src/games/piuomeno/README.md) |
+
+Tutto in JavaScript, ospitato gratis su Cloudflare: gli amici aprono un link, anche in 4G, e il computer resta spento.
+
+## Provare sul computer
+
+Serve Node 22.19 o superiore. Non serve un account. Dalla cartella del progetto:
+
+    npm install      # solo la prima volta
+    npm run dev
+
+- **Da soli:** http://localhost:8787/debug apre più telefoni affiancati, tutti comandati da te, più i bot. Da lì si può
+  mettere in pausa il timer, aggiungere o togliere tempo, completare la fase per tutti, saltarla o andare direttamente a
+  una fase successiva. A destra ci sono gli eventi e lo stato del server.
+- **Partita normale:** http://localhost:8787. Da una stanza basta premere "Bot".
+- **Con telefoni veri, prima di pubblicare:** `npm run wifi` accetta anche i dispositivi della stessa rete Wi-Fi. Crea la
+  stanza sul computer, anche da `localhost`, pubblicala e inquadra il QR. Con `npm run dev` il QR c'è, ma è di prova: apre la stanza solo su quel computer.
+
+Le modifiche ai file si applicano da sole: basta ricaricare la pagina. `npm test` controlla le regole in pochi secondi.
+
+## Pubblicare
+
+Serve un account Cloudflare gratuito, senza carta.
+
+    npx wrangler login     # solo la prima volta: apre il browser, premi Allow
+    npm run deploy
+
+L'ultima parte dell'output contiene l'indirizzo del gioco. Per aggiornarlo si ripete `npm run deploy`. Le partite in corso
+continuano, tranne quando è cambiato `PROTOCOL`: in quel caso si chiudono. Per togliere il gioco da internet:
+`npx wrangler delete`.
+
+La pagina di debug online non esiste, perché mostra gli autori: funziona solo da `localhost`.
+
+## Se cade la connessione
+
+- Il telefono riprova da solo e rientra al punto giusto. Quello che si fa offline parte appena torna la rete, se la
+  fase è ancora la stessa.
+- Dopo 8 secondi di silenzio il giocatore risulta scollegato (nome barrato) e gli altri non lo aspettano più. Il suo
+  posto resta, e a fine fase vale l'ultima bozza arrivata.
+- Se il telefono si spegne o si cambia, si rientra da un altro con lo stesso codice e lo stesso nome.
+- Se manca l'host per 20 secondi, il ruolo passa a un altro. In lobby si aspettano 2 minuti, perché per mandare l'invito si
+  esce dal browser; chi manca da 10 minuti lascia il posto.
+- Senza più nessuno collegato, la partita si ferma dopo 30 secondi e la stanza si chiude dopo circa 2 ore.
+- Finché si è in una stanza lo schermo resta acceso, dove il browser lo permette e solo in https.
+
+## Codice
+
+La stanza non conosce le regole dei giochi, e i giochi non conoscono la rete.
+
+- `src/room.js`: giocatori, host, scaletta, impostazioni e passaggio da un gioco all'altro. Lo stato è fatto di dati
+  semplici: `JSON.stringify(room)` è la partita salvata.
+- `src/game.js`: la base di ogni gioco. Fasi a tempo, conferme, pause in cui ognuno dà il pronto, bot e comandi di debug.
+- `src/games`: le regole di ogni gioco.
+- `src/sheet.js`: i controlli sui disegni fatti al telefono, per qualsiasi gioco.
+- `src/worker.js`: il server. Ogni stanza è un Durable Object di Cloudflare: tiene aperto un WebSocket per telefono, manda
+  a ognuno la propria vista a ogni cambiamento e salva la partita, che così riprende anche dopo un riavvio.
+- `public`: le pagine, senza framework né build. `app.js` contiene ingresso e lobby, `room.js` la vista corrente e i pezzi
+  comuni (timer, giocatori, conferma, pronto, fine gioco), `net.js` la connessione, `drawing.js` il foglio, `art.js` icone,
+  maglietta e compagnia della Game Room, `debug.*` il debug.
+- `public/games`: le schermate, i colori e la copertina di ogni gioco.
+
+Ogni gioco ha la sua identità: colori, carattere dei titoli, trama di sfondo e copertina animata. La
+Game Room ha la propria, in `:root` di `public/style.css`. Le stesse variabili, sotto `[data-skin=<gioco>]`, vestono tutta la
+pagina durante il gioco e la sua scheda in lobby.
+
+Un giocatore si mostra sempre allo stesso modo: `who(nome)`, il nome in un rettangolo arrotondato del suo colore. Il colore lo
+assegna la stanza a caso tra 20 pastello, mai uguale a quello di un altro. `tint(elemento, nome)` colora un elemento diverso.
+
+Orologio e caso sono iniettati, quindi i test simulano partite intere in pochi millisecondi.
+
+Quando cambiano viste, azioni o stato salvato va aumentato `PROTOCOL`, sia in `src/room.js` sia in `public/room.js`.
+
+## Aggiungere un gioco
+
+1. **Regole:** `src/games/<gioco>/game.js`, una classe che estende `Game`. Servono `INFO`, `SETTINGS`, `PHASES`,
+   `estimateMs`, `start`, `advance`, `play` (le azioni dei telefoni), `autofill` (la mossa dei bot) e `phaseView` (cosa vede
+   ognuno). Il più piccolo esempio completo è `Press`, in `test/room.test.js`.
+   Per una pausa tra due fasi c'è `waitForReady(prossima, ms)`: la fase diventa `BREAK`.
+   Se il gioco dà punti, `standings()` li restituisce a fine partita. `this.memory` resta da una partita all'altra.
+2. **Schermate:** `public/games/<gioco>/<gioco>.js`, un oggetto con `screens` (una funzione per fase), `key`, `announce` e
+   `summary`, più `cover` (la copertina animata, un SVG) e `how` (le regole in 3 o 4
+   righe). La fase `INTRO`, cioè il menu del gioco, la mostra già `app.js`. Le pause usano `readyBar()`;
+   l'ultima schermata usa `endBar()`, che porta al gioco successivo, e `ranking(view.standings)` per la classifica.
+3. **Elenchi:** una riga in `src/games/index.js`, una in `public/games/index.js` e lo stile in `public/index.html`, che comincia con le variabili di `[data-skin=<gioco>]`. Il CSS
+   è unico per tutta l'app: le classi del gioco hanno un prefisso, oppure stanno sotto `[data-game=<gioco>]`.
+4. **Test:** `test/<gioco>.test.js`, con una partita intera e una salvata e riaperta a ogni passo.
+
+Lobby, connessioni, salvataggio, pausa, bot e pagina di debug funzionano senza altro codice.
+
+## Limiti
+
+Chiunque abbia il link può creare stanze. Il piano gratuito ha limiti giornalieri: se si superano, il gioco si ferma fino
+a mezzanotte UTC, senza addebiti.

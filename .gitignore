@@ -1,0 +1,15 @@
+# Dipendenze e stato locale di Cloudflare
+node_modules/
+.wrangler/
+
+# Impostazioni personali di IDE e sistema
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Segreti: oggi non ce ne sono, ma così non finiscono mai nel repo
+.env*
+.dev.vars*
+*.pem
+*.key

@@ -1,0 +1,239 @@
+import { GameError } from './errors.js';
+import { string } from './input.js';
+
+/** Margine dopo lo zero, per ricevere l'ultima bozza dai telefoni. */
+const GRACE_MS = 1000;
+/** Quanto resta a video la presentazione del gioco, se non sono tutti pronti prima. */
+const INTRO_MS = 20_000;
+/** Fasi in cui ognuno dice solo se è pronto. */
+const PAUSES = ['INTRO', 'BREAK'];
+
+/**
+ * Base di ogni gioco: fasi a tempo, conferme, pause in cui ognuno dà il pronto, comandi di debug. Non conosce la rete, e
+ * il tempo avanza solo con tick(). Un gioco la estende e riempie i metodi in fondo.
+ *
+ * I campi pubblici sono dati semplici, perché finiscono nella partita salvata: niente Map, funzioni o riferimenti in
+ * comune, ci si cita per id. Quello che riguarda un giocatore sta in p.game, che la stanza svuota tra un gioco e l'altro.
+ */
+export class Game {
+  /** Dati del gioco: nome, descrizione, quanti si può essere, impostazioni. */
+  static INFO = { name: '', tagline: '', minPlayers: 2, maxPlayers: 20 };
+  static SETTINGS = {};
+  /** Fasi in ordine, senza INTRO e BREAK e con FINAL per ultima. Quelle con un nome si raggiungono dalla pagina di debug. */
+  static PHASES = [['FINAL', 'Finale']];
+  /** Fasi che finiscono prima se hanno confermato tutti. */
+  static TOGETHER = [];
+  /** Fasi in cui non si manda niente: allo zero si passa subito oltre. */
+  static SHOWS = [];
+
+  /** Quanto dura al massimo, con queste impostazioni e questi giocatori. */
+  static estimateMs() { return 0; }
+
+  #room;
+  #pieces = new Map();
+  #drafts = new Map();
+
+  constructor(room, settings) {
+    this.#room = room;
+    this.settings = settings;
+    this.phase = null;
+    /** La fase che sta per cominciare, quando phase è BREAK; START nella presentazione. */
+    this.next = null;
+    this.phaseMs = 0;
+    this.endsAt = 0;
+    this.paused = false;
+    this.pausedRemaining = 0;
+  }
+
+  static load(room, saved, pieces, drafts) {
+    const game = Object.assign(new this(room, saved.settings), saved);
+    game.#pieces = new Map(pieces);
+    game.#drafts = new Map(drafts);
+    return game;
+  }
+
+  /** Oggetti pesanti che non cambiano più, per id: si salvano una volta sola e i telefoni li scaricano a parte. */
+  get pieces() { return this.#pieces; }
+  /** Oggetti pesanti in lavorazione, per id del giocatore: si salvano ogni pochi secondi. */
+  get drafts() { return this.#drafts; }
+
+  get players() { return this.#room.players; }
+  get rnd() { return this.#room.rnd; }
+  /** Un oggetto di dati semplici che resta da una partita all'altra di questo gioco, finché vive la stanza. */
+  get memory() { return this.#room.memory; }
+  /** Il gioco è finito: tocca all'host passare oltre. */
+  get over() { return this.phase === 'FINAL'; }
+  get timed() { return this.phase !== 'FINAL'; }
+  get remaining() { return this.paused ? this.pausedRemaining : Math.max(0, this.endsAt - this.#room.now); }
+
+  /** Un id mai usato in questa stanza. */
+  newId(prefix) { return this.#room.newId(prefix); }
+  nameOf(id) { return this.#room.names[id]; }
+  changed() { this.#room.changed(); }
+  event(text) { this.#room.event(text); }
+
+  // ---------------------------------------------------------------- fasi
+
+  enter(phase, ms) {
+    const { now } = this.#room;
+    this.phase = phase;
+    this.phaseMs = ms;
+    this.endsAt = now + ms;
+    this.pausedRemaining = ms;
+    this.#drafts.clear();
+    for (const p of this.players) {
+      Object.assign(p.game, { done: false, botAt: now + Math.min(1000 + this.rnd.int(3000), Math.trunc(ms / 2)) }, this.freshPhase());
+    }
+    this.event(`Fase ${phase}`);
+  }
+
+  /** La presentazione del gioco, prima di cominciare: è uguale per tutti i giochi, e start() arriva dopo. */
+  open() {
+    this.next = 'START';
+    this.enter('INTRO', INTRO_MS);
+  }
+
+  /** Chiude la fase in corso e passa oltre. */
+  proceed() {
+    if (this.phase === 'INTRO') this.start();
+    else this.advance();
+  }
+
+  /** Pausa prima di una fase: si riparte quando sono tutti pronti, o allo scadere del tempo. */
+  waitForReady(next, ms) {
+    this.next = next;
+    this.enter('BREAK', ms);
+  }
+
+  finish() {
+    this.phase = 'FINAL';
+    this.event('Gioco finito');
+  }
+
+  requirePhase(expected) {
+    if (this.phase !== expected) throw new GameError('Troppo tardi: la fase è cambiata');
+  }
+
+  setDone(p, done) {
+    if (p.game.done !== done) {
+      p.game.done = done;
+      this.event(p.name + (done ? ' conferma' : ' ci ripensa'));
+    }
+    this.advanceIfAllDone();
+  }
+
+  tick() {
+    if (!this.timed || this.paused) return;
+    const { now } = this.#room;
+    for (const p of this.players) if (p.bot && !p.game.done && now >= p.game.botAt) this.#fill(p);
+    this.advanceIfAllDone();
+    const grace = PAUSES.includes(this.phase) || this.constructor.SHOWS.includes(this.phase) ? 0 : GRACE_MS;
+    if (this.timed && now >= this.endsAt + grace) this.proceed();
+  }
+
+  /** Chi è disconnesso non blocca gli altri; se non resta nessun umano collegato decide solo il timer. */
+  advanceIfAllDone() {
+    if (this.paused || (!PAUSES.includes(this.phase) && !this.constructor.TOGETHER.includes(this.phase))) return;
+    const online = this.players.filter(p => p.connected);
+    if (online.some(p => !p.bot) && online.every(p => p.game.done)) this.proceed();
+  }
+
+  /** Pronto per la fase successiva, o ci ripensa. next evita che un tocco in ritardo valga per la pausa dopo. */
+  ready(p, next, done) {
+    if (!PAUSES.includes(this.phase) || this.next !== next) throw new GameError('Fase già avviata');
+    this.setDone(p, done);
+  }
+
+  act(p, body) {
+    if (body.type === 'ready') this.ready(p, string(body.next), body.done === true);
+    else if (this.play(p, body) === false) throw new GameError('Azione sconosciuta', 400);
+  }
+
+  #fill(p) {
+    if (!PAUSES.includes(this.phase)) this.autofill(p);
+    p.game.done = true;
+    this.changed();
+  }
+
+  // ---------------------------------------------------------------- debug
+
+  debugPause(pause) {
+    if (!this.timed || pause === this.paused) return;
+    if (pause) this.pausedRemaining = this.remaining;
+    else this.endsAt = this.#room.now + this.pausedRemaining;
+    this.paused = pause;
+    this.event(pause ? 'Debug: pausa' : 'Debug: ripresa');
+  }
+
+  debugAddTime(ms) {
+    if (!this.timed) return;
+    if (this.paused) this.pausedRemaining = Math.max(0, this.pausedRemaining + ms);
+    else this.endsAt = Math.max(this.#room.now, this.endsAt + ms);
+    this.phaseMs = Math.max(this.phaseMs, this.remaining);
+    this.event(`Debug: tempo ${ms > 0 ? '+' : ''}${Math.trunc(ms / 1000)}s`);
+  }
+
+  debugAutofill() {
+    if (!this.timed) return;
+    for (const p of this.players) if (!p.game.done) this.#fill(p);
+    this.advanceIfAllDone();
+  }
+
+  /** Gioca da solo fino all'inizio della fase richiesta. */
+  debugJump(target) {
+    if (this.over || this.passed(target)) throw new GameError(`La fase ${target} è già passata`);
+    do {
+      if (this.timed) for (const p of this.players) if (!p.game.done) this.#fill(p);
+      this.proceed();
+    } while (this.phase !== target && !this.over);
+  }
+
+  /** Vero se alla fase non si arriva più. */
+  passed(target) {
+    const order = this.constructor.PHASES.map(([phase]) => phase);
+    if (!order.includes(target)) throw new GameError('Fase sconosciuta', 400);
+    // In pausa la fase raggiunta è ancora quella prima della prossima.
+    const reached = this.phase === 'BREAK' ? order.indexOf(this.next) - 1 : order.indexOf(this.phase);
+    return order.indexOf(target) <= reached;
+  }
+
+  // ---------------------------------------------------------------- viste
+
+  view(me, withDrafts) {
+    const v = { phase: this.phase, paused: this.paused };
+    if (PAUSES.includes(this.phase)) v.next = this.next;
+    if (this.over) v.standings = this.ranking();
+    if (this.timed) Object.assign(v, { remainingMs: this.remaining, totalMs: this.phaseMs });
+    // Durante la presentazione il gioco non è ancora preparato.
+    return this.phase === 'INTRO' ? v : Object.assign(v, this.phaseView(me, withDrafts));
+  }
+
+  /** La classifica dei giocatori con i nomi, dal primo all'ultimo, o null. */
+  ranking() {
+    return this.standings()?.map(({ id, points }) => ({ id, name: this.nameOf(id), points })).sort((a, b) => b.points - a.points) ?? null;
+  }
+
+  // ---------------------------------------------------------------- da riempire in ogni gioco
+
+  /** Prepara la partita ed entra nella prima fase. */
+  start() { throw new Error('start mancante'); }
+  /** Chiude la fase in corso, per il tempo scaduto o perché hanno finito tutti, e passa alla successiva. */
+  advance() { throw new Error('advance mancante'); }
+  /** Un'azione di un telefono, da controllare. Restituisce false se non la conosce. */
+  play() { return false; }
+  /** Fa la mossa al posto di un bot, o di tutti nel debug, conservando quello che il giocatore ha già fatto. */
+  autofill() {}
+  /** I punti di tutti a gioco finito, [{ id, points }] con interi da 0 in su, o null se il gioco non ne dà. */
+  standings() { return null; }
+  /** I campi di p.game da azzerare all'inizio di ogni fase. */
+  freshPhase() { return {}; }
+  /** Ciò che può vedere un giocatore. withDrafts chiede anche il lavoro in corso, per chi si ricollega. */
+  phaseView() { return {}; }
+  /** Stato di un giocatore visto dagli altri. */
+  playerView(p) { return { done: p.game.done }; }
+  /** Un pezzo come lo scaricano i telefoni: senza ciò che non devono ancora sapere. */
+  pieceView(piece) { return piece; }
+  /** Stato completo per la pagina di debug. */
+  debugView() { return {}; }
+  debugPlayer() { return {}; }
+}
