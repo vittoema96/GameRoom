@@ -1,0 +1,23 @@
+# Bugiardo
+
+Si vede una frase vera e assurda con una parola mancante. Tutti la completano con una bugia, poi cercano la verità tra le
+risposte di tutti.
+
+| Fase | Durata | Note |
+|---|---|---|
+| Bugie | 60 s | Massimo 30 caratteri. Finisce prima se hanno confermato tutti |
+| Scelta | 30 s | Tutte le risposte mescolate. Si può cambiare idea finché non hanno scelto tutti |
+| Rivelazione | 6 s per bugia, 12 s per la verità | Le bugie che hanno ingannato qualcuno, una alla volta, poi la verità con la fonte |
+
+Le frasi sono 7, da 3 a 15. L'host cambia numero e durate in lobby.
+
+- 500 punti a chi trova la verità (`TRUTH_POINTS`), 250 a chi ha scritto una bugia per ogni persona che ci casca (`LIE_POINTS`).
+- Chi scrive la verità viene avvisato e ne scrive un'altra; poi gioca come tutti. Vale come verità anche una risposta quasi
+  uguale, come «ragno» per «un ragno morto»: il confronto è in `answers.js`.
+- La stessa bugia scritta da più persone compare una volta sola e dà punti pieni a ognuna.
+- La propria bugia si vede ma non si può scegliere.
+- Le risposte sono almeno 5: se mancano si aggiungono bugie di riserva, che non danno punti a nessuno.
+- Allo scadere vale quello che si stava scrivendo. Se è la verità, o non c'è niente, quel giocatore non ha bugie in lista.
+- Le frasi non si ripetono finché non sono finite, nemmeno tra una partita e l'altra nella stessa stanza.
+- Le frasi sono in `facts.js`, con la fonte e il link di ognuna. Non vanno in `public`: si leggerebbero le risposte. Si
+  aggiungono solo cose vere, e ogni dettaglio della frase deve stare nella pagina citata.

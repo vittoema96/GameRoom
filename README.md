@@ -13,6 +13,7 @@ primo prende 1000 punti e gli altri in proporzione.
 |---|---|---|
 | T-KO, il torneo tra magliette | da 3 a 20, bot compresi | [src/games/tko](src/games/tko/README.md) |
 | Più o Meno | da 3 a 20, bot compresi | [src/games/piuomeno](src/games/piuomeno/README.md) |
+| Bugiardo | da 3 a 20, bot compresi | [src/games/bugiardo](src/games/bugiardo/README.md) |
 
 Tutto in JavaScript, ospitato gratis su Cloudflare: gli amici aprono un link, anche in 4G, e il computer resta spento.
 

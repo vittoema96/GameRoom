@@ -8,7 +8,7 @@ import { Link } from '/net.js';
  */
 
 /** Deve coincidere con PROTOCOL in src/room.js: chi ha aperta la pagina vecchia deve ricaricarla. */
-const PROTOCOL = 16;
+const PROTOCOL = 17;
 const DRAFT_MS = 700;
 const RETRY_MS = 1000;
 const app = document.getElementById('app');
