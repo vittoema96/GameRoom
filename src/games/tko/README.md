@@ -3,7 +3,7 @@
 Ognuno disegna e scrive slogan, poi abbina un disegno e uno slogan altrui su una maglietta. Le magliette si affrontano 1
 contro 1 a colpi di voti.
 
-Una partita ha due round, ognuno con i suoi disegni, i suoi slogan, il suo torneo e i suoi vincitori. Nel primo si fanno 3
+Una partita media ha due round, ognuno con i suoi disegni, i suoi slogan, il suo torneo e i suoi vincitori. Nel primo si fanno 3
 disegni a testa, nel secondo 1. In ogni round:
 
 | Fase | Durata | Note |
@@ -17,6 +17,12 @@ disegni a testa, nel secondo 1. In ogni round:
 Dopo i disegni, dopo gli slogan, dopo la composizione e tra i due round c'è una pausa di 20 s: ognuno preme "Pronto", e si
 riparte quando lo sono tutti i collegati o allo scadere. Tra i due round si aggiungono 7 s per scoprire i vincitori.
 Tra un disegno e l'altro, e tra un incontro e l'altro, si prosegue da soli.
+
+| Durata | Round | Disegni a testa | Magliette a testa |
+|---|---|---|---|
+| Corta | 1, senza finale | 3 | 1 |
+| Media | 2 | 3 + 1 | 1 |
+| Lunga | 2 | 3 + 3 | 2 fino a 8 giocatori, poi 1 |
 
 L'host cambia numeri e durate in lobby ("Impostazioni"), dove vede anche la durata massima stimata; i default, i passi e
 i limiti sono in `game.js`. Durante sguardo e risultato non c'è un conto alla rovescia: c'è solo per il voto.

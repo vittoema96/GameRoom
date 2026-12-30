@@ -1,7 +1,8 @@
 import { company, icon } from '/art.js';
 import { h } from '/dom.js';
+import { ask, setMenu } from '/menu.js';
 import { Link } from '/net.js';
-import { play, soundButton } from '/sound.js';
+import { buzz, play } from '/sound.js';
 
 /**
  * Il telefono dentro la stanza: connessione, vista corrente, schermata a video e pezzi comuni a tutti i giochi.
@@ -9,7 +10,7 @@ import { play, soundButton } from '/sound.js';
  */
 
 /** Deve coincidere con PROTOCOL in src/room.js: chi ha aperta la pagina vecchia deve ricaricarla. */
-const PROTOCOL = 23;
+const PROTOCOL = 25;
 const DRAFT_MS = 700;
 const RETRY_MS = 1000;
 const UPDATING_MS = 5000;
@@ -26,25 +27,39 @@ let handlers = null;
 
 /**
  * Entra nella stanza; da qui in poi ogni novità arriva da sola. describe(view) dice quale schermata serve:
- * { key, build, announce, skin }, dove key cambia quando va ricostruita e skin è l'identità grafica (vedi style.css). onGone(messaggio) se non si è più in stanza.
+ * { key, build, announce, skin, game }, dove key cambia quando va ricostruita, skin è l'identità grafica (vedi style.css) e game
+ * dà le regole al menu. onGone(messaggio) se non si è più in stanza.
  */
 export function enter(session, { describe, onGone }) {
   link?.end();
   handlers = { describe, onGone };
+  app.replaceChildren(waiting(session.room));
   link = new Link(session, { onState: apply, onOnline: setOnline, onGone: exit });
+}
+
+/** Finché non arriva la prima vista. Di solito è un attimo e non si vede; se il server non risponde si può uscire. */
+function waiting(code) {
+  return h('section.fatal.joining', { role: 'status' }, company(), h('h1', {}, `Sto entrando nella stanza ${code}`),
+    h('p', {}, 'Se ci mette tanto, controlla la connessione: continuo a riprovare da solo.'),
+    h('button.link', { type: 'button', onclick: () => exit() }, 'Esci dalla stanza'));
 }
 
 export function exit(message) {
   link?.end();
   link = null;
   setOnline(true);
+  clear();
+  handlers.onGone(message);
+}
+
+function clear() {
   view = null;
   screen?.close?.();
   screen = null;
   delete app.dataset.phase;
   delete app.dataset.game;
+  setMenu(null);
   dress();
-  handlers.onGone(message);
 }
 
 /** Ogni gioco ha colori e carattere suoi; fuori dai giochi si torna alla Game Room. */
@@ -118,17 +133,14 @@ export function toast(text) {
 
 // ------------------------------------------------------------------ schermate
 
-/** Errore da cui il gioco non esce da solo: meglio dirlo che lasciare a schermo una fase già finita. */
-/** Oltre a ricaricare si può sempre uscire: se il guaio è nella stanza, ricaricando ci si torna dentro. */
+/**
+ * Errore da cui il gioco non esce da solo: meglio dirlo che lasciare a schermo una fase già finita. Oltre a ricaricare si può
+ * sempre uscire: se il guaio è nella stanza, ricaricando ci si torna dentro.
+ */
 function fatal(title, text) {
   link.end();
   link = null;
-  view = null;
-  screen?.close?.();
-  screen = null;
-  delete app.dataset.phase;
-  delete app.dataset.game;
-  dress();
+  clear();
   app.replaceChildren(h('section.fatal', { role: 'alert' }, company(), h('h1', {}, title), h('p', {}, text),
     h('button.big', { type: 'button', onclick: () => location.reload() }, 'Ricarica'),
     h('button.link', { type: 'button', onclick: () => handlers.onGone() }, 'Esci dalla stanza')));
@@ -154,9 +166,11 @@ function apply(next) {
 }
 
 function show(next) {
+  // Chi è appena entrato non deve leggere un avviso vecchio.
+  const news = view && next.notice && next.notice.at !== view.notice?.at ? next.notice.text : null;
   view = next;
   deadline = performance.now() + (next.remainingMs ?? 0);
-  const { key, build, announce, skin } = handlers.describe(next);
+  const { key, build, announce, skin, game } = handlers.describe(next);
   dress(skin);
   if (screen?.key !== key) {
     const moved = screen !== null;
@@ -172,7 +186,25 @@ function show(next) {
   app.dataset.phase = next.phase;
   app.dataset.game = next.game ?? '';
   screen.update?.();
+  menu(game);
+  if (news) toast(news);
   tickClock();
+}
+
+function menu(game) {
+  const { code, playlist, position, phase } = view;
+  const name = view.game && playlist[position].name;
+  const running = game && phase !== 'FINAL';
+  const stop = { icon: 'stop', text: `Chiudi ${name}`, run: () => ask({
+    title: `Chiudo ${name} per tutti?`, text: 'Il gioco finisce subito, con la classifica fatta fin qui.', yes: 'Sì, chiudi il gioco', run: () => act('closeGame', { from: position }),
+  }) };
+  const place = game ? 'partita' : 'stanza';
+  const out = { icon: 'door', text: `Esci dalla ${place}`, run: () => ask({
+    title: `Esci dalla ${place}?`,
+    text: `Puoi rientrare con il codice ${code} e lo stesso nome.${isHost() && view.players.some(p => !p.bot && p.id !== view.me) ? " Il ruolo di host passa a un'altra persona." : ''}`,
+    yes: 'Sì, esci', no: 'No, resto qui', run: leave,
+  }) };
+  setMenu({ code, name, game, actions: [running && isHost() ? stop : null, out].filter(Boolean) });
 }
 
 /** Il cartello che attraversa lo schermo quando comincia qualcosa: [titolo, testo]. Non copre i comandi: passa da solo. */
@@ -203,8 +235,11 @@ export function tint(el, name) {
 /** Un giocatore, ovunque compaia: il nome in un rettangolo arrotondato del suo colore, lo stesso su tutti i telefoni. */
 export const who = name => tint(h('span', {}, name), name);
 
-/** Striscia dei giocatori: pieno chi ha confermato, sbiadito chi manca, con il numero di pezzi consegnati. */
-export function roster() {
+/**
+ * Striscia dei giocatori: pieno chi ha confermato, sbiadito chi manca, con il numero di pezzi consegnati. who dice chi c'entra
+ * in questa fase, se non tutti.
+ */
+export function roster(involved = () => true) {
   const list = h('ul.roster', { 'aria-label': 'Giocatori' });
   let shown = '';
   // I nomi si leggono interi e vanno a capo: foglio e maglietta lasciano il posto alle righe che servono davvero.
@@ -214,14 +249,21 @@ export function roster() {
   return {
     el: list,
     update() {
-      const key = JSON.stringify(view.players);
+      const players = view.players.filter(involved);
+      const key = JSON.stringify(players);
       if (key === shown) return;
       shown = key;
-      list.replaceChildren(...view.players.map(p => h(`li${p.done ? '.done' : ''}${p.connected ? '' : '.gone'}`, {
+      list.replaceChildren(...players.map(p => h(`li${p.done ? '.done' : ''}${p.connected ? '' : '.gone'}`, {
         'aria-label': `${p.name}: ${!p.connected ? 'senza connessione' : p.done ? 'pronto' : 'non ancora pronto'}${p.count ? `, consegnati ${p.count}` : ''}`,
       }, who(p.name), p.count ? h('b', {}, String(p.count)) : null)));
     },
   };
+}
+
+/** Quanti hanno già fatto la loro parte, tra chi è in linea: la stessa frase in ogni gioco. */
+export function progress(verb = 'risposto', involved = () => true) {
+  const online = view.players.filter(p => p.connected && involved(p));
+  return `Hanno ${verb} ${online.filter(p => p.done).length} su ${online.length}`;
 }
 
 export const me = () => view.players.find(p => p.id === view.me);
@@ -232,7 +274,8 @@ export const hostName = () => view.players.find(p => p.id === view.host)?.name ?
 // ------------------------------------------------------------------ timer
 
 /**
- * Il timer, che si aggiorna da solo. Se still() della schermata restituisce un testo, al posto
+ * Il timer, che si aggiorna da solo. C'è solo dove chi guarda ha qualcosa da fare in tempo: mai mentre aspetta gli altri o guarda
+ * un risultato. Se still() della schermata restituisce un testo, al posto
  * dei secondi si vede quello.
  */
 export function clock() {
@@ -243,14 +286,14 @@ export function clock() {
 const BUZZES = [[30, [80]], [10, [120, 80, 120]], [3, [150]], [2, [150]], [1, [150]], [0, [500]]];
 let lastLeft = 0;
 
-function buzz(left) {
+function warn(left) {
   const before = lastLeft;
   lastLeft = left;
   // Chi ha già confermato non va disturbato, a meno che la schermata non accetti altro lavoro.
   if (view.paused || (me().done && !screen.neverDone)) return;
   const hit = BUZZES.find(([at]) => before > at && left <= at && before - left < 2);
   // Una fase breve sarebbe tutta un avviso: solo il conto alla rovescia.
-  if (hit && (view.totalMs > 30_000 || hit[0] <= 3)) navigator.vibrate?.(hit[1]);
+  if (hit && (view.totalMs > 30_000 || hit[0] <= 3)) buzz(hit[1]);
   if (hit && hit[0] <= 3) play(hit[0] ? 'tick' : 'end');
 }
 
@@ -268,7 +311,7 @@ function tickClock() {
   el.style.setProperty('--left', Math.min(1, left / view.totalMs));
   el.classList.toggle('hurry', left < 10000);
   el.classList.toggle('paused', view.paused);
-  buzz(left / 1000);
+  warn(left / 1000);
   const expired = left <= 0;
   if (screen.expired !== expired) {
     screen.expired = expired;
@@ -279,12 +322,13 @@ function tickClock() {
 
 setInterval(tickClock, 200);
 
-export function header(title) {
-  return h('header', {}, h('h1', {}, title), clock());
+/** Il titolo in cima. Il tempo si vede solo con timed, cioè se chi guarda ha qualcosa da fare prima che scada. */
+export function header(title, timed = true) {
+  return h('header', {}, h('h1', {}, title), timed ? clock() : null);
 }
 
-/** Barra di conferma: una volta consegnato mostra chi manca e permette di ripensarci. */
-export function confirmBar(label, onConfirm, onReopen, ...extras) {
+/** Barra di conferma: una volta consegnato dice quanti mancano e permette di ripensarci. verb è quello che si è fatto, vedi progress. */
+export function confirmBar(label, onConfirm, onReopen, { verb, extras = [] } = {}) {
   const button = h('button.big', { type: 'button', onclick: onConfirm }, label);
   const status = h('p');
   const reopen = h('button.small', { type: 'button', onclick: onReopen }, 'Modifica');
@@ -293,26 +337,22 @@ export function confirmBar(label, onConfirm, onReopen, ...extras) {
   return {
     el: h('footer', {}, actions, waiting),
     update(done, ready = true) {
-      const online = view.players.filter(p => p.connected);
-      const missing = online.filter(p => !p.done);
       const closing = screen?.expired;
       actions.hidden = done || closing;
       button.classList.toggle('unready', !ready);
       waiting.hidden = !actions.hidden;
       reopen.hidden = !!closing;
-      status.textContent = closing ? 'Tempo scaduto!'
-        : missing.length <= 3 ? `Fatto! Aspettiamo ${missing.map(p => p.name).join(', ')}`
-        : `Fatto! Pronti ${online.length - missing.length} su ${online.length}`;
+      status.textContent = closing ? 'Tempo scaduto!' : progress(verb);
     },
   };
 }
 
 /**
  * Pausa tra due fasi: chi è pronto lo dice, e si riparte quando lo sono tutti o allo scadere del tempo. list è la lista
- * dei giocatori, el la barra con timer e pulsante.
+ * dei giocatori, el la barra con pulsante e timer, che con timed falso non c'è: per quando si guardano dei risultati.
  */
-export function readyBar() {
-  const { next } = view;
+export function readyBar(timed = true) {
+  const { next, phase } = view;
   const list = h('ul.crew', { 'aria-label': 'Chi è pronto' });
   const label = h('span');
   const button = h('button.big', { type: 'button', onclick: () => act('ready', { next, done: !me().done }, { quiet: true }) }, label);
@@ -320,7 +360,7 @@ export function readyBar() {
   let shown = '';
   return {
     list,
-    el: h('footer.ready', {}, clock(), button, status, soundButton()),
+    el: h('footer.ready', {}, timed ? clock() : null, button, status),
     update() {
       // Gli elementi restano gli stessi finché non cambia chi c'è: così si anima solo la spunta appena arrivata.
       const ids = view.players.map(p => p.id).join();
@@ -339,11 +379,25 @@ export function readyBar() {
       button.disabled = !!screen?.expired;
       button.setAttribute('aria-pressed', String(done));
       label.textContent = screen?.expired ? 'Si parte!' : done ? 'Sei pronto ✓' : 'Pronto';
-      status.textContent = !done ? 'Si riparte appena siete tutti pronti'
+      status.textContent = !done ? `Si ${phase === 'INTRO' ? 'parte' : 'riparte'} appena siete tutti pronti`
         : missing.length <= 2 ? `Aspettiamo ${missing.map(p => p.name).join(', ')}`
         : `Ne mancano ${missing.length}`;
     },
   };
+}
+
+/** Un numero come si scrive in Italia: 1.200. */
+export const number = n => n.toLocaleString('it-IT', { useGrouping: 'always' });
+
+/** A che posto sono dopo una domanda, da view.ranking. A pari punti il posto è lo stesso. */
+export function myPlace() {
+  const { points } = view.ranking.find(r => r.id === view.me);
+  return `Sei al ${view.ranking.findIndex(r => r.points === points) + 1}º posto con ${number(points)} punti`;
+}
+
+/** Punti appena fatti e posto in classifica: sta subito sotto l'esito, uguale in tutti i giochi. */
+export function score(gain, { lead = '', none = 'Niente punti' } = {}) {
+  return h('div.score', {}, h(`p.gain${gain ? '' : '.none'}`, {}, gain ? `${lead}+${number(gain)} punti` : none), h('p', {}, myPlace()));
 }
 
 /**
@@ -355,27 +409,49 @@ export function ranking(rows, detail = () => null) {
     const place = rows.findIndex(x => x.points === r.points) + 1;
     const more = detail(r);
     return h(`li${place === 1 && r.points ? '.first' : ''}${r.id === view.me ? '.me' : ''}`, {}, h('i', {}, String(place)),
-      h('div', {}, who(r.name), more ? h('small', {}, more) : null), h('b', {}, r.points.toLocaleString('it-IT', { useGrouping: 'always' })));
+      h('div', {}, who(r.name), more ? h('small', {}, more) : null), h('b', {}, number(r.points)));
   }));
 }
 
-/** Fine di un gioco: l'host passa al prossimo della scaletta, o riporta tutti in lobby. */
+/** Perché il gioco è finito prima del tempo, se è così. */
+export const cutShort = () => (view.stopped ? h('p.hint', {}, view.stopped === 'host' ? "L'host ha chiuso il gioco prima della fine." : 'Siete rimasti in troppo pochi: il gioco finisce qui.') : null);
+
+/**
+ * L'ultima schermata di un gioco: chi ha più punti, la classifica, poi il resto. nickname(tanti) è il soprannome che il gioco dà a
+ * chi vince.
+ */
+export function finalScreen(nickname, ...more) {
+  const { standings } = view;
+  const [{ points }] = standings;
+  const winners = standings.filter(r => r.points === points);
+  const end = endBar();
+  return {
+    el: h('section.final', {}, points ? [
+      h('p.title', {}, winners.length > 1 ? 'Vincono a pari punti' : 'Vince la partita'),
+      h('div.podium', {}, winners.map(w => tint(h('h1', {}, w.name), w.name))),
+      h('p.nickname', {}, nickname(winners.length > 1)),
+    ] : h('p.title', {}, 'Nessuno ha fatto punti'), cutShort(), ranking(standings), more, end.el),
+    update: end.update,
+  };
+}
+
+/** Fine di un gioco, sempre in fondo allo schermo: l'host passa al prossimo della scaletta, o riporta tutti in lobby. */
 export function endBar() {
-  const following = view.playlist[view.position + 1];
+  const { following, total } = view;
   const from = view.position;
   const toLobby = () => act('lobby');
-  const closing = view.total ? 'Classifica totale' : 'Torna alla lobby';
+  const closing = total ? 'Classifica totale' : 'Torna alla lobby';
   const go = h('button.big', { type: 'button', onclick: following ? () => act('nextGame', { from }) : toLobby },
-    following ? `Prossimo gioco: ${following.name}` : closing);
-  const stop = following ? h('button.link', { type: 'button', onclick: toLobby }, view.total ? 'Chiudi qui e vai alla classifica totale' : closing) : null;
+    following ? `Prossimo gioco: ${following}` : closing);
+  const stop = following ? h('button.link', { type: 'button', onclick: toLobby }, total ? 'Chiudi qui e vai alla classifica totale' : closing) : null;
   const wait = h('p.hint');
   return {
-    el: h('footer', {}, go, wait, stop, h('button.link', { type: 'button', onclick: leave }, 'Esci dalla stanza')),
+    el: h('footer.end', {}, go, wait, stop),
     update() {
       go.hidden = !isHost();
       if (stop) stop.hidden = !isHost();
       wait.hidden = isHost();
-      wait.textContent = following ? `Poi si gioca a ${following.name}: aspettiamo ${hostName()}.` : `Aspettiamo ${hostName()} per ${view.total ? 'la classifica totale' : 'tornare in lobby'}.`;
+      wait.textContent = following ? `Poi si gioca a ${following}: aspettiamo ${hostName()}.` : `Aspettiamo ${hostName()} per ${total ? 'la classifica totale' : 'tornare in lobby'}.`;
     },
   };
 }

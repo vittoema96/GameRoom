@@ -45,11 +45,14 @@ body:has([data-game=tko][data-phase=MATCH]) { --mat: #ff9d42; --mat-deep: #f2872
 
 .shirt { position: relative; aspect-ratio: 104 / 101; width: 100%; }
 .shirt > .tee { position: absolute; inset: 0; height: 100%; }
-.print { position: absolute; left: 29%; top: 16.5%; width: 42%; aspect-ratio: 1; }
+.print { position: absolute; left: 29%; top: 19.5%; width: 42%; aspect-ratio: 1; }
 .picture { display: block; width: 100%; height: 100%; }
 .blank-print { height: 100%; border: 2px dashed currentColor; border-radius: 6px; opacity: .3; }
-.slogan { position: absolute; left: 27%; top: 61.5%; width: 46%; height: 28%; display: flex; align-items: center; justify-content: center; }
-.slogan span { max-width: 100%; font-family: var(--slogan); text-transform: uppercase; line-height: 1.16; text-align: center; text-wrap: balance; color: var(--print, var(--ink)); }
+/* Uno slogan corto sta più vicino al disegno che all'orlo. */
+.slogan { position: absolute; left: 27%; top: 63%; width: 46%; height: 26.5%; display: flex; flex-direction: column; align-items: center; }
+.slogan::before, .slogan::after { content: ''; flex: 1; }
+.slogan::after { flex-grow: 2; }
+.slogan span { flex: none; max-width: 100%; font-family: var(--slogan); text-transform: uppercase; line-height: 1.16; text-align: center; text-wrap: balance; color: var(--print, var(--ink)); }
 
 /* ---------- suggerimenti */
 
@@ -88,7 +91,7 @@ body:has([data-game=tko][data-phase=MATCH]) { --mat: #ff9d42; --mat-deep: #f2872
 
 .tabs { display: flex; padding: 3px; border-radius: 12px; background: var(--paper); }
 .tabs button { flex: 1; padding: 4px; font-size: 14px; background: none; }
-.preview { width: min(66%, 100dvh - 477px - 19px * var(--rows, 1)); min-width: 180px; align-self: center; }
+.preview { width: min(66%, 100dvh - 481px - 19px * var(--rows, 1)); min-width: 180px; align-self: center; }
 .thumbs { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 8px; }
 .thumb { padding: 4px; height: 104px; background: var(--fabric); display: grid; place-items: center; }
 .thumb canvas { width: 96px; height: 96px; }
@@ -152,6 +155,17 @@ body:has([data-game=tko][data-phase=MATCH]) { --mat: #ff9d42; --mat-deep: #f2872
 .side .label { padding-inline: 8px; }
 .side .label dd { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @container (max-height: 300px) { .side .verdict b { font-size: 34px; } }
+/* Poco spazio: il numero sta accanto ai nomi, e i nomi si affiancano. */
+@container (max-height: 240px) {
+  .side { gap: 4px; }
+  .side .verdict { display: flex; align-items: flex-start; gap: 6px; }
+  .side .verdict b { font-size: 26px; }
+  .side .names { margin: 0; gap: 2px 3px; }
+  .side .names li { padding: 0 5px; font-size: 11px; line-height: 15px; }
+  .side .label dt { display: none; }
+  .side .label { padding: 6px 8px; }
+  .side .label .icon { grid-row: 1; }
+}
 .decided .side .label { visibility: visible; animation: pop .35s .9s cubic-bezier(.2, 1.6, .4, 1) both; }
 @keyframes pop { from { transform: scale(.4); opacity: 0; } }
 .corner:has(.verdict) .shirt { width: min(60cqw, 98cqh); }
@@ -177,42 +191,43 @@ body:has([data-game=tko][data-phase=MATCH]) { --mat: #ff9d42; --mat-deep: #f2872
 .burst { width: 100%; fill: var(--mat); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; overflow: visible; }
 .stamp b { max-width: 100px; font: 400 17px/1 var(--display); color: var(--ink); text-align: center; }
 .stamp.tko b { font-size: 29px; }
+/* Nell'angolo rosso i voti stanno a sinistra: in alto a destra c'è il pulsante del menu, che può coprire una manica ma non un nome. */
+.corner.red:has(.verdict) { flex-direction: row-reverse; }
+.corner.red:has(.verdict) .streak { left: auto; right: 66px; }
+.corner.red .stamp { left: auto; right: min(32cqw, 50cqh); }
 @keyframes ko { 30% { transform: rotate(7deg); } to { transform: translateY(12%) rotate(-82deg) scale(.84); opacity: .75; } }
 @keyframes win { 50% { transform: scale(1.07) rotate(2deg); } }
 @keyframes stamp { from { transform: rotate(20deg) scale(2.4); opacity: 0; } }
 
 /* ---------- finale */
 
-.final { text-align: center; }
-.final .title { margin-top: 6px; font: 400 20px/1 var(--display); }
 .winners { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .winners.double { grid-template-columns: 1fr; }
 .final article { min-width: 0; display: grid; gap: 8px; align-content: start; justify-items: center; }
 .final article h2 { font-size: 16px; }
 .final article p { margin-top: -6px; font-size: 14px; font-weight: 700; text-wrap: balance; }
-.final h1.who { color: #1c1712; background: var(--who); }
-.final h1 { max-width: 100%; padding: 8px 10px 10px; font-size: 16px; color: var(--mat); background: var(--ink); border-radius: 8px; transform: rotate(-3deg); overflow-wrap: anywhere; }
+.final article h1 { max-width: 100%; padding: 8px 10px 10px; font-size: 16px; color: var(--mat); background: var(--ink); border-radius: 8px; transform: rotate(-3deg); overflow-wrap: anywhere; }
 .champion { width: 100%; }
 .final article .label { width: 100%; }
 .double h2 { font-size: 26px !important; }
 .double h1 { padding: 8px 20px 12px; font-size: 38px; }
 .double .champion { width: min(100%, 46dvh); }
 .double .label { width: auto !important; max-width: 100%; grid-auto-flow: column; grid-auto-columns: minmax(0, auto); gap: 14px; padding: 12px 16px; }
-.earlier { display: grid; gap: 10px; margin-top: 22px; padding-top: 20px; border-top: 3px dashed var(--ink); }
 .fresh > .title { animation: pop .4s both; }
 .fresh > .winners article > :is(h2, p) { animation: fade .4s var(--at, 1.2s) both; }
 .fresh > .winners article:nth-child(2) { --at: 4.2s; }
 .fresh > .winners h1 { animation: crown .5s calc(var(--at, 1.2s) + 1.2s) cubic-bezier(.2, 1.6, .4, 1) both; }
 .fresh > .winners .champion { animation: pop .5s calc(var(--at, 1.2s) + 1.6s) cubic-bezier(.2, 1.6, .4, 1) both; }
 .fresh > .winners article .label { animation: pop .4s calc(var(--at, 1.2s) + 2.2s) both; }
-.fresh > h2, .fresh > .hint, .fresh .crew, .fresh .ranking, .fresh .gallery, .fresh footer, .fresh .earlier { animation: fade .5s 7s both; }
+.fresh > h2, .fresh > .hint, .fresh .score, .fresh .crew, .fresh .ranking, .fresh .gallery, .fresh footer { animation: fade .5s 7s both; }
 @keyframes crown { from { transform: rotate(12deg) scale(2.6); opacity: 0; } }
 @keyframes fade { from { opacity: 0; } }
 .final > h2 { margin-top: 20px; }
 .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 12px; }
 .gallery figure { min-width: 0; }
 .gallery figcaption { margin-top: 6px; }
-.final footer { padding-top: 16px; }
+.podiums figure { display: grid; gap: 4px; justify-items: center; }
+.podiums figure:only-child { grid-column: 1 / -1; width: 50%; justify-self: center; }
 
 @media (prefers-reduced-motion: reduce) {
   .lost .shirt { opacity: .5; }

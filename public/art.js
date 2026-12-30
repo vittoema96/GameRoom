@@ -31,6 +31,10 @@ const ICONS = {
   dice: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01"/>',
   grip: '<path d="M5 8h14M5 12h14M5 16h14"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  menu: '<path d="M4 6.5h16M4 12h16M4 17.5h16"/>',
+  buzz: '<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4 8v8M20 8v8"/>',
+  door: '<path d="M13 4H5v16h8M10 12h11M17 8l4 4-4 4"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
 };
 
 export const icon = name => svg('0 0 24 24', 'icon', ICONS[name]);

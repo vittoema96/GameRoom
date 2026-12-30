@@ -19,12 +19,20 @@ export class Game {
   /** Dati del gioco: nome, descrizione, quanti si può essere, impostazioni. */
   static INFO = { name: '', tagline: '', minPlayers: 2, maxPlayers: 20 };
   static SETTINGS = {};
-  /** Fasi in ordine, senza INTRO e BREAK e con FINAL per ultima. Quelle con un nome si raggiungono dalla pagina di debug. */
+  /** Fasi in ordine, senza INTRO e BREAK e con FINAL per ultima. Quelle con un nome si raggiungono con debugJump. */
   static PHASES = [['FINAL', 'Finale']];
   /** Fasi che finiscono prima se hanno confermato tutti. */
   static TOGETHER = [];
   /** Fasi in cui non si manda niente: allo zero si passa subito oltre. */
   static SHOWS = [];
+
+  /**
+   * Quanto si gioca con ogni durata, in count: { short, medium, long }, ognuna con gli stessi valori di SETTINGS. Cambia la
+   * quantità, come le domande o i turni, non i secondi: anche in una partita corta c'è il tempo per pensare.
+   */
+  static lengths() { return { short: {}, medium: {}, long: {} }; }
+  /** Altri valori iniziali che dipendono da quanti si è. */
+  static usual() { return {}; }
 
   /** Quanto dura al massimo, con queste impostazioni e questi giocatori. */
   static estimateMs() { return 0; }
@@ -43,6 +51,8 @@ export class Game {
     this.endsAt = 0;
     this.paused = false;
     this.pausedRemaining = 0;
+    /** Perché il gioco è finito prima del tempo: 'host' se l'ha chiuso lui, 'few' se si è rimasti in troppo pochi. */
+    this.stopped = null;
   }
 
   static load(room, saved, pieces, drafts) {
@@ -103,6 +113,17 @@ export class Game {
   waitForReady(next, ms) {
     this.next = next;
     this.enter('BREAK', ms);
+  }
+
+  /** Il gioco finisce subito, con i punti fatti fin qui. */
+  stop(reason) {
+    if (this.over) return;
+    // Anche dal menu iniziale si arriva a una classifica, con tutti a zero.
+    if (this.phase === 'INTRO') this.start();
+    this.settle();
+    this.paused = false;
+    this.stopped = reason;
+    this.finish();
   }
 
   finish() {
@@ -202,7 +223,7 @@ export class Game {
   view(me, withDrafts) {
     const v = { phase: this.phase, paused: this.paused };
     if (PAUSES.includes(this.phase)) v.next = this.next;
-    if (this.over) v.standings = this.ranking();
+    if (this.over) Object.assign(v, { standings: this.ranking(), stopped: this.stopped });
     if (this.timed) Object.assign(v, { remainingMs: this.remaining, totalMs: this.phaseMs });
     // Durante la presentazione il gioco non è ancora preparato.
     return this.phase === 'INTRO' ? v : Object.assign(v, this.phaseView(me, withDrafts));
@@ -219,6 +240,8 @@ export class Game {
   start() { throw new Error('start mancante'); }
   /** Chiude la fase in corso, per il tempo scaduto o perché hanno finito tutti, e passa alla successiva. */
   advance() { throw new Error('advance mancante'); }
+  /** Il gioco si chiude a metà: assegna i punti già guadagnati ma non ancora dati. */
+  settle() {}
   /** Un'azione di un telefono, da controllare. Restituisce false se non la conosce. */
   play() { return false; }
   /** Fa la mossa al posto di un bot, o di tutti nel debug, conservando quello che il giocatore ha già fatto. */
@@ -233,7 +256,7 @@ export class Game {
   playerView(p) { return { done: p.game.done }; }
   /** Un pezzo come lo scaricano i telefoni: senza ciò che non devono ancora sapere. */
   pieceView(piece) { return piece; }
-  /** Stato completo per la pagina di debug. */
+  /** Stato completo per le prove. */
   debugView() { return {}; }
   debugPlayer() { return {}; }
 }

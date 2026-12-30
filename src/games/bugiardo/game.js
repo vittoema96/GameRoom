@@ -40,6 +40,8 @@ export class Bugiardo extends Game {
   static TOGETHER = ['WRITE', 'VOTE'];
   static SHOWS = ['REVEAL'];
 
+  static lengths() { return { short: { ROUNDS: 4 }, medium: { ROUNDS: 7 }, long: { ROUNDS: 11 } }; }
+
   /** In media inganna qualcuno circa una bugia ogni due giocatori. */
   static estimateMs(s, n) {
     return 1000 * s.ROUNDS * (s.WRITE_SECONDS + s.VOTE_SECONDS + Math.min(MAX_LIES, Math.ceil(n / 2)) * s.LIE_SECONDS + s.TRUTH_SECONDS);

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { GameError } from '../src/errors.js';
-import { HOLDS, LAND_MS, place, reveal } from '../public/games/stime/reveal.js';
+import { place, reveal } from '../public/games/stime/reveal.js';
+import { HOLDS, LAND_MS } from '../public/needle.js';
 import { closePoints, COUNT_MS, MAX_GUESS, orderPoints, stakeFor } from '../src/games/stime/game.js';
 import { QUESTIONS } from '../src/games/stime/questions.js';
 import { Room } from '../src/room.js';
@@ -16,6 +17,7 @@ beforeEach(() => {
   room = new Room('TEST', () => now, seeded(7));
   people = ['Ada', 'Leo', 'Vi', 'Zoe'].map(name => room.join(name));
   room.choose(people[0], ['stime']);
+  room.changeSetting(people[0], 'stime', 'ROUNDS', 7);
 });
 
 const refused = run => assert.throws(run, GameError);

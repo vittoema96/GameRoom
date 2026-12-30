@@ -546,14 +546,17 @@ test("chi si scollega non blocca gli altri e l'host passa di mano", () => {
   assert.equal(view().host, people[1].id);
 });
 
-test('si rientra da un altro telefono con lo stesso nome', () => {
-  begin(3);
+test('si rientra da un altro telefono con lo stesso nome, ma solo dopo un minuto', () => {
+  begin(4);
   const lost = people[2];
   const oldToken = lost.token;
   room.game.draw(lost, 1, LINE, false);
   refused(() => room.join('G2'));
   pass(9_000, people.slice(0, 2));
+  refused(() => room.join('g2'));
+  pass(52_000, people.slice(0, 2));
   assert.equal(room.join('g2'), lost);
+  assert.match(view().notice.text, /^G2 .*altro telefono/);
   refused(() => room.auth(oldToken));
   assert.equal(room.auth(lost.token), lost);
   assert.equal(room.game.drafts.get(lost.id), LINE, 'la bozza salvata resta');
@@ -563,7 +566,7 @@ test('si rientra da un altro telefono con lo stesso nome', () => {
 });
 
 test('chi esce durante il voto non blocca gli altri', () => {
-  begin(3, 'VOTE');
+  begin(4, 'VOTE');
   const [voter] = people.splice(1, 1);
   room.leave(voter);
   refused(() => room.auth(voter.token));
@@ -598,8 +601,49 @@ test('una partita salvata e riaperta a ogni passo finisce come quella mai interr
   assert.deepEqual(play(true), play(false));
 });
 
-test('la pagina di debug funziona anche nel menu iniziale', () => {
+test('i comandi per le prove funzionano anche nel menu iniziale', () => {
   join(3);
   room.start(host());
   assert.equal(room.debugView().phase ?? 'INTRO', 'INTRO');
+});
+
+test('chiuso a metà torneo il gioco paga gli incontri già fatti, senza campionessa', () => {
+  begin(4, 'VOTE');
+  for (const p of people) room.game.vote(p, room.game.matchIndex, 0);
+  room.debugSkip();
+  room.act(host(), { type: 'closeGame', from: 0 });
+  const v = view();
+  assert.equal(v.phase, 'FINAL');
+  assert.equal(v.stopped, 'host');
+  assert.equal(v.champion, null);
+  assert.ok(sum(v.standings.map(s => s.points)) > 0);
+});
+
+test('il gioco si può chiudere in qualunque momento, anche in finale', () => {
+  for (const phase of [null, 'DRAW', 'SLOGANS', 'MATCH', 'LOOK', 'VOTE', 'RESULT']) {
+    for (const rounds of [1, 2]) {
+      reset();
+      join(4);
+      room.changeSetting(host(), 'tko', 'ROUNDS', rounds);
+      room.start(host());
+      if (phase) room.debugJump(phase);
+      while (phase && rounds === 2 && room.game.gameRound < 2 && phase !== 'DRAW') room.debugSkip();
+      room.act(host(), { type: 'closeGame', from: 0 });
+      assert.equal(view().phase, 'FINAL');
+      assert.equal(view().standings.length, 4);
+    }
+  }
+  reset();
+  begin(4);
+  while (!room.game.finals || room.game.phase !== 'RESULT') room.debugSkip();
+  room.act(host(), { type: 'closeGame', from: 0 });
+  assert.equal(view().champion, null);
+});
+
+test('a fine round si vedono i propri punti e il posto', () => {
+  begin(4, 'RESULT');
+  while (room.game.phase !== 'BREAK') room.debugSkip();
+  const views = people.map(p => view(p));
+  for (const v of views) assert.equal(v.gain, v.ranking.find(r => r.id === v.me).points);
+  assert.ok(views.some(v => v.gain > 0));
 });

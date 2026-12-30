@@ -80,6 +80,7 @@ export const falso = game({
     ['crown', 'Il falsario vince se fate uscire troppi pittori'],
   ],
   banner: 'Aggiungi un dettaglio al quadro',
+  nickname: 'Mano da maestro',
   turn: turnScreen,
   evidence() {
     const picture = painting(view.marks);

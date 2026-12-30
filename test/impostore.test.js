@@ -17,6 +17,7 @@ const setup = (game, names = ['Ada', 'Leo', 'Vi', 'Zoe', 'Ugo']) => {
   room = new Room('TEST', () => now, seeded(7));
   people = names.map(name => room.join(name));
   room.choose(people[0], [game]);
+  room.changeSetting(people[0], game, 'ROUNDS', 3);
 };
 beforeEach(() => setup('impostore'));
 
@@ -366,5 +367,14 @@ test('ogni parola segreta è unica, con un indizio che non la svela e parole pro
       assert.ok(!clues.includes(hint), word);
       for (const c of clues) assert.ok(/^[\p{L}]+$/u.test(c) && !reveals(c, word), `${word}: ${c}`);
     }
+  }
+});
+
+test('il totale dei punti è lo stesso con qualunque durata', () => {
+  for (const rounds of [1, 2, 3]) {
+    setup('impostore');
+    room.changeSetting(people[0], 'impostore', 'ROUNDS', rounds);
+    begin();
+    assert.ok(Math.abs(room.game.worth(1000) * rounds - 3000) <= 5 * rounds);
   }
 });

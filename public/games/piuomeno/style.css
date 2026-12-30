@@ -115,18 +115,15 @@ body:has(.pom-mine) { background: var(--red); }
 /* Mentre si scommette la percentuale è già scritta in grande lì sopra. */
 :is(.pom-bets, .pom-watch) .pom-flag { display: none; }
 :is(.pom-bets, .pom-watch) .pom-meter { padding-top: 6px; }
+.pom-doubt { min-height: 26px; font: 400 22px/1.1 var(--display); text-align: center; }
 .pom-outcome { display: grid; gap: 8px; animation: pom-in .3s ease-out; }
 @keyframes pom-in { from { opacity: 0; transform: translateY(12px); } }
-.pom-gain { padding: 10px; border-radius: 10px; font: 400 26px/1.1 var(--display); text-align: center; color: var(--mat); background: var(--ink); }
-.pom-gain.none { color: var(--ink); background: none; }
 .pom-rows { list-style: none; padding: 0; display: grid; gap: 4px; }
 .pom-rows li { display: grid; grid-template-columns: 128px 1fr auto; gap: 8px; align-items: baseline; padding: 8px 12px; border-radius: 8px; line-height: 1.25; border: 2px solid transparent; opacity: .7; }
 .pom-rows .right { opacity: 1; background: var(--paper); }
 .pom-rows li > span { min-width: 0; display: flex; flex-wrap: wrap; gap: 4px; font-size: 14px; }
 .pom-rows em { font: 400 16px/1 var(--display); }
 .pom-outcome .hint { padding: 2px 0; text-align: center; }
-
-[data-game=piuomeno] .final h1 { align-self: center; font-size: 34px; }
 
 /* Telefoni bassi o stretti: il pulsante di conferma e le quattro risposte devono stare nello schermo. */
 @media (max-height: 700px) {

@@ -76,8 +76,6 @@
 .bug-reveal .bug-card.true { box-shadow: inset 0 0 0 4px var(--blue); }
 .bug-reveal .true .bug-gap { color: var(--paper); background: var(--blue); }
 .bug-note { min-height: 36px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 12px; font-weight: 700; text-align: center; }
-.bug-gain { padding: 6px 16px 7px; border-radius: 10px; font: 400 18px/1.1 var(--display); color: var(--mat); background: var(--ink); animation: bug-pop .35s cubic-bezier(.2, 1.6, .4, 1); }
-.bug-gain.none { padding-inline: 0; color: var(--ink); background: none; }
 .bug-board { list-style: none; padding: 0 0 16px; display: grid; gap: 8px; }
 .bug-row { scroll-margin-bottom: 16px; padding: 10px 16px; border: 3px solid transparent; border-radius: 12px; background: var(--paper); opacity: .6; transition: opacity .25s, transform .25s, background .25s; }
 .bug-row > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; }
@@ -97,16 +95,6 @@
 .bug-story a { flex: 0 0 100%; display: flex; align-items: center; min-height: 40px; color: inherit; font-weight: 600; text-underline-offset: 3px; }
 @keyframes bug-stamp { from { transform: scale(2.4); opacity: 0; } }
 
-/* ---------- classifica e fonti */
-
-[data-game=bugiardo] .final h1 { align-self: center; font-size: 34px; }
-.bug-facts { padding: 4px 14px; border-radius: 12px; background: var(--paper); }
-.bug-facts summary { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; cursor: pointer; }
-.bug-facts summary::after { content: '▾'; }
-.bug-facts[open] summary::after { content: '▴'; }
-.bug-facts ul { list-style: none; padding: 0 0 8px; display: grid; gap: 14px; text-align: left; }
-.bug-facts p { line-height: 1.35; }
-.bug-facts a { display: inline-block; padding: 6px 0; font-size: 14px; color: inherit; }
 
 @media (max-height: 700px) {
   .bug-card { padding: 8px 14px 10px; }

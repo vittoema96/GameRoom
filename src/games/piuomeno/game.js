@@ -15,6 +15,10 @@ export const PICK_RANGE = 30;
 /** Punti di una partita indovinando sempre «molto»: si dividono tra i turni degli altri, così in tanti non pesano di più. */
 export const BET_POOL = MAX_POINTS - PICK_POOL;
 
+const MAX_ROUNDS = 5;
+/** Quante domande si fanno in tutto, circa, con ogni durata: in pochi si fanno più turni a testa, in tanti uno. */
+const TURNS = { short: 6, medium: 12, long: 20 };
+
 /** Quanto valgono la percentuale esatta e una scommessa giusta, normale o «molto», con count giocatori e rounds turni a testa. */
 export function stakesFor(count, rounds) {
   const one = tens(BET_POOL / 2 / (count - 1) / rounds);
@@ -48,16 +52,20 @@ export class PiuOMeno extends Game {
   static INFO = { name: 'Più o Meno', tagline: 'Indovina la percentuale', minPlayers: 3, maxPlayers: 20 };
 
   static SETTINGS = {
-    ROUNDS: setting('Partita', 'Turni a testa', '', 1, 1, 1, 3),
+    ROUNDS: setting('Partita', 'Turni a testa', '', 1, 2, 1, MAX_ROUNDS),
     MUCH: setting('Partita', '«Molto» vale da una distanza di', '', 5, 15, 5, 30),
     PICK_SECONDS: setting('Tempi', 'Per scegliere la percentuale', 's', 5, 30, 10, 120),
     GUESS_SECONDS: setting('Tempi', 'Per dire più o meno', 's', 5, 20, 5, 120),
-    RESULT_SECONDS: setting('Tempi', 'Per guardare il risultato', 's', 1, 14, 9, 30),
+    RESULT_SECONDS: setting('Tempi', 'Per guardare il risultato', 's', 1, 16, 11, 30),
   };
 
   static PHASES = [['PICK', 'Percentuale'], ['GUESS', 'Più o meno'], ['RESULT', 'Risultato'], ['FINAL', 'Classifica']];
   static TOGETHER = ['GUESS'];
   static SHOWS = ['RESULT'];
+
+  static lengths(n) {
+    return Object.fromEntries(Object.entries(TURNS).map(([length, turns]) => [length, { ROUNDS: Math.max(1, Math.min(MAX_ROUNDS, Math.round(turns / n))) }]));
+  }
 
   static estimateMs(s, n) {
     return 1000 * n * s.ROUNDS * (s.PICK_SECONDS + s.GUESS_SECONDS + s.RESULT_SECONDS);

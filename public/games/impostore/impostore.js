@@ -49,6 +49,7 @@ export const impostore = game({
     ['crown', "L'impostore vince se fate uscire troppi innocenti"],
   ],
   banner: 'Una parola collegata, non troppo facile',
+  nickname: 'Fiuto e faccia tosta',
   turn: turnScreen,
   evidence() {
     const map = byPlayer();

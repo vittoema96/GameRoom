@@ -15,6 +15,7 @@ beforeEach(() => {
   room = new Room('TEST', () => now, seeded(7));
   people = ['Ada', 'Leo', 'Vi', 'Zoe'].map(name => room.join(name));
   room.choose(people[0], ['piuomeno']);
+  room.changeSetting(people[0], 'piuomeno', 'ROUNDS', 1);
 });
 
 const refused = run => assert.throws(run, GameError);
@@ -94,7 +95,7 @@ test('una partita intera: un turno a testa, senza che l\'host faccia niente', ()
     const right = answer() > room.game.pick ? 2 : -2;
     for (const p of others()) bet(p, right);
     assert.equal(phase(), 'RESULT');
-    pass(14_200);
+    pass(16_200);
   }
   assert.deepEqual([...pickers].sort(), people.map(p => p.id).sort());
   // In 4 «molto» vale 1600: tre volte da chi scommette, più 730 a 20 di distanza.

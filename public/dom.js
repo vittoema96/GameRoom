@@ -11,6 +11,6 @@ export function h(spec, props = {}, ...children) {
     else if (key === 'value' || (key in el && typeof value !== 'string')) el[key] = value;
     else el.setAttribute(key, value);
   }
-  el.append(...children.flat().filter(c => c !== null && c !== undefined && c !== false));
+  el.append(...children.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false));
   return el;
 }

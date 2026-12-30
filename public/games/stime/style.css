@@ -95,8 +95,6 @@
 @keyframes sti-fall { from { transform: translate(-50%, -110px); opacity: 0; } }
 @keyframes sti-win { 50% { transform: translate(-50%, -8px); } }
 .sti-note { min-height: 36px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 12px; font-weight: 700; text-align: center; }
-.sti-gain { padding: 7px 16px; border-radius: 12px; font: 400 18px/1.1 var(--display); color: var(--paper); background: var(--red); }
-.sti-gain.none { padding-inline: 0; color: var(--ink); background: none; }
 .sti-list { list-style: none; padding: 0 0 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .sti-list > li:not(.sti-missing, .sti-link, .sti-legend) { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 5px 12px; border: 3px solid transparent; border-radius: 12px; background: var(--paper); transition: background .25s, opacity .25s; }
 .sti-list > li > b { margin-left: auto; font: 400 19px/1 var(--display); font-variant-numeric: tabular-nums; }
@@ -115,16 +113,6 @@
 .sti-link a { display: flex; align-items: center; min-height: 44px; color: inherit; font-size: 14px; font-weight: 600; text-underline-offset: 3px; }
 @keyframes sti-pop { from { transform: scale(.85); opacity: 0; } }
 
-/* ---------- classifica e fonti */
-
-[data-game=stime] .final h1 { align-self: center; font-size: 34px; }
-.sti-facts { padding: 4px 14px; border-radius: 12px; background: var(--paper); }
-.sti-facts summary { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; cursor: pointer; }
-.sti-facts summary::after { content: '▾'; }
-.sti-facts[open] summary::after { content: '▴'; }
-.sti-facts ul { list-style: none; padding: 0 0 8px; display: grid; gap: 14px; text-align: left; }
-.sti-facts p { line-height: 1.35; }
-.sti-facts a { display: inline-block; padding: 6px 0; font-size: 14px; color: inherit; }
 
 @media (max-height: 700px) {
   .sti-card { padding: 8px 14px 10px; }

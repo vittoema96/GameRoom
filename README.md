@@ -27,10 +27,7 @@ Serve Node 22.19 o superiore. Non serve un account. Dalla cartella del progetto:
     npm install      # solo la prima volta
     npm run dev
 
-- **Da soli:** http://localhost:8787/debug apre più telefoni affiancati, tutti comandati da te, più i bot. Da lì si può
-  mettere in pausa il timer, aggiungere o togliere tempo, completare la fase per tutti, saltarla o andare direttamente a
-  una fase successiva. A destra ci sono gli eventi e lo stato del server.
-- **Partita normale:** http://localhost:8787. Da una stanza basta premere "Bot".
+- **Da soli:** http://localhost:8787, crea una stanza e premi "Bot". Per un secondo giocatore vero basta una finestra anonima.
 - **Con telefoni veri, prima di pubblicare:** `npm run wifi` accetta anche i dispositivi della stessa rete Wi-Fi. Crea la
   stanza sul computer, anche da `localhost`, pubblicala e inquadra il QR. Con `npm run dev` il QR c'è, ma è di prova: apre la stanza solo su quel computer.
 
@@ -47,7 +44,8 @@ L'ultima parte dell'output contiene l'indirizzo del gioco. Per aggiornarlo si ri
 continuano, tranne quando è cambiato `PROTOCOL`: in quel caso si chiudono. Per togliere il gioco da internet:
 `npx wrangler delete`.
 
-La pagina di debug online non esiste, perché mostra gli autori: funziona solo da `localhost`.
+L'anteprima del link nelle chat è `public/preview.png`, con l'indirizzo intero in `public/index.html`: se il gioco cambia indirizzo va
+aggiornato lì.
 
 ## Se cade la connessione
 
@@ -55,9 +53,15 @@ La pagina di debug online non esiste, perché mostra gli autori: funziona solo d
   fase è ancora la stessa.
 - Dopo 8 secondi di silenzio il giocatore risulta scollegato (nome barrato) e gli altri non lo aspettano più. Il suo
   posto resta, e a fine fase vale l'ultima bozza arrivata.
-- Se il telefono si spegne o si cambia, si rientra da un altro con lo stesso codice e lo stesso nome.
+- Se il telefono si spegne o si cambia, si rientra da un altro con lo stesso codice e lo stesso nome. A partita iniziata solo
+  dopo un minuto di assenza, e lo vedono tutti: così nessuno prende il posto di un altro. Chi è uscito dal menu rientra subito.
+- L'host sceglie quanto si gioca, Corta, Media o Lunga, e vale per tutti i giochi. Le durate mostrate sono quelle massime: se
+  tutti confermano prima si va più svelti. Cambiano le domande, i turni e i round, non i secondi. Sono calcolate su quanti si è in
+  stanza. Le impostazioni di un gioco si possono ancora ritoccare a mano; scegliendo una durata tornano le sue quantità.
 - Se manca l'host per 20 secondi, il ruolo passa a un altro. In lobby si aspettano 2 minuti, perché per mandare l'invito si
-  esce dal browser; chi manca da 10 minuti lascia il posto.
+  esce dal browser; chi manca da 10 minuti lascia il posto. Se esce l'host e non c'è nessuno in linea, il ruolo va al primo che torna.
+- Se in un gioco si resta in meno di 3, bot compresi, il gioco si chiude con la classifica fatta fin lì. Chi ha solo perso la rete
+  conta ancora.
 - Senza più nessuno collegato, la partita si ferma dopo 30 secondi e la stanza si chiude dopo circa 2 ore.
 - Finché si è in una stanza lo schermo resta acceso, dove il browser lo permette e solo in https.
 
@@ -67,26 +71,38 @@ La stanza non conosce le regole dei giochi, e i giochi non conoscono la rete.
 
 - `src/room.js`: giocatori, host, scaletta, impostazioni e passaggio da un gioco all'altro. Lo stato è fatto di dati
   semplici: `JSON.stringify(room)` è la partita salvata.
-- `src/game.js`: la base di ogni gioco. Fasi a tempo, conferme, pause in cui ognuno dà il pronto, bot e comandi di debug.
+- `src/game.js`: la base di ogni gioco. Fasi a tempo, conferme, pause in cui ognuno dà il pronto, bot e comandi per le prove (`debug…`, solo
+  in locale: `POST /api/debug/<stanza>`).
 - `src/games`: le regole di ogni gioco.
 - `src/sheet.js`: i controlli sui disegni fatti al telefono, per qualsiasi gioco.
 - `src/worker.js`: il server. Ogni stanza è un Durable Object di Cloudflare: tiene aperto un WebSocket per telefono, manda
   a ognuno la propria vista a ogni cambiamento e salva la partita, che così riprende anche dopo un riavvio.
 - `public`: le pagine, senza framework né build. `app.js` contiene ingresso e lobby, `room.js` la vista corrente e i pezzi
-  comuni (timer, giocatori, conferma, pronto, fine gioco), `net.js` la connessione, `drawing.js` il foglio, `art.js` icone,
-  maglietta e compagnia della Game Room, `debug.*` il debug.
+  comuni (timer, giocatori, conferma, pronto, fine gioco), `net.js` la connessione, `menu.js` il menu e le conferme, `drawing.js` il foglio,
+  `needle.js` la lancetta di Stime e Più o Meno, `art.js` icone, maglietta e compagnia della Game Room, `check.js` l'avviso sui browser
+  troppo vecchi.
 - `public/games`: le schermate, i colori e la copertina di ogni gioco.
 
 Ogni gioco ha la sua identità: colori, carattere dei titoli, trama di sfondo e copertina animata. La
 Game Room ha la propria, in `:root` di `public/style.css`. Le stesse variabili, sotto `[data-skin=<gioco>]`, vestono tutta la
 pagina durante il gioco e la sua scheda in lobby.
 
+Struttura, posizioni e testi invece sono uguali in tutti i giochi, e stanno in `public/room.js`:
+
+- il **menu** in alto a destra: suoni, vibrazione, regole, uscita e, per l'host, «Chiudi il gioco»;
+- `roster()` e `progress()`: chi manca, coi nomi e con «Hanno risposto 3 su 5», in ogni fase in cui si aspettano gli altri;
+- `score(punti)`: i punti appena fatti e il posto in classifica, subito sotto l'esito;
+- `finalScreen(soprannome, …)`: «Vince la partita», la classifica e poi il resto. T-KO mostra prima le magliette vincitrici;
+- `header(titolo, timed)`: il tempo si vede solo se chi guarda ha qualcosa da fare prima che scada, mai mentre aspetta gli altri o
+  guarda risposte e classifiche;
+- `endBar()`: il pulsante dell'host, sempre in fondo allo schermo.
+
 Un giocatore si mostra sempre allo stesso modo: `who(nome)`, il nome in un rettangolo arrotondato del suo colore. Il colore lo
 assegna la stanza a caso tra 20 pastello, mai uguale a quello di un altro. `tint(elemento, nome)` colora un elemento diverso.
 
 Orologio e caso sono iniettati, quindi i test simulano partite intere in pochi millisecondi.
 
-I suoni (`public/sound.js`) sono generati sul momento e spenti finché qualcuno non li accende sul suo telefono: un gioco li usa con
+I suoni (`public/sound.js`) sono generati sul momento e accesi finché qualcuno non li spegne dal menu: un gioco li usa con
 `play('right')`, solo per quello che succede mentre si guarda, non per chi rientra a metà.
 
 Quando cambiano viste, azioni o stato salvato va aumentato `PROTOCOL`, sia in `src/room.js` sia in `public/room.js`.
@@ -94,7 +110,7 @@ Quando cambiano viste, azioni o stato salvato va aumentato `PROTOCOL`, sia in `s
 ## Aggiungere un gioco
 
 1. **Regole:** `src/games/<gioco>/game.js`, una classe che estende `Game`. Servono `INFO`, `SETTINGS`, `PHASES`,
-   `estimateMs`, `start`, `advance`, `play` (le azioni dei telefoni), `autofill` (la mossa dei bot) e `phaseView` (cosa vede
+   `lengths` (quanto si gioca in una partita corta, media e lunga), `estimateMs`, `start`, `advance`, `play` (le azioni dei telefoni), `autofill` (la mossa dei bot) e `phaseView` (cosa vede
    ognuno). Il più piccolo esempio completo è `Press`, in `test/room.test.js`.
    Per una pausa tra due fasi c'è `waitForReady(prossima, ms)`: la fase diventa `BREAK`.
    Se il gioco dà punti, `standings()` li restituisce a fine partita. La classifica totale li somma senza ritoccarli: in ogni
@@ -103,12 +119,13 @@ Quando cambiano viste, azioni o stato salvato va aumentato `PROTOCOL`, sia in `s
 2. **Schermate:** `public/games/<gioco>/<gioco>.js`, un oggetto con `screens` (una funzione per fase), `key`, `announce` e
    `summary`, più `cover` (la copertina animata, un SVG) e `how` (le regole in 3 o 4
    righe). La fase `INTRO`, cioè il menu del gioco, la mostra già `app.js`. Le pause usano `readyBar()`;
-   l'ultima schermata usa `endBar()`, che porta al gioco successivo, e `ranking(view.standings)` per la classifica.
+   l'ultima schermata è `finalScreen(soprannome, …)`. Un gioco si può chiudere in ogni momento: se ha punti guadagnati e non ancora dati
+   li assegna `settle()`.
 3. **Elenchi:** una riga in `src/games/index.js`, una in `public/games/index.js` e lo stile in `public/index.html`, che comincia con le variabili di `[data-skin=<gioco>]`. Il CSS
    è unico per tutta l'app: le classi del gioco hanno un prefisso, oppure stanno sotto `[data-game=<gioco>]`.
-4. **Test:** `test/<gioco>.test.js`, con una partita intera e una salvata e riaperta a ogni passo.
+4. **Test:** `test/<gioco>.test.js`, con una partita intera e una salvata e riaperta a ogni passo. `test/stop.test.js` prova da solo a chiudere ogni gioco a metà.
 
-Lobby, connessioni, salvataggio, pausa, bot e pagina di debug funzionano senza altro codice.
+Lobby, connessioni, salvataggio, pausa, menu, chiusura e bot funzionano senza altro codice.
 
 ## Limiti
 

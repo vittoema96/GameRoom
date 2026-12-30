@@ -1,5 +1,5 @@
 import { h } from '/dom.js';
-import { act, confirmBar, draftSaver, endBar, header, me, ranking, roster, screen, tint, toast, view, who } from '/room.js';
+import { act, confirmBar, draftSaver, finalScreen, header, me, number, progress, roster, score, screen, tint, toast, view, who } from '/room.js';
 import { play } from '/sound.js';
 
 /**
@@ -96,7 +96,7 @@ function roleScreen(terms) {
     if (!seen) { toast('Prima guarda la tua parola'); return; }
     card.classList.remove('open');
     act('seen');
-  }, () => {});
+  }, () => {}, { verb: 'guardato' });
   bar.el.querySelector('.small').remove();
   const paint = () => {
     const open = card.classList.contains('open');
@@ -117,6 +117,9 @@ function voteScreen(terms, evidence) {
   const { ballot, candidates, runoff } = view;
   let choice = view.myVote;
   const proof = evidence();
+  // Chi è stato eliminato non vota.
+  const votes = p => !view.out.some(o => o.name === p.name);
+  const others = roster(votes);
   const count = h('p.hint', { 'aria-live': 'polite' });
   const buttons = candidates.map(({ id, name }) => {
     const mine = id === view.me;
@@ -136,14 +139,13 @@ function voteScreen(terms, evidence) {
       button.disabled = view.watching || id === view.me || !!screen?.expired;
       button.setAttribute('aria-pressed', String(choice === id));
     });
-    const online = view.players.filter(p => p.connected);
-    const missing = online.filter(p => !p.done).length;
+    others.update();
     count.textContent = screen?.expired ? 'Tempo scaduto!' : view.watching ? 'Chi è fuori non vota'
-      : choice === null ? 'Parlatene, poi tocca chi sospetti' : missing ? `Voti mancanti: ${missing}. Puoi ancora cambiare` : 'Avete votato tutti';
+      : choice === null ? 'Parlatene, poi tocca chi sospetti' : `${progress('risposto', votes)}. Puoi ancora cambiare`;
   };
   if (choice !== null) proof.focus?.(candidates.find(c => c.id === choice)?.name);
   return {
-    el: h('section.imp-vote', {}, h('div.imp-top', {}, header(runoff ? 'Spareggio' : `Chi è ${terms.the}?`), count), stakes(terms), peek(terms),
+    el: h('section.imp-vote', {}, h('div.imp-top', {}, header(runoff ? 'Spareggio' : `Chi è ${terms.the}?`, !view.watching), others.el, count), stakes(terms), peek(terms),
       proof.el, h('div.imp-suspects', {}, buttons)),
     update: paint,
   };
@@ -176,7 +178,7 @@ function verdictScreen(terms) {
     if (left > 0) play(caught ? 'right' : 'wrong');
   }, Math.max(0, left));
   return {
-    el: h('section.imp-verdict', {}, header('Il verdetto'), rows.length ? list : h('p.hint', {}, 'Non ha votato nessuno'), rest.length ? h('p.imp-rest', {}, `Voti anche a ${new Intl.ListFormat('it').format(rest)}`) : null,
+    el: h('section.imp-verdict', {}, header('Il verdetto', false), rows.length ? list : h('p.hint', {}, 'Non ha votato nessuno'), rest.length ? h('p.imp-rest', {}, `Voti anche a ${new Intl.ListFormat('it').format(rest)}`) : null,
       h('div.imp-out', {}, h('p', {}, coin ? 'Ancora pari: la monetina dice' : 'Esce'), tint(h('h1', {}, name), name), stamp, after)),
     close: () => { clearTimeout(drums); clearTimeout(timer); },
   };
@@ -186,7 +188,7 @@ function verdictScreen(terms) {
 
 function guessScreen(terms) {
   const { itsMe, name, maxLength, draft } = view;
-  const title = header('Ultima occasione');
+  const title = header('Ultima occasione', itsMe);
   if (!itsMe) {
     return { el: h('section.imp-guess', {}, title, h('div.imp-out', {}, tint(h('h1', {}, name), name), h('p', {}, 'sta provando a indovinare la parola.'), h('p.hint', {}, 'Com\'è andata si scopre alla fine.'))) };
   }
@@ -194,7 +196,7 @@ function guessScreen(terms) {
     id: 'imp-guess', label: 'Qual era la parola segreta?', placeholder: 'Prova a indovinare', button: 'È questa', maxLength, draft, empty: 'Scrivi una parola',
     send: (text, done) => act('guess', { text, done }, { quiet: !done }),
   });
-  return { ...field, el: h('section.imp-guess', {}, title, h('p.imp-hint', {}, 'Il tuo indizio era ', h('b', {}, view.role.text)), field.el, h('p.hint', {}, `Se la indovini prendi ${view.guessPoints} punti.`)) };
+  return { ...field, el: h('section.imp-guess', {}, title, h('p.imp-hint', {}, 'Il tuo indizio era ', h('b', {}, view.role.text)), field.el, h('p.hint', {}, `Se la indovini prendi ${number(view.guessPoints)} punti.`)) };
 }
 
 // ------------------------------------------------------------------ risultato
@@ -202,38 +204,22 @@ function guessScreen(terms) {
 function resultScreen(terms, evidence) {
   const { winner, word: secret, hint, culprits, won, guesses, guessPoints, gain } = view;
   const bad = winner === 'impostors';
-  const { points } = view.ranking.find(r => r.id === view.me) ?? { points: 0 };
-  const place = view.ranking.findIndex(r => r.points === points) + 1;
   return {
-    el: h(`section.imp-result${bad ? '.bad' : ''}`, {}, header(word()),
+    el: h(`section.imp-result${bad ? '.bad' : ''}`, {}, header(word(), false),
       h('h2.imp-winner', {}, bad ? plural(culprits.length, `Vince ${terms.the}!`, `Vincono ${terms.theMany}!`) : `Vincono ${terms.theGood}!`),
+      score(gain, { lead: won ? 'Hai vinto! ' : '', none: 'Niente punti con questa parola' }),
       h('div.imp-secret.told', {}, h('small', {}, 'La parola era'), h('strong', {}, secret), h('p', {}, `Indizio: ${hint}`)),
       h('div.imp-culprits', {}, h('span', {}, plural(culprits.length, `${terms.The} era`, `${terms.TheMany} erano`)), culprits.map(who)),
-      guesses.map(g => h(`p.imp-try${g.right ? '.right' : ''}`, {}, who(g.name), g.right ? ` ha indovinato la parola: +${guessPoints}` : ` ha tentato con «${g.text}»`)),
-      evidence().el,
-      h(`p.imp-gain${gain ? '' : '.none'}`, {}, gain ? `${won ? 'Hai vinto! ' : ''}+${gain} punti` : 'Niente punti con questa parola'),
-      h('p.hint', {}, `Sei al ${place}º posto con ${points} punti`)),
-  };
-}
-
-// ------------------------------------------------------------------ classifica
-
-function finalScreen(extra) {
-  const [{ points }] = view.standings;
-  const winners = view.standings.filter(r => r.points === points);
-  const end = endBar();
-  return {
-    el: h('section.final', {}, h('p.title', {}, !points ? 'Nessuno ha fatto punti' : winners.length > 1 ? 'Primo posto a pari punti' : 'Primo posto'),
-      points ? h('div.podium', {}, winners.map(w => tint(h('h1', {}, w.name), w.name))) : null, ranking(view.standings), extra?.() ?? null, end.el),
-    update: end.update,
+      guesses.map(g => h(`p.imp-try${g.right ? '.right' : ''}`, {}, who(g.name), g.right ? ` ha indovinato la parola: +${number(guessPoints)}` : ` ha tentato con «${g.text}»`)),
+      evidence().el),
   };
 }
 
 /**
  * Un gioco di questa famiglia. turn è la schermata del turno; evidence() dà quello che si è visto finora, { el, of(nome),
- * focus(nome) }: of è cosa mostrare sotto ogni sospettato, focus mette in risalto il suo lavoro. extra va nella classifica.
+ * focus(nome) }: of è cosa mostrare sotto ogni sospettato, focus mette in risalto il suo lavoro. nickname e extra vanno nella schermata finale.
  */
-export function game({ cover, how, terms, turn, evidence, extra, banner }) {
+export function game({ cover, how, terms, turn, evidence, nickname, extra, banner }) {
   return {
     cover,
     how,
@@ -244,7 +230,7 @@ export function game({ cover, how, terms, turn, evidence, extra, banner }) {
       VERDICT: () => verdictScreen(terms),
       GUESS: () => guessScreen(terms),
       RESULT: () => resultScreen(terms, evidence),
-      FINAL: () => finalScreen(extra),
+      FINAL: () => finalScreen(() => nickname, extra?.() ?? null),
     },
     key: v => [v.phase, v.round, v.phase === 'TURN' ? v.turn : v.ballot].join('/'),
     announce: v => ({
@@ -260,5 +246,5 @@ export function game({ cover, how, terms, turn, evidence, extra, banner }) {
 export function turnTop(terms) {
   const { mine, turnOf, next, waiting } = view;
   const queue = !waiting ? 'Poi si vota' : `Poi ${next.join(', ')}${waiting > next.length ? ` e ${plural(waiting - next.length, 'un altro turno', `altri ${waiting - next.length} turni`)}` : ''}`;
-  return [header(mine ? 'Tocca a te' : `Tocca a ${turnOf}`), h('p.imp-next', {}, queue), stakes(terms), peek(terms), watching()];
+  return [header(mine ? 'Tocca a te' : `Tocca a ${turnOf}`, mine), h('p.imp-next', {}, queue), stakes(terms), peek(terms), watching()];
 }

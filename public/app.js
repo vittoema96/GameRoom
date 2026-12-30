@@ -1,8 +1,9 @@
 import { company, icon } from '/art.js';
 import { h } from '/dom.js';
 import { GAMES } from '/games/index.js';
+import { ask, howTo } from '/menu.js';
 import { request } from '/net.js';
-import { act, enter, hostName, isHost, leave, ranking, readyBar, screen, tint, toast, view, who } from '/room.js';
+import { act, enter, hostName, isHost, number, ranking, readyBar, screen, tint, toast, view, who } from '/room.js';
 
 /**
  * Ingresso, scelta dei giochi, stanza e classifica totale, con l'identità della Game Room. Dentro un gioco le schermate e
@@ -13,12 +14,10 @@ const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
 
 // ------------------------------------------------------------------ sessione
-// Nella pagina di debug ogni telefono riceve la propria identità nell'hash, per non dividersi il localStorage.
 
-const embedded = params.has('embed');
 /** Se da quando la pagina è aperta si è già giocato. */
 let played = false;
-let session = embedded ? parseSession(location.hash.slice(1)) : parseSession(stored());
+let session = parseSession(stored());
 
 function stored() {
   try { return localStorage.getItem('game-room') ?? ''; } catch { return ''; }
@@ -31,7 +30,6 @@ function parseSession(text) {
 
 function setSession(next) {
   session = next;
-  if (embedded) return;
   try {
     if (next) localStorage.setItem('game-room', `${next.room}.${next.token}`);
     else localStorage.removeItem('game-room');
@@ -48,7 +46,7 @@ function describe(v) {
   if (!v.game) return { key: 'LOBBY', build: lobbyScreen };
   played = true;
   const game = GAMES[v.game];
-  const look = { skin: v.game };
+  const look = { skin: v.game, game };
   if (v.phase === 'INTRO') return { key: `${v.position}/INTRO`, build: introScreen, ...look };
   return { key: `${v.position}/${game.key(v)}`, build: game.screens[v.phase], announce: game.announce(v), ...look };
 }
@@ -131,13 +129,14 @@ function lobbyScreen() {
   const player = p => h(`li${p.connected ? '' : '.away'}`, {}, tint(h('div', {}, h('b', {}, p.name),
     p.id === view.host ? h('small', {}, 'host') : p.bot ? h('small', {}, 'bot') : p.connected ? null : h('small', {}, 'non in linea'),
     isHost() && p.id !== view.me
-      ? h('button.remove', { type: 'button', 'aria-label': `Rimuovi ${p.name}`, onclick: () => act('remove', { player: p.id }) }, icon('close'))
+      ? h('button.remove', { type: 'button', 'aria-label': `Rimuovi ${p.name}`, onclick: () => (p.bot ? act('remove', { player: p.id })
+        : ask({ title: `Tolgo ${p.name} dalla stanza?`, text: 'Può rientrare con lo stesso codice.', yes: `Sì, togli ${p.name}`, run: () => act('remove', { player: p.id }) })) }, icon('close'))
       : null), p.name));
 
   let shown = '';
   const code = h('strong');
   const el = h('section.lobby', {},
-    h('div.room', {}, h('span', {}, 'Stanza'), code, h('button.link', { type: 'button', onclick: leave }, 'Esci')),
+    h('div.room', {}, h('span', {}, 'Stanza'), code),
     steps, tabs, invitePanel, people, gamesBox, h('footer.launch', {}, status, fill, start, publish));
   return {
     el,
@@ -192,9 +191,9 @@ function totalScreen() {
   const wait = h('p.hint');
   return {
     el: h('section.overall', {}, h('p.title', {}, 'Classifica totale'), h('div.podium', {}, winners.map(name => tint(h('h1', {}, name), name))),
-      ranking(rows, r => games.map((name, k) => `${name} ${r.each[k].toLocaleString('it-IT', { useGrouping: 'always' })}`).join(' · ')),
+      ranking(rows, r => games.map((name, k) => `${name} ${number(r.each[k])}`).join(' · ')),
       h('p.hint', {}, 'La somma dei punti di tutti i giochi.'),
-      h('footer', {}, back, wait, h('button.link', { type: 'button', onclick: leave }, 'Esci dalla stanza'))),
+      h('footer.end', {}, back, wait)),
     update() {
       back.hidden = !isHost();
       wait.hidden = isHost();
@@ -204,9 +203,6 @@ function totalScreen() {
 }
 
 const minutes = ms => Math.max(1, Math.round(ms / 60_000));
-
-/** Come funziona un gioco, in poche righe con un'icona. */
-const howTo = game => h('ol.how', {}, game.how.map(([name, text]) => h('li', {}, icon(name), h('span', {}, text))));
 
 /**
  * A cosa si gioca. L'host sceglie i giochi e li mette in ordine trascinandoli, oppure li fa votare; gli altri vedono cosa si
@@ -230,6 +226,24 @@ function gamesPanel() {
   const mode = (on, name, text) => h('button', { type: 'button', onclick: () => act('voting', { on }) }, h('b', {}, name), h('span', {}, text));
   const modes = h('div.who-picks', { role: 'group', 'aria-label': 'Chi sceglie i giochi' },
     mode(false, 'Scelgo io', 'Decidi giochi e ordine'), mode(true, 'Si vota', 'Vincono i più votati'));
+
+  // Una durata vale per tutti i giochi. Con dei numeri cambiati a mano non ne risulta scelta nessuna.
+  const lengths = [['short', 'Corta'], ['medium', 'Media'], ['long', 'Lunga']].map(([length, name]) => {
+    const time = h('span');
+    return { length, time, el: h('button', { type: 'button', onclick: () => act('length', { length }) }, h('b', {}, name), time) };
+  });
+  const lengthTitle = h('h2', { id: 'length-title' }, 'Quanto giocate');
+  const lengthPicker = h('div.who-picks.three', { role: 'group', 'aria-labelledby': 'length-title' }, lengths.map(l => l.el));
+  const paintLengths = lined => {
+    lengthTitle.hidden = lengthPicker.hidden = !isHost();
+    const counted = lined.length ? lined : view.games;
+    const custom = counted.some(g => g.resized);
+    for (const { length, time, el } of lengths) {
+      const total = counted.reduce((sum, g) => sum + g.lengths[length], 0);
+      time.textContent = lined.length ? `max ${minutes(total)} min` : `${minutes(total / counted.length)} min/gioco`;
+      el.setAttribute('aria-pressed', String(!custom && view.length === length));
+    }
+  };
 
   // Scelte e voti cambiano subito sul telefono: più tocchi di fila non devono aspettare il server.
   let ids = [];
@@ -329,7 +343,7 @@ function gamesPanel() {
     grip.setAttribute('aria-label', `Sposta ${game.name}, ${k + 1} di ${ids.length}`);
     order.hidden = ids.length < 2;
     order.textContent = String(k + 1);
-    detail.textContent = `${minutes(game.estimateMs)} min, ${GAMES[game.id].summary?.(valuesOf(game)).toLowerCase() ?? game.tagline}`;
+    detail.textContent = `Max ${minutes(game.estimateMs)} min, ${GAMES[game.id].summary?.(valuesOf(game), view.players.length).toLowerCase() ?? game.tagline}`;
     tools.replaceChildren(...[settings(game), tool(game, 'close', 'Togli', () => choose(ids.filter(id => id !== game.id)))].filter(Boolean));
   };
   const paintCard = game => {
@@ -353,12 +367,13 @@ function gamesPanel() {
     // Votando i manifesti restano fermi, per non spostare i pulsanti sotto le dita.
     const shownGames = view.voting ? view.games : arranging ? view.games.filter(g => !ids.includes(g.id)) : ids.map(find);
     lined.forEach(paintRow);
+    paintLengths(lined);
     shownGames.forEach(paintCard);
     place(line, lined.map(g => rows.get(g.id).row));
     place(posters, shownGames.map(g => cards.get(g.id).el));
     othersTitle.hidden = !lined.length || !shownGames.length;
     const total = lined.reduce((sum, g) => sum + g.estimateMs, 0);
-    title.textContent = view.voting ? 'A cosa volete giocare?' : lined.length > 1 ? `In scaletta, circa ${minutes(total)} min`
+    title.textContent = view.voting ? 'A cosa volete giocare?' : lined.length > 1 ? `In scaletta, al massimo ${minutes(total)} min`
       : arranging && !lined.length ? 'Scegli i giochi' : 'Si gioca a';
     note.textContent = view.voting ? standing()
       : !arranging ? '' : lined.length > 1 ? 'Trascina i giochi per cambiare ordine.' : '';
@@ -372,7 +387,7 @@ function gamesPanel() {
 
   let shown = '';
   return {
-    el: h('div.playlist', {}, modes, title, note, line, othersTitle, posters, dialogs),
+    el: h('div.playlist', {}, modes, lengthTitle, lengthPicker, title, note, line, othersTitle, posters, dialogs),
     update() {
       for (const p of panels.values()) p.update();
       modes.hidden = !isHost();
@@ -381,7 +396,7 @@ function gamesPanel() {
         ids = view.playlist.map(g => g.id);
         mine = new Set(view.games.filter(g => g.voters.includes(view.me)).map(g => g.id));
       }
-      const key = JSON.stringify([view.games, ids, view.playlist, view.host, view.voting, view.voting && view.players, [...mine]]);
+      const key = JSON.stringify([view.games, ids, view.playlist, view.host, view.length, view.voting, view.voting && view.players, [...mine]]);
       if (key === shown || dragging) return;
       shown = key;
       paint();
@@ -425,6 +440,8 @@ function settingsPanel(id) {
   };
   const row = s => {
     let value = s.value;
+    // Cambia con la durata scelta e quando entra qualcuno.
+    let { initial } = s;
     const output = h('b', { 'aria-live': 'polite' });
     const button = (name, delta) => h('button', {
       type: 'button', 'aria-label': `${s.group}, ${s.label}: ${delta > 0 ? 'aumenta' : 'riduci'}`,
@@ -437,12 +454,13 @@ function settingsPanel(id) {
     const less = button('minus', -s.step);
     const more = button('plus', s.step);
     const el = h('div.rule', {}, h('span', {}, s.label), h('div.stepper', {}, less, output, more));
-    const set = next => {
+    const set = (next, usual = initial) => {
       value = next;
+      initial = usual;
       output.textContent = s.unit ? `${value} ${s.unit}` : String(value);
       less.disabled = value <= s.min;
       more.disabled = value >= s.max;
-      el.classList.toggle('changed', value !== s.initial);
+      el.classList.toggle('changed', value !== initial);
     };
     set(value);
     return { el, set };
@@ -460,7 +478,7 @@ function settingsPanel(id) {
     if (pending) return;
     const values = valuesOf(game);
     settings.forEach((s, k) => {
-      rows[k].set(s.value);
+      rows[k].set(s.value, s.initial);
       rows[k].el.hidden = Object.entries(s.needs ?? {}).some(([key, min]) => values[key] < min);
     });
     reset.hidden = settings.every(s => s.value === s.initial);
@@ -518,6 +536,9 @@ async function showInvite(box) {
 // ------------------------------------------------------------------ avvio
 
 const invitedTo = params.get('room')?.toUpperCase();
-if (!embedded && session && invitedTo && invitedTo !== session.room) setSession(null);
-if (session) connect();
-else app.replaceChildren(homeScreen());
+if (session && invitedTo && invitedTo !== session.room) setSession(null);
+// Su un browser troppo vecchio il messaggio c'è già: vedi check.js.
+if (!window.tooOld) {
+  if (session) connect();
+  else app.replaceChildren(homeScreen());
+}

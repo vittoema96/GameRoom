@@ -1,6 +1,5 @@
 # Valgono per i file di public. Le risposte di /api le scrive src/worker.js.
-# frame-ancestors 'self' serve alla pagina di debug, che mostra i telefoni in iframe.
 /*
-  Content-Security-Policy: default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'
+  Content-Security-Policy: default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: same-origin

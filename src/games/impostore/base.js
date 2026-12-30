@@ -16,7 +16,9 @@ export const VOTE_POINTS = 200;
 export const IMPOSTOR_POINTS = 2000;
 export const GUESS_POINTS = 600;
 
-/** Impostori e giri quando decide il gioco: più si è, più impostori e meno giri. */
+/** Da qui si è in tanti, e una parola sola dura molto. */
+const CROWD = 12;
+/** Impostori e giri iniziali: più si è, più impostori e meno giri. */
 const impostorsFor = n => (n >= 17 ? 4 : n >= 12 ? 3 : n >= 7 ? 2 : 1);
 const lapsFor = n => (n >= 7 ? 1 : 2);
 
@@ -29,9 +31,9 @@ const lapsFor = n => (n >= 7 ? 1 : 2);
  */
 export class ImpostorGame extends Game {
   static SETTINGS = {
-    ROUNDS: setting('Partita', 'Parole', '', 1, USUAL_ROUNDS, 1, 10),
-    IMPOSTORS: setting('Partita', 'Impostori (0: decide il gioco)', '', 1, 0, 0, 6),
-    LAPS: setting('Partita', 'Giri prima del voto (0: decide il gioco)', '', 1, 0, 0, 3),
+    ROUNDS: setting('Partita', 'Parole', '', 1, 2, 1, 10),
+    IMPOSTORS: setting('Partita', 'Impostori', '', 1, 1, 1, 6),
+    LAPS: setting('Partita', 'Giri prima del voto', '', 1, 1, 1, 3),
     MISTAKES: setting('Partita', 'Innocenti eliminati per perdere', '', 1, 3, 1, 5),
     TURN_SECONDS: setting('Tempi', 'Per ogni turno', 's', 5, 30, 10, 90),
     VOTE_SECONDS: setting('Tempi', 'Per discutere e votare', 's', 10, 60, 20, 300),
@@ -49,11 +51,25 @@ export class ImpostorGame extends Game {
   static VERDICT_SECONDS = 9;
   static RESULT_SECONDS = 15;
 
-  /** Con un secondo voto per ogni parola: di solito basta. */
+  static lengths(n) {
+    const words = n >= CROWD ? [1, 1, 2] : [1, 2, 3];
+    return { short: { ROUNDS: words[0] }, medium: { ROUNDS: words[1] }, long: { ROUNDS: words[2] } };
+  }
+
+  /** In tanti si aspetta a lungo il proprio turno, e quando arriva ci si è già pensato. */
+  static usual(n) {
+    return { IMPOSTORS: impostorsFor(n), LAPS: lapsFor(n), ...(n >= CROWD ? { TURN_SECONDS: 20 } : {}) };
+  }
+
+  /**
+   * Di solito si vota una volta in più di quanti sono gli impostori. Dopo ogni voto si fa un altro giro, sempre più breve perché
+   * qualcuno è uscito: provando migliaia di partite, in media otto turni ogni dieci giocatori.
+   */
   static estimateMs(s, n) {
-    const laps = (s.LAPS || lapsFor(n)) + 1;
+    const more = Math.min(s.IMPOSTORS, Math.floor((n - 1) / 2));
+    const turns = n * (s.LAPS + 0.8 * more);
     const vote = s.VOTE_SECONDS + this.VERDICT_SECONDS;
-    return 1000 * s.ROUNDS * (this.ROLE_SECONDS + laps * n * s.TURN_SECONDS + 2 * vote + s.GUESS_SECONDS + this.RESULT_SECONDS);
+    return 1000 * s.ROUNDS * (this.ROLE_SECONDS + turns * s.TURN_SECONDS + (more + 1) * vote + more * s.GUESS_SECONDS + this.RESULT_SECONDS);
   }
 
   constructor(room, settings) {
@@ -152,7 +168,7 @@ export class ImpostorGame extends Game {
   advance() {
     switch (this.phase) {
       case 'ROLE':
-        this.#laps(this.settings.LAPS || lapsFor(this.order.length));
+        this.#laps(this.settings.LAPS);
         break;
       case 'TURN':
         this.closeTurn(this.turn);
@@ -191,7 +207,7 @@ export class ImpostorGame extends Game {
     this.order = shuffle(this.players.filter(p => !p.left).map(p => p.id), this.rnd);
     const n = this.order.length;
     // Gli impostori sono sempre meno degli innocenti, altrimenti avrebbero già vinto.
-    const count = Math.max(1, Math.min(this.settings.IMPOSTORS || impostorsFor(n), Math.floor((n - 1) / 2)));
+    const count = Math.max(1, Math.min(this.settings.IMPOSTORS, Math.floor((n - 1) / 2)));
     this.impostors = shuffle([...this.order], this.rnd).slice(0, count);
     Object.assign(this, { turn: null, queue: [], ballots: 0, candidates: [], runoff: false, votes: {}, verdict: null, guesses: {}, winner: null, gains: {} });
     this.clearBoard();

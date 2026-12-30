@@ -2,15 +2,14 @@ import { icon } from '/art.js';
 import { h } from '/dom.js';
 
 /**
- * Suoni, fatti al momento senza file. Sono spenti finché non li accende chi vuole, su ogni telefono: di solito ne basta uno.
+ * Suoni, fatti al momento senza file. Sono accesi finché non li spegne chi vuole, su ogni telefono.
  * Il browser lascia suonare solo dopo un tocco, quindi chi ricarica la pagina li risente dal primo tocco.
  */
 const STORE = 'gameroom.sound';
-let on = false;
-try { on = localStorage.getItem(STORE) === '1'; } catch { /* memoria bloccata: spenti */ }
+let on = true;
+try { on = localStorage.getItem(STORE) !== '0'; } catch { /* memoria bloccata: accesi */ }
 let audio = null;
 let volume = null;
-const buttons = new Set();
 
 function wake() {
   if (!on) return;
@@ -65,23 +64,54 @@ export function play(name) {
   if (on && audio?.state === 'running' && !document.hidden) SOUNDS[name]();
 }
 
-function paint(button) {
-  button.replaceChildren(icon(on ? 'sound' : 'mute'), on ? 'Suoni accesi' : 'Suoni spenti');
-  button.setAttribute('aria-pressed', String(on));
+// ------------------------------------------------------------------ vibrazione
+
+const BUZZ_STORE = 'gameroom.buzz';
+/** Su iPhone il browser non sa vibrare: lì l'interruttore non compare. */
+const canBuzz = 'vibrate' in navigator;
+let buzzing = true;
+try { buzzing = localStorage.getItem(BUZZ_STORE) !== '0'; } catch { /* memoria bloccata: accesa */ }
+
+export function buzz(pattern) {
+  if (buzzing && canBuzz) navigator.vibrate(pattern);
 }
 
-/** Il pulsante per accenderli e spegnerli, uguale ovunque compaia. */
-export function soundButton() {
-  const button = h('button.link.sound', { type: 'button', onclick: async () => {
-    on = !on;
-    try { localStorage.setItem(STORE, on ? '1' : '0'); } catch { /* vale finché la pagina resta aperta */ }
-    for (const b of buttons) if (b.isConnected) paint(b); else buttons.delete(b);
-    if (!on) { audio?.suspend().catch(() => {}); return; }
-    wake();
-    await audio?.resume().catch(() => {});
-    play('right');
+// ------------------------------------------------------------------ interruttori
+
+function remember(store, value) {
+  try { localStorage.setItem(store, value ? '1' : '0'); } catch { /* vale finché la pagina resta aperta */ }
+}
+
+const buttons = new Set();
+
+/** Un interruttore: name(acceso) dà icona e testo. Se ce n'è più d'uno a schermo cambiano insieme. */
+function toggle(isOn, name, flip) {
+  const button = h('button.toggle', { type: 'button', role: 'switch', onclick: () => {
+    flip();
+    for (const b of buttons) if (b.isConnected) b.paint(); else buttons.delete(b);
   } });
+  button.paint = () => {
+    const [sign, text] = name(isOn());
+    button.replaceChildren(icon(sign), h('span', {}, text), h('i', { 'aria-hidden': 'true' }));
+    button.setAttribute('aria-checked', String(isOn()));
+  };
   buttons.add(button);
-  paint(button);
+  button.paint();
   return button;
 }
+
+export const soundToggle = () => toggle(() => on, value => [value ? 'sound' : 'mute', 'Suoni'], async () => {
+  on = !on;
+  remember(STORE, on);
+  if (!on) { audio?.suspend().catch(() => {}); return; }
+  wake();
+  await audio?.resume().catch(() => {});
+  play('right');
+});
+
+/** null dove il telefono non sa vibrare. */
+export const buzzToggle = () => (canBuzz ? toggle(() => buzzing, () => ['buzz', 'Vibrazione'], () => {
+  buzzing = !buzzing;
+  remember(BUZZ_STORE, buzzing);
+  if (buzzing) buzz(120);
+}) : null);

@@ -39,10 +39,10 @@ function attempt(run) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    // DEBUG lo accendono solo i comandi locali: online la pagina di debug non esiste, perché mostra autori e comanda i timer.
+    // DEBUG lo accendono solo i comandi locali: online i comandi per le prove non esistono, perché svelano gli autori e muovono i timer.
     const debug = env.DEBUG === '1' && ['localhost', '127.0.0.1'].includes(url.hostname);
     const [, api, action, room, id] = url.pathname.split('/');
-    if (api !== 'api') return debug ? env.ASSETS.fetch(request) : new Response('Non trovato', { status: 404 });
+    if (api !== 'api') return new Response('Non trovato', { status: 404 });
 
     const route = `${request.method} ${action}`;
     // In locale arriva tutto dallo stesso computer, anche venti telefoni di prova.

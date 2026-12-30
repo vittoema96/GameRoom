@@ -5,7 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#14604b">
   <title>Game Room</title>
+  <meta name="description" content="Una stanza, tanti giochi: ognuno gioca dal suo telefono, senza installare niente.">
+  <!-- L'anteprima del link nelle chat. L'immagine vuole l'indirizzo intero: se il gioco cambia indirizzo va aggiornato qui. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Game Room">
+  <meta property="og:title" content="Game Room">
+  <meta property="og:description" content="Una stanza, tanti giochi: ognuno gioca dal suo telefono, senza installare niente.">
+  <meta property="og:image" content="https://game-room.vittoe1996.workers.dev/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/games/tko/style.css">
   <link rel="stylesheet" href="/games/piuomeno/style.css">
@@ -13,11 +25,18 @@
   <link rel="stylesheet" href="/games/impostore/style.css">
   <link rel="stylesheet" href="/games/falso/style.css">
   <link rel="stylesheet" href="/games/stime/style.css">
+  <script src="/check.js" defer></script>
   <script src="/vendor/qrcode.js" defer></script>
   <script type="module" src="/app.js"></script>
 </head>
 <body data-skin="room">
   <main id="app"></main>
   <div id="toast" role="status" aria-live="polite"></div>
+  <div id="turn" role="alert">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/></svg>
+    <b>Gira il telefono</b>
+    <span>Si gioca in verticale</span>
+  </div>
+  <noscript>Per giocare serve JavaScript: attivalo nelle impostazioni del browser.</noscript>
 </body>
 </html>

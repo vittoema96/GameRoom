@@ -1,7 +1,8 @@
 import { icon } from '/art.js';
 import { h } from '/dom.js';
-import { act, clock, draftSaver, endBar, ranking, screen, tint, toast, view, who } from '/room.js';
-import { play } from '/sound.js';
+import { clamp, HOLDS, LAND_MS, needle } from '/needle.js';
+import { act, draftSaver, finalScreen, header, number, progress, roster, score, screen, toast, view, who } from '/room.js';
+import { buzz, play } from '/sound.js';
 import { cover } from './cover.js';
 
 /** Le schermate di Più o Meno. Le regole stanno in src/games/piuomeno. */
@@ -17,7 +18,7 @@ export const piuomeno = {
     PICK: () => (mine() ? pickScreen() : waitScreen()),
     GUESS: () => (mine() ? watchScreen() : betScreen()),
     RESULT: resultScreen,
-    FINAL: finalScreen,
+    FINAL: () => finalScreen(() => 'Istituto di sondaggi vivente'),
   },
 
   key: v => [v.phase, v.turn].join('/'),
@@ -35,10 +36,6 @@ const mine = () => view.picker === view.me;
 const picker = () => view.players.find(p => p.id === view.picker) ?? { id: view.picker, name: view.pickerName };
 
 const LABELS = { [-2]: 'Molto di meno', [-1]: 'Di meno', 1: 'Di più', 2: 'Molto di più' };
-
-function top(title) {
-  return h('header', {}, h('h1', {}, title), clock());
-}
 
 const turnLabel = () => `Turno ${view.turn} di ${view.turns}`;
 const question = () => h('div.pom-question', {}, h('small', {}, view.topic), h('p', {}, view.question),
@@ -74,11 +71,11 @@ function meter(needle = false) {
 function pickScreen() {
   const { turn } = view;
   let value = view.draft ?? null;
-  navigator.vibrate?.([200, 100, 200, 100, 400]);
+  buzz([200, 100, 200, 100, 400]);
 
   const send = done => act('pick', () => ({ turn, value, done }), { quiet: !done });
   const saver = draftSaver(() => send(false));
-  const number = h('output.pom-number', { for: 'pom-slider' });
+  const counter = h('output.pom-number', { for: 'pom-slider' });
   const slider = h('input.pom-slider', {
     id: 'pom-slider', type: 'range', min: '0', max: '100', step: '1', value: value ?? 50, 'aria-label': 'La tua percentuale',
     oninput: () => set(Number(slider.value)),
@@ -89,7 +86,7 @@ function pickScreen() {
     const before = value;
     value = Math.max(0, Math.min(100, next));
     // Uno scatto a ogni tacca, dove il telefono vibra.
-    if (before !== null && Math.trunc(before / 10) !== Math.trunc(value / 10)) navigator.vibrate?.(8);
+    if (before !== null && Math.trunc(before / 10) !== Math.trunc(value / 10)) buzz(8);
     slider.value = value;
     saver.touch();
     paint();
@@ -107,7 +104,7 @@ function pickScreen() {
   });
   const paint = () => {
     const closed = !!screen?.expired;
-    number.textContent = value === null ? '?' : `${value}%`;
+    counter.textContent = value === null ? '?' : `${value}%`;
     slider.style.setProperty('--value', value ?? 50);
     slider.classList.toggle('untouched', value === null);
     slider.disabled = less.disabled = more.disabled = confirm.disabled = closed;
@@ -116,8 +113,8 @@ function pickScreen() {
   };
   paint();
   return {
-    el: h('section.pom-mine', {}, top('Tocca a te!'), question(),
-      h('div.pom-pick', {}, number,
+    el: h('section.pom-mine', {}, header('Tocca a te!'), question(),
+      h('div.pom-pick', {}, counter,
         h('div.pom-ruler', {}, slider, h('div.pom-ticks', { 'aria-hidden': 'true' }, TENS.map(t => h('i', { style: `left:${t}%` }, String(t))))),
         h('div.pom-fine', {}, less, h('span', {}, 'Uno alla volta'), more)),
       h('footer', {}, confirm)),
@@ -131,7 +128,7 @@ function pickScreen() {
 function waitScreen() {
   const p = picker();
   return {
-    el: h('section.pom-wait', {}, top(turnLabel()),
+    el: h('section.pom-wait', {}, header(turnLabel(), false),
       view.skipped ? h('p.hint', {}, `${view.skipped} non ha scelto in tempo: turno saltato.`) : null,
       question(),
       h('div.pom-who', {}, h('h2', {}, 'Sta scegliendo'), who(p.name), h('p', {}, 'Tu aspetta: tra poco dirai se è di più o di meno.'))),
@@ -142,23 +139,24 @@ function waitScreen() {
 
 const chosen = (...said) => h('div.pom-chosen', {}, h('span', {}, ...said), h('b', {}, `${view.pick}%`));
 
-function answered() {
-  const others = view.players.filter(p => p.id !== view.picker && p.connected);
-  return `Hanno risposto ${others.filter(p => p.done).length} su ${others.length}`;
-}
+/** Chi deve rispondere: tutti tranne chi ha scelto la percentuale. */
+const guessing = p => p.id !== view.picker;
+const answered = () => progress('risposto', guessing);
 
 function watchScreen() {
+  const others = roster(guessing);
   const count = h('p.hint', { 'aria-live': 'polite' });
   return {
-    el: h('section.pom-watch', {}, top(turnLabel()), question(), chosen('Hai detto'), meter().el,
+    el: h('section.pom-watch', {}, header(turnLabel(), false), others.el, question(), chosen('Hai detto'), meter().el,
       h('div.pom-who', {}, h('h2', {}, 'Ora tocca agli altri'), h('p', {}, 'Stanno decidendo se la risposta vera è di più o di meno.')), count),
-    update() { count.textContent = answered(); },
+    update() { others.update(); count.textContent = answered(); },
   };
 }
 
 function betScreen() {
   const { turn, blocked, stakes } = view;
   let bet = view.myBet;
+  const others = roster(guessing);
   const count = h('p.hint', { 'aria-live': 'polite' });
   const buttons = [2, 1, -1, -2].map(b => h(`button.pom-bet.${b > 0 ? 'more' : 'less'}${Math.abs(b) === 2 ? '.much' : ''}`, {
     type: 'button',
@@ -168,89 +166,89 @@ function betScreen() {
       act('bet', { turn, bet: b }, { quiet: true });
     },
   }, h('b', {}, LABELS[b]),
-  h('span', {}, blocked.includes(b) ? 'Impossibile' : Math.abs(b) === 2 ? `Almeno ${view.much} in ${b > 0 ? 'più' : 'meno'}: ${stakes[1]} punti` : `${stakes[0]} punti`)));
+  h('span', {}, blocked.includes(b) ? 'Impossibile' : Math.abs(b) === 2 ? `Almeno ${view.much} in ${b > 0 ? 'più' : 'meno'}: ${number(stakes[1])} punti` : `${number(stakes[0])} punti`)));
   const paint = () => {
     buttons.forEach((button, k) => {
       const b = [2, 1, -1, -2][k];
       button.disabled = blocked.includes(b) || !!screen?.expired;
       button.setAttribute('aria-pressed', String(bet === b));
     });
+    others.update();
     count.textContent = screen?.expired ? 'Tempo scaduto!' : bet === null ? 'La risposta vera è…' : `${answered()}. Puoi ancora cambiare`;
   };
   return {
-    el: h('section.pom-bets', {}, top(turnLabel()), question(), chosen(who(view.pickerName), ' dice'), meter().el, h('div.pom-buttons', {}, buttons), count),
+    el: h('section.pom-bets', {}, header(turnLabel()), others.el, question(), chosen(who(view.pickerName), ' dice'), meter().el, h('div.pom-buttons', {}, buttons), count),
     update: paint,
   };
 }
 
 // ------------------------------------------------------------------ risultato
 
-const SWING_MS = 5000;
+/** Qui non c'è niente da guardare prima che la lancetta parta: si comincia un secondo più avanti. */
+const HEAD_START_MS = 1000;
 
-/** Dove sta la lancetta al tempo t, da 0 a 1: oscilla per tutto il metro, sempre meno, e si ferma sulla risposta. */
-function swing(t, pick, answer) {
-  const left = 1 - t;
-  const centre = pick + (answer - pick) * (1 - left ** 2);
-  const value = centre + 52 * left ** 1.5 * Math.sin(2 * Math.PI * 4.5 * (1 - left ** 1.8));
-  return Math.max(0, Math.min(100, value));
+/**
+ * La lancetta esita da una parte e dall'altra di quello che ha detto chi sceglie, in un ordine che non dice niente sulla risposta.
+ * sides sono i due segni, 1 per «di più».
+ */
+function suspense(pick, answer, turn) {
+  const first = (pick + turn) % 2 ? 1 : -1;
+  const sides = [first, -first];
+  // Vicino a un capo del metro da quella parte non c'è posto: si resta tra la percentuale e il bordo.
+  const spots = sides.map((side, k) => clamp(pick + side * (k ? 11 : 17), pick / 2, (100 + pick) / 2) / 100);
+  return { sides, at: needle(answer / 100, ...spots) };
 }
 
-/** Il metro oscilla e si ferma sulla risposta, poi si vede chi ha indovinato. Chi rientra a metà riprende da dove sono gli altri. */
+/** La lancetta corre, esita e si ferma sulla risposta, poi si vede chi ha indovinato. Chi rientra a metà riprende da dove sono gli altri. */
 function resultScreen() {
-  const { answer, pick, pickPoints, bets } = view;
-  const started = performance.now() - (view.totalMs - view.remainingMs);
-  const number = h('b.pom-number.pom-spin', {}, '0%');
+  const { answer, pick, pickPoints, bets, turn } = view;
+  const started = performance.now() - (view.totalMs - view.remainingMs) - HEAD_START_MS;
+  const show = suspense(pick, answer, turn);
+  const counter = h('b.pom-number.pom-spin', {}, '0%');
+  const doubt = h('p.pom-doubt', { 'aria-hidden': 'true' });
   const gauge = meter(true);
   const row = ({ bet, points, players }) => h(`li${points ? '.right' : ''}`, {},
-    h('b', {}, LABELS[bet]), h('span', {}, players.map(p => who(p.name))), h('em', {}, points ? `+${points}` : '0'));
+    h('b', {}, LABELS[bet]), h('span', {}, players.map(p => who(p.name))), h('em', {}, points ? `+${number(points)}` : '0'));
   const own = mine() ? pickPoints : bets.find(b => b.players.some(p => p.id === view.me))?.points;
-  const { points } = view.ranking.find(r => r.id === view.me);
-  const place = view.ranking.findIndex(r => r.points === points) + 1;
   const outcome = h('div.pom-outcome', { hidden: true },
-    h(`p.pom-gain${own ? '' : '.none'}`, {}, own === undefined ? 'Non hai risposto' : own ? `+${own} punti` : 'Niente punti'),
+    score(own, { none: own === undefined ? 'Non hai risposto' : 'Niente punti' }),
     h('ul.pom-rows', {},
-      h(`li.picker${pickPoints ? '.right' : ''}`, {}, h('b', {}, `Ha detto ${pick}%`), h('span', {}, who(view.pickerName)), h('em', {}, pickPoints ? `+${pickPoints}` : '0')),
+      h(`li.picker${pickPoints ? '.right' : ''}`, {}, h('b', {}, `Ha detto ${pick}%`), h('span', {}, who(view.pickerName)), h('em', {}, pickPoints ? `+${number(pickPoints)}` : '0')),
       bets.filter(b => b.players.length).sort((a, b) => b.points - a.points).map(row)),
-    answer === pick ? h('p.hint', {}, 'Percentuale esatta: gli altri restano a zero!') : null,
-    h('p.hint', {}, `Sei al ${place}º posto con ${points} punti`));
+    answer === pick ? h('p.hint', {}, 'Percentuale esatta: gli altri restano a zero!') : null);
   let frame = 0;
   let notch = -1;
+  let hold = -1;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const step = () => {
-    const t = still ? 1 : Math.min(1, (performance.now() - started) / SWING_MS);
-    const value = t < 1 ? swing(t, pick, answer) : answer;
-    number.textContent = `${Math.round(value)}%`;
+    const ms = still ? LAND_MS : performance.now() - started;
+    const moving = ms < LAND_MS;
+    const value = moving ? show.at(ms) * 100 : answer;
+    counter.textContent = `${Math.round(value)}%`;
     gauge.move(value);
     if (Math.floor(value / 10) !== notch) {
       notch = Math.floor(value / 10);
-      if (t < 1) play('notch');
+      if (moving) play('notch');
     }
-    if (t < 1) { frame = requestAnimationFrame(step); return; }
-    number.classList.add('landed');
+    const held = HOLDS.findIndex(([from, to]) => ms >= from && ms < to);
+    if (held !== hold) {
+      hold = held;
+      doubt.textContent = held < 0 ? '' : show.sides[held] > 0 ? 'Di più?' : 'Di meno?';
+      if (held === 1) play('roll');
+    }
+    if (moving) { frame = requestAnimationFrame(step); return; }
+    counter.classList.add('landed');
     gauge.el.classList.add('landed');
     outcome.hidden = false;
+    doubt.hidden = true;
     if (!frame) return;
-    navigator.vibrate?.(120);
+    buzz(120);
     play(own ? 'right' : own === 0 ? 'wrong' : 'hit');
   };
   step();
   return {
-    el: h('section.pom-result', {}, top('La risposta vera è…'), question(), number,
-      gauge.el,
-      outcome),
+    el: h('section.pom-result', {}, header('La risposta vera è…', false), question(), counter,
+      gauge.el, doubt, outcome),
     close: () => cancelAnimationFrame(frame),
-  };
-}
-
-// ------------------------------------------------------------------ classifica
-
-function finalScreen() {
-  const [{ points }] = view.standings;
-  const winners = view.standings.filter(r => r.points === points);
-  const end = endBar();
-  return {
-    el: h('section.final', {}, h('p.title', {}, points ? (winners.length > 1 ? 'Vincono a pari punti' : 'Vince') : 'Nessuno ha fatto punti'),
-      points ? h('div.podium', {}, winners.map(w => tint(h('h1', {}, w.name), w.name))) : null, ranking(view.standings), end.el),
-    update: end.update,
   };
 }

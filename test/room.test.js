@@ -323,3 +323,79 @@ test("l'host prepara i giochi e poi pubblica la stanza", () => {
   assert.ok(room.version > version, 'senza una nuova versione i telefoni non lo saprebbero');
   refused(() => room.act(room.join('Leo'), { type: 'publish' }));
 });
+
+test("l'host chiude il gioco in corso, e un tocco in ritardo non chiude quello dopo", () => {
+  room.choose(people[0], ['press', 'solo', 'trio']);
+  start(people[0]);
+  refused(() => room.act(people[1], { type: 'closeGame', from: 0 }));
+  room.act(people[0], { type: 'closeGame', from: 0 });
+  assert.equal(view().phase, 'FINAL');
+  assert.equal(view().stopped, 'host');
+  assert.equal(view().following, 'Solo');
+  refused(() => room.act(people[0], { type: 'closeGame', from: 0 }));
+  next(people[0], 0);
+  refused(() => room.act(people[0], { type: 'closeGame', from: 0 }));
+  assert.equal(view().phase, 'PRESS');
+});
+
+test('un gioco chiuso dal menu iniziale non entra nella classifica totale', () => {
+  const G = class extends Press { standings() { return this.players.map(({ id }) => ({ id, points: this.pressed.includes(id) ? 10 : 0 })); } };
+  room = new Room('TEST', () => now, seeded(1), { a: G, b: class extends G {} });
+  people = ['Ada', 'Leo'].map(name => room.join(name));
+  room.choose(people[0], ['a', 'b']);
+  room.start(people[0]);
+  room.act(people[0], { type: 'closeGame', from: 0 });
+  assert.equal(view().phase, 'FINAL');
+  room.nextGame(people[0], 0);
+  room.debugSkip();
+  pressAll();
+  assert.equal(view().total, false);
+  room.lobby(people[0]);
+  assert.equal(view().phase, 'LOBBY');
+});
+
+test('restando in troppo pochi il gioco si chiude, ma chi ha solo perso la rete conta ancora', () => {
+  room.choose(people[0], ['trio', 'press']);
+  start(people[0]);
+  pass(9_000, people.slice(0, 2));
+  assert.equal(view().phase, 'PRESS');
+  room.leave(people[2]);
+  assert.equal(view().phase, 'FINAL');
+  assert.equal(view().stopped, 'few');
+  assert.equal(view().following, 'Premi', 'in due a questo si può ancora giocare');
+  assert.match(view().notice.text, /Vi ha lasciato/);
+});
+
+test("se l'host esce mentre gli altri sono scollegati, il ruolo va al primo che torna", () => {
+  const [ada, leo, vi] = people;
+  room.choose(ada, ['press']);
+  start(ada);
+  pass(9_000, [ada]);
+  room.leave(ada);
+  assert.equal(room.host, null);
+  room.seen(vi);
+  assert.equal(room.host, vi.id);
+  room.seen(leo);
+  assert.equal(room.host, vi.id);
+});
+
+test('in partita il posto di chi perde la rete resta suo per un minuto', () => {
+  const [ada, leo, vi] = people;
+  room.choose(ada, ['press', 'solo']);
+  start(ada);
+  pass(9_000, [leo, vi]);
+  refused(() => room.join('Ada'));
+  // Chi è uscito di sua volontà può tornare subito, da qualunque telefono.
+  room.leave(vi);
+  assert.equal(room.join('Vi'), vi);
+  pass(52_000, [leo]);
+  assert.equal(room.join('Ada'), ada);
+  assert.equal(room.host, leo.id, 'intanto il ruolo è passato, e resta dov\'è');
+});
+
+test("quando esce l'host, l'avviso dice chi è uscito e chi prende il ruolo", () => {
+  room.choose(people[0], ['press']);
+  start(people[0]);
+  room.leave(people[0]);
+  assert.equal(room.view(people[1], false).notice.text, "Ada ha lasciato la partita. Ora l'host è Leo");
+});

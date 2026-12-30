@@ -1,8 +1,9 @@
 import { h } from '/dom.js';
-import { act, confirmBar, draftSaver, endBar, header, me, ranking, roster, screen, tint, toast, view, who } from '/room.js';
-import { play } from '/sound.js';
+import { HOLDS, LAND_MS } from '/needle.js';
+import { act, confirmBar, draftSaver, finalScreen, header, me, number, roster, score, screen, tint, toast, view, who } from '/room.js';
+import { buzz, play } from '/sound.js';
 import { cover } from './cover.js';
-import { HOLDS, LAND_MS, place, reveal } from './reveal.js';
+import { place, reveal } from './reveal.js';
 
 /** Le schermate di Stime. Le regole stanno in src/games/stime. */
 export const stime = {
@@ -13,7 +14,7 @@ export const stime = {
     ['crown', 'Più ti avvicini più punti fai, e conta anche battere gli altri'],
   ],
 
-  screens: { GUESS: guessScreen, RESULT: resultScreen, FINAL: finalScreen },
+  screens: { GUESS: guessScreen, RESULT: resultScreen, FINAL: answersScreen },
 
   key: v => [v.phase, v.round].join('/'),
 
@@ -24,7 +25,6 @@ export const stime = {
 
 const MAX_DIGITS = 12;
 const title = () => `Domanda ${view.round} di ${view.rounds}`;
-const number = n => n.toLocaleString('it-IT', { useGrouping: 'always' });
 const card = () => h('div.sti-card', {}, h('small', {}, view.topic), h('p', {}, view.text), h('small.sti-source', {}, view.about));
 
 /** Un numero lungo a parole, per accorgersi di uno zero di troppo: «2,75 milioni». Vuoto sotto il milione. */
@@ -165,9 +165,7 @@ function resultScreen() {
     for (const pin of bar.pins) pin.el.classList.toggle('best', pin.place === 0);
     const mine = results.find(r => r.mine);
     const gain = mine ? mine.order + mine.close : 0;
-    const { points } = view.ranking.find(r => r.id === view.me);
-    const place = view.ranking.findIndex(r => r.points === points) + 1;
-    note.replaceChildren(h(`p.sti-gain${gain ? '' : '.none'}`, {}, gain ? `+${number(gain)} punti` : 'Niente punti'), h('p', {}, `Sei al ${place}º posto con ${number(points)}`));
+    note.replaceChildren(score(gain, { none: mine ? 'Niente punti' : 'Non hai risposto' }));
     list.classList.add('ranked');
     list.replaceChildren(h('li.sti-legend', { hidden: !results.length }, 'Punti: posto + vicinanza'), ...results.map(r => {
       const el = row(r, h('i', {}, `${r.place + 1}º`), h('span.sti-points', {}, h('strong', {}, `+${number(r.order + r.close)}`), h('small', {}, `${r.order} + ${r.close}`)));
@@ -204,27 +202,20 @@ function resultScreen() {
     cancelAnimationFrame(frame);
     finish();
     if (left > 0) {
-      navigator.vibrate?.(120);
+      buzz(120);
       play(results.some(r => r.mine && r.place === 0) ? 'right' : 'hit');
     }
   }, Math.max(0, left));
   return {
-    el: h('section.sti-result', {}, header(title()), card(), meter, note, list),
+    el: h('section.sti-result', {}, header(title(), false), card(), meter, note, list),
     close() { cancelAnimationFrame(frame); clearTimeout(stop); },
   };
 }
 
 // ------------------------------------------------------------------ classifica
 
-function finalScreen() {
-  const [{ points }] = view.standings;
-  const winners = view.standings.filter(r => r.points === points);
-  const end = endBar();
-  return {
-    el: h('section.final', {}, h('p.title', {}, points ? (winners.length > 1 ? 'Occhio di falco, a pari punti' : 'Occhio di falco') : 'Nessuno ha fatto punti'),
-      points ? h('div.podium', {}, winners.map(w => tint(h('h1', {}, w.name), w.name))) : null, ranking(view.standings),
-      h('details.sti-facts', {}, h('summary', {}, 'Tutte le risposte, con le fonti'), h('ul', {}, view.questions.map(q => h('li', {}, h('p', {}, q.text, ' ', h('b', {}, `${number(q.answer)} ${q.unit}`)),
-        h('a', { href: q.url, target: '_blank', rel: 'noopener noreferrer' }, q.about))))), end.el),
-    update: end.update,
-  };
+function answersScreen() {
+  return finalScreen(() => 'Occhio di falco',
+    h('details.facts', {}, h('summary', {}, 'Tutte le risposte, con le fonti'), h('ul', {}, view.questions.map(q => h('li', {}, h('p', {}, q.text, ' ', h('b', {}, `${number(q.answer)} ${q.unit}`)),
+      h('a', { href: q.url, target: '_blank', rel: 'noopener noreferrer' }, q.about))))));
 }

@@ -27,6 +27,8 @@ export const PODIUM_MS = 7000;
 export const POINTS = { maker: 1600, artist: 800, writer: 800, title: 400, champion: 800 };
 /** Con un round solo mancano il secondo e la finale: tutto vale di più, così la partita intera pesa uguale. */
 const SINGLE_ROUND = 2;
+/** Fino a qui si è in pochi, e il torneo è breve. */
+const FEW = 8;
 /** Due semifinali e la finale. */
 const FINAL_MATCHES = 3;
 
@@ -62,6 +64,12 @@ export class Tko extends Game {
   ];
   static TOGETHER = ['DRAW', 'MATCH', 'VOTE'];
   static SHOWS = ['LOOK', 'RESULT'];
+
+  /** Una partita corta ha un round solo, senza finale. In pochi quella lunga ha due magliette a testa, che allungano il torneo. */
+  static lengths(n) {
+    const one = { ROUNDS: 1, SHIRTS: 1, FIRST_DRAWINGS: 3, SECOND_DRAWINGS: 1 };
+    return { short: one, medium: { ...one, ROUNDS: 2 }, long: { ROUNDS: 2, SHIRTS: n <= FEW ? 2 : 1, FIRST_DRAWINGS: 3, SECOND_DRAWINGS: 3 } };
+  }
 
   /** Durata se ogni fase e ogni pausa usano tutto il loro tempo. */
   static estimateMs(s, n) {
@@ -176,7 +184,7 @@ export class Tko extends Game {
     this.gameRound++;
     this.drawRound = 1;
     this.shirts = [];
-    for (const p of this.players) Object.assign(p.game, freshRound());
+    for (const p of this.players) Object.assign(p.game, freshRound(), { before: p.game.points });
     this.enter('DRAW', this.settings.DRAW_SECONDS * 1000);
   }
 
@@ -416,6 +424,11 @@ export class Tko extends Game {
     }
   }
 
+  /** Chiuso a metà torneo, le magliette valgono per gli incontri già fatti. */
+  settle() {
+    if (!this.finals && ['LOOK', 'VOTE', 'RESULT'].includes(this.phase)) this.#payShirts();
+  }
+
   standings() {
     return this.players.map(p => ({ id: p.id, points: p.game.points }));
   }
@@ -480,7 +493,7 @@ export class Tko extends Game {
         if (withDrafts) v.draft = me.game.shirtDraft;
         break;
       case 'BREAK':
-        if (this.next === 'DRAW' || this.next === 'FINALS') v.results = this.#resultsView();
+        if (this.next === 'DRAW' || this.next === 'FINALS') Object.assign(v, { results: this.#resultsView(), ranking: this.ranking(), gain: me.game.points - me.game.before });
         if (this.next === 'FINALS') v.semifinals = this.finals.pairs.map(ids => ids.map(id => this.#shirtView(this.#shirt(id), false)));
         v.written = this.players.reduce((sum, p) => sum + p.game.slogans.length, 0);
         v.myDrawings = me.game.drawings.filter(id => this.pieces.get(id).author === me.id).map(id => this.#drawingView(id));
@@ -488,7 +501,7 @@ export class Tko extends Game {
         break;
       case 'FINAL':
         v.results = this.#resultsView();
-        v.champion = this.finals && this.#shirtView(this.#shirt(this.winner), true);
+        v.champion = this.finals && !this.stopped ? this.#shirtView(this.#shirt(this.winner), true) : null;
         break;
       default:
         v.match = this.#matchView(me);

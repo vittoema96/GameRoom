@@ -1,6 +1,6 @@
 import { h } from '/dom.js';
-import { act, confirmBar, draftSaver, endBar, header, me, ranking, roster, screen, tint, toast, view, who } from '/room.js';
-import { play } from '/sound.js';
+import { act, confirmBar, draftSaver, finalScreen, header, me, number, progress, roster, score, screen, toast, view, who } from '/room.js';
+import { buzz, play } from '/sound.js';
 import { cover } from './cover.js';
 
 /** Le schermate di Bugiardo. Le regole stanno in src/games/bugiardo. */
@@ -12,7 +12,7 @@ export const bugiardo = {
     ['crown', 'Fai punti se la trovi e se qualcuno ti crede'],
   ],
 
-  screens: { WRITE: writeScreen, VOTE: voteScreen, REVEAL: revealScreen, FINAL: finalScreen },
+  screens: { WRITE: writeScreen, VOTE: voteScreen, REVEAL: revealScreen, FINAL: factsScreen },
 
   key: v => [v.phase, v.round].join('/'),
 
@@ -88,7 +88,7 @@ function writeScreen() {
         saver.cancel();
         input.value = '';
         paint();
-        navigator.vibrate?.([80, 60, 80]);
+        buzz([80, 60, 80]);
         input.focus();
         return;
       }
@@ -105,6 +105,7 @@ function voteScreen() {
   const { round, options, mine } = view;
   let choice = view.myVote;
   const card = sentence();
+  const others = roster();
   const count = h('p.hint', { 'aria-live': 'polite' });
   const buttons = options.map((text, k) => h(`button.bug-option${k === mine ? '.bug-own' : ''}`, {
     type: 'button',
@@ -120,12 +121,12 @@ function voteScreen() {
       button.disabled = k === mine || !!screen?.expired;
       button.setAttribute('aria-pressed', String(choice === k));
     });
-    const online = view.players.filter(p => p.connected);
+    others.update();
     count.textContent = screen?.expired ? 'Tempo scaduto!' : choice === null ? 'Tocca quella che secondo te è vera'
-      : `Hanno scelto ${online.filter(p => p.done).length} su ${online.length}. Puoi ancora cambiare`;
+      : `${progress()}. Puoi ancora cambiare`;
   };
   return {
-    el: h('section.bug-vote', {}, h('div.bug-top', {}, header(title()), card.el, count), h('div.bug-options', {}, buttons)),
+    el: h('section.bug-vote', {}, h('div.bug-top', {}, header(title()), others.el, card.el, count), h('div.bug-options', {}, buttons)),
     update: paint,
   };
 }
@@ -146,7 +147,7 @@ function revealScreen() {
     const badge = h('small', {}, mine ? 'La tua bugia' : '');
     return { el: h('li.bug-row', {}, h('div', {}, h('span', {}, text), badge), story), story, badge };
   });
-  const top = h('div.bug-top', {}, header(title()), card.el, note);
+  const top = h('div.bug-top', {}, header(title(), false), card.el, note);
   let step = -1;
   /** La riga da tenere in vista, tra quelle illuminate. */
   let aimed = 0;
@@ -163,17 +164,15 @@ function revealScreen() {
     rows[k].el.classList.add(truth ? 'true' : 'false');
     rows[k].badge.textContent = truth ? 'Verità!' : 'Bugia!';
     if (!truth) rows[k].story.append(authors.length ? names(authors.length > 1 ? 'L\'hanno scritta' : 'L\'ha scritta', authors) : h('p', {}, h('i', {}, 'L\'ha inventata il gioco')));
-    if (voters.length && (truth || authors.length)) rows[k].story.append(h('b', {}, `+${points}${(truth ? voters : authors).length > 1 ? ' a testa' : ''}`));
+    if (voters.length && (truth || authors.length)) rows[k].story.append(h('b', {}, `+${number(points)}${(truth ? voters : authors).length > 1 ? ' a testa' : ''}`));
   };
   const finish = () => {
     rows.forEach((_, k) => showVerdict(k));
     const [truth] = view.current;
     card.fill(view.board[truth].text);
     card.el.classList.add('true');
-    const { points } = view.ranking.find(r => r.id === view.me);
-    const place = view.ranking.findIndex(r => r.points === points) + 1;
     rows[truth].story.append(h('a', { href: view.url, target: '_blank', rel: 'noopener noreferrer' }, `Fonte: ${view.about}`));
-    note.replaceChildren(h(`p.bug-gain${view.gain ? '' : '.none'}`, {}, view.gain ? `+${view.gain} punti` : 'Niente punti'), h('p', {}, `Sei al ${place}º posto con ${points}`));
+    note.replaceChildren(score(view.gain));
   };
 
   /** Porta in vista la riga illuminata, sotto la frase che resta in alto. */
@@ -220,17 +219,10 @@ function revealScreen() {
 
 // ------------------------------------------------------------------ classifica
 
-function finalScreen() {
-  const [{ points }] = view.standings;
-  const winners = view.standings.filter(r => r.points === points);
-  const end = endBar();
-  return {
-    el: h('section.final', {}, h('p.title', {}, points ? (winners.length > 1 ? 'I più bugiardi, a pari punti' : 'Il più bugiardo') : 'Nessuno ha fatto punti'),
-      points ? h('div.podium', {}, winners.map(w => tint(h('h1', {}, w.name), w.name))) : null, ranking(view.standings),
-      h('details.bug-facts', {}, h('summary', {}, 'Tutto vero: ecco le fonti'), h('ul', {}, view.facts.map(({ text, answer, about, url }) => {
-        const [before, after] = text.split('___');
-        return h('li', {}, h('p', {}, before, h('b', {}, answer), after), h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, about));
-      }))), end.el),
-    update: end.update,
-  };
+function factsScreen() {
+  return finalScreen(many => (many ? 'I più bugiardi' : 'Il più bugiardo'),
+    h('details.facts', {}, h('summary', {}, 'Tutto vero: ecco le fonti'), h('ul', {}, view.facts.map(({ text, answer, about, url }) => {
+      const [before, after] = text.split('___');
+      return h('li', {}, h('p', {}, before, h('b', {}, answer), after), h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, about));
+    }))));
 }
