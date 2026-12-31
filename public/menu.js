@@ -57,6 +57,7 @@ function fill() {
     h('div.settings-head', {}, h('h2', { id: 'menu-title' }, 'Menu'), h('p', {}, 'Stanza ', h('b', {}, code))),
     soundToggle(), musicToggle(), buzzToggle(),
     game ? h('div.menu-rules', {}, h('h3', {}, `Come si gioca a ${name}`), howTo(game)) : null,
+    game?.option?.(),
     ...actions.map(act),
     h('button.big', { type: 'button', onclick: () => panel.close() }, game ? 'Torna al gioco' : 'Torna alla stanza'),
   ].filter(Boolean));

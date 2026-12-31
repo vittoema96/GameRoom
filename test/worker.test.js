@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { QUESTIONS } from '../src/games/stime/questions.js';
 import { network } from '../src/limits.js';
+import { codesOf } from '../src/seen.js';
 
 // Il server gira solo su Cloudflare: qui bastano una classe minima al posto della sua e un database in memoria.
 registerHooks({
@@ -11,8 +13,7 @@ registerHooks({
 });
 const { default: worker, RoomObject } = await import('../src/worker.js');
 
-function server() {
-  const db = new DatabaseSync(':memory:');
+function server(db = new DatabaseSync(':memory:')) {
   const sockets = [];
   const sql = {
     exec(query, ...values) {
@@ -22,7 +23,7 @@ function server() {
   };
   const room = new RoomObject({ storage: { sql, setAlarm() {} }, blockConcurrencyWhile: run => run(), getWebSockets: () => sockets }, {});
   /** Un telefono che apre la pagina: received sono i messaggi arrivati, dal primo. */
-  const phone = async token => {
+  const phone = async (token, seen) => {
     let attachment = null;
     const ws = {
       received: [],
@@ -33,10 +34,10 @@ function server() {
       act: body => room.webSocketMessage(ws, JSON.stringify({ t: 'act', id: 1, body })),
     };
     sockets.push(ws);
-    await room.webSocketMessage(ws, JSON.stringify({ t: 'hello', token }));
+    await room.webSocketMessage(ws, JSON.stringify({ t: 'hello', token, seen }));
     return ws;
   };
-  return { room, phone, sockets };
+  return { room, phone, sockets, db };
 }
 
 test('chi ricarica la pagina dopo essere risultato scollegato ritrova subito la sua bozza', async t => {
@@ -69,6 +70,21 @@ test('chi ricarica la pagina dopo essere risultato scollegato ritrova subito la 
     assert.equal((await room.debugView()).players[0].connected, true);
     after.close();
   }
+});
+
+test('le domande già viste arrivano col saluto e sopravvivono a un riavvio di Cloudflare', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: 60_000_000 });
+  const { room, phone, db } = server();
+  const { token } = await room.create('ABCD', 'Ada');
+  const codes = codesOf(QUESTIONS);
+  const host = await phone(token, { stime: Object.fromEntries(codes.slice(1).map(code => [code, [1, 1]])) });
+  await room.debug({ type: 'addBots', count: 2 });
+  await host.act({ type: 'choose', games: ['stime'] });
+
+  const again = server(db);
+  const back = await again.phone(token);
+  await again.room.debug({ type: 'jump', phase: 'GUESS' });
+  assert.deepEqual(back.received.at(-1).view.seen, [codes[0], 1, 1000]);
 });
 
 /** Un secondo alla volta, perché l'orologio finto salta subito alla fine di ogni passo. */

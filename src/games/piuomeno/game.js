@@ -53,6 +53,7 @@ export function possible(bet, pick, much) {
  */
 export class PiuOMeno extends Game {
   static INFO = { name: 'Più o Meno', tagline: 'Indovina la percentuale', minPlayers: 3 };
+  static POOL = QUESTIONS;
 
   static SETTINGS = {
     ROUNDS: setting('Partita', 'Turni a testa', '', 1, 1, 1, MAX_ROUNDS),
@@ -181,9 +182,7 @@ export class PiuOMeno extends Game {
     this.order = [...this.order.slice(0, this.turn), picker, ...left];
     this.picker = picker;
     this.turn++;
-    // Le domande ancora da usare restano nella memoria della stanza: rigiocando non tornano finché non sono finite tutte.
-    if (!this.memory.deck?.length) this.memory.deck = shuffle([...QUESTIONS.keys()], this.rnd);
-    this.question = this.memory.deck.pop();
+    this.question = this.pickFresh();
     this.pick = null;
     this.bets = {};
     this.enter('PICK', this.settings.PICK_SECONDS * 1000);

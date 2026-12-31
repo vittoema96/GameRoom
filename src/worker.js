@@ -123,7 +123,7 @@ export class RoomObject extends DurableObject {
   #lonelySince = 0;
   #savedAt = 0;
   #sentVersion = 0;
-  /** Pezzi e bozze già salvati: chiave della riga e oggetto. */
+  /** Pezzi, bozze e domande già viste che sono salvati: chiave della riga e oggetto. */
   #saved = new Map();
 
   constructor(ctx, env) {
@@ -201,6 +201,7 @@ export class RoomObject extends DurableObject {
     // Solo chi è in stanza la rimette in moto: una stanza ferma non consuma.
     this.#resume();
     room.seen(me);
+    if (message.t === 'hello') room.recall(me, message.seen);
     if (message.t === 'act') {
       const result = attempt(() => room.act(me, message.body ?? {}));
       // Prima lo stato e poi la risposta: quando il telefono sa che l'azione è passata ha già la vista nuova.
@@ -290,6 +291,7 @@ export class RoomObject extends DurableObject {
     const pieces = new Map([
       ...[...room.game?.pieces ?? []].map(([id, piece]) => [`piece ${id}`, piece]),
       ...[...room.game?.drafts ?? []].map(([id, draft]) => [`draft ${id}`, draft]),
+      ...[...room.histories].map(([id, history]) => [`seen ${id}`, history]),
     ]);
     for (const id of this.#saved.keys()) {
       if (pieces.has(id)) continue;
@@ -319,6 +321,7 @@ export class RoomObject extends DurableObject {
     this.#saved = new Map(pieces);
     const kind = name => pieces.filter(([id]) => id.startsWith(name)).map(([id, piece]) => [id.split(' ')[1], piece]);
     this.#room = Room.load(JSON.parse(row.json), kind('piece'), kind('draft'), () => this.#now(), chance);
+    this.#room.histories = kind('seen');
     this.#frozenAt = row.clock;
     if (this.ctx.getWebSockets().length) this.#resume();
   }

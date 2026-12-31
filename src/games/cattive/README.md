@@ -21,7 +21,7 @@ I turni sono 3 in una partita corta, 5 in una media e 8 in una lunga; a mano da 
 - **Punti** con 8 turni: 880 alla carta più votata, 150 all'ultima tra quelle votate, le altre in mezzo a distanze uguali. A pari voti il posto è
   lo stesso, coi punti pieni; senza voti, zero (`pointsFor`). Una partita intera arriva sempre al massimo a circa 7000 punti. In una
   simulazione con giocatori inventati la media è più alta in pochi che in tanti, e con meno turni i distacchi crescono.
-- **Mazzo:** `deck.js`, che non va in `public`. Frasi e carte non si ripetono finché non sono finite, nemmeno tra una partita e l'altra
-  nella stessa stanza. Le regole per scriverne altre sono in cima al file.
+- **Mazzo:** `deck.js`, che non va in `public`. Esce sempre la frase che i presenti hanno visto meno volte, anche in altre stanze
+  (vedi «Domande già viste» nel README principale). Le carte non si ripetono finché non sono finite, nella stessa stanza. Le regole per scriverne altre sono in cima al file.
 - **Fonti:** una parte delle carte e delle frasi è adattata da [Cards Against Humanity](https://cardsagainsthumanity.com), licenza
   [CC BY-NC-SA 2.0](https://creativecommons.org/licenses/by-nc-sa/2.0/): va citata, non si può vendere e il mazzo resta sotto la stessa licenza.

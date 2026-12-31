@@ -2,7 +2,6 @@ import { GameError } from '../../errors.js';
 import { Game } from '../../game.js';
 import { integer } from '../../input.js';
 import { MAX_POINTS, tens } from '../../points.js';
-import { shuffle } from '../../random.js';
 import { setting } from '../../settings.js';
 import { QUESTIONS } from './questions.js';
 
@@ -24,6 +23,7 @@ export const orderPoints = (place, players, stake) => (players > 1 ? tens((stake
 /** Stime. Ogni domanda: GUESS (tutti scrivono un numero in segreto) e RESULT. */
 export class Stime extends Game {
   static INFO = { name: 'Stime', tagline: 'Spara un numero', minPlayers: 3 };
+  static POOL = QUESTIONS;
 
   static SETTINGS = {
     ROUNDS: setting('Partita', 'Domande', '', 1, 9, 3, 25),
@@ -97,9 +97,7 @@ export class Stime extends Game {
 
   #nextRound() {
     this.round++;
-    // Le domande ancora da usare restano nella memoria della stanza: rigiocando non tornano finché non sono finite tutte.
-    if (!this.memory.deck?.length) this.memory.deck = shuffle([...QUESTIONS.keys()], this.rnd);
-    this.asked.push(this.memory.deck.pop());
+    this.asked.push(this.pickFresh());
     this.guesses = {};
     this.results = [];
     this.enter('GUESS', this.settings.GUESS_SECONDS * 1000);

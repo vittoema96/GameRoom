@@ -5,7 +5,7 @@
 import { shuffle } from '../../random.js';
 
 const MIN_SLOGANS = 3;
-const HAND_DRAWINGS = 3;
+export const HAND_DRAWINGS = 3;
 
 /** Quanti pezzi ha scritto ogni autore, escluso il gioco. */
 function countByAuthor(items) {
@@ -45,30 +45,45 @@ export function dealEvenly(pool, players, rnd) {
   return new Map(players.map((p, n) => [p, cards.slice(n * each, (n + 1) * each)]));
 }
 
-/** makeSlogan() crea uno slogan del gioco, con author null. */
-export function dealSlogans(written, players, makeSlogan, rnd) {
+/** Aggiunge pezzi al pool finché non è pieno, saltando quelli di chi ne ha già most: di più non starebbero nelle mani degli altri. */
+function fill(pool, extras, size, most) {
+  const counts = countByAuthor(pool);
+  for (const e of extras) {
+    const already = counts.get(e.author) ?? 0;
+    if (pool.length === size || already === most) continue;
+    if (e.author !== null) counts.set(e.author, already + 1);
+    pool.push(e);
+  }
+}
+
+/** Se gli slogan scritti non bastano si aggiungono quelli dell'archivio, poi quelli del gioco: makeSlogan() ne crea uno, con author null. */
+export function dealSlogans(written, archive, players, makeSlogan, rnd) {
   const pool = [...written];
-  const size = slogansEach(written, players.length) * players.length;
+  const each = slogansEach(written, players.length);
+  const size = each * players.length;
+  fill(pool, archive, size, each * (players.length - 1));
   while (pool.length < size) pool.push(makeSlogan());
   return dealEvenly(pool, players, rnd);
 }
 
 /**
- * Sempre 3 disegni a testa. Se quelli nuovi non bastano (round 2) si aggiungono gli avanzi del round precedente, poi
- * quelli del gioco. makeDrawing() crea un disegno del gioco, con author null.
+ * Sempre 3 disegni a testa. Se quelli nuovi non bastano si aggiungono gli avanzi del round precedente (round 2), poi
+ * quelli dell'archivio, poi quelli del gioco. makeDrawing() crea un disegno del gioco, con author null.
  */
-export function dealDrawings(drawn, spare, players, makeDrawing, rnd) {
+export function dealDrawings(drawn, spare, archive, players, makeDrawing, rnd) {
   const size = HAND_DRAWINGS * players.length;
   if (drawn.length > size) throw new Error('Al massimo 3 disegni a testa');
   const most = HAND_DRAWINGS * (players.length - 1);
-  const counts = countByAuthor(drawn);
   const pool = [...drawn];
-  for (const d of shuffle([...spare], rnd)) {
-    const already = counts.get(d.author) ?? 0;
-    if (pool.length === size || already === most) continue;
-    counts.set(d.author, already + 1);
-    pool.push(d);
-  }
+  fill(pool, shuffle([...spare], rnd), size, most);
+  fill(pool, archive, size, most);
   while (pool.length < size) pool.push(makeDrawing());
   return dealEvenly(pool, players, rnd);
+}
+
+/** Un disegno dell'archivio in più a testa, o null se non ce n'è per tutti. */
+export function dealExtra(archive, players, rnd) {
+  const pool = [];
+  fill(pool, archive, players.length, players.length - 1);
+  return pool.length === players.length ? dealEvenly(pool, players, rnd) : null;
 }

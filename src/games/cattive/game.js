@@ -42,6 +42,7 @@ const readMs = (settings, count) => 1000 * settings.READ_SECONDS * Math.min(coun
  */
 export class Cattive extends Game {
   static INFO = { name: 'Carte Cattive', tagline: 'Vince chi fa più ridere. Non per persone sensibili', minPlayers: 3 };
+  static POOL = SENTENCES;
 
   static SETTINGS = {
     ROUNDS: setting('Partita', 'Turni', '', 1, 5, 3, 15),
@@ -137,13 +138,7 @@ export class Cattive extends Game {
 
   // ---------------------------------------------------------------- mazzi
 
-  /** I mazzi restano nella memoria della stanza: rigiocando frasi e carte non tornano finché non sono finite tutte. */
-  #drawSentence() {
-    if (!this.memory.sentences?.length) this.memory.sentences = shuffle([...SENTENCES.keys()], this.rnd);
-    return this.memory.sentences.pop();
-  }
-
-  /** Finito il mazzo si rimescola quello che nessuno ha in mano. */
+  /** Il mazzo delle carte resta nella memoria della stanza: rigiocando non tornano finché non sono finite tutte. Poi si rimescola quello che nessuno ha in mano. */
   #drawCard() {
     if (!this.memory.cards?.length) {
       const held = new Set(Object.values(this.hands).flat());
@@ -187,7 +182,7 @@ export class Cattive extends Game {
 
   #nextRound() {
     this.round++;
-    this.sentence = this.#drawSentence();
+    this.sentence = this.pickFresh();
     this.choices = {};
     this.table = [];
     this.votes = {};

@@ -1,13 +1,14 @@
 import { GameError } from './errors.js';
 import { GAMES } from './games/index.js';
 import { integer, list, string, tidy } from './input.js';
+import { codesOf, leastSeen, merge, parseHistory } from './seen.js';
 import { defaults, LENGTHS } from './settings.js';
 
 /**
  * Versione delle viste, delle azioni e dello stato salvato, da aumentare insieme a quella di public/room.js quando
  * cambiano. Chi ha la pagina vecchia aperta viene avvisato, e le partite salvate con un'altra versione si chiudono.
  */
-export const PROTOCOL = 29;
+export const PROTOCOL = 30;
 
 export const MAX_PLAYERS = 20;
 export const MAX_NAME = 14;
@@ -38,6 +39,8 @@ export class Room {
   #clock;
   #rnd;
   #games;
+  /** Le domande già viste da ognuno, per id: vedi seen.js. Sono pesanti, quindi si salvano a parte e un cambiamento è un oggetto nuovo. */
+  #histories = new Map();
 
   constructor(code, clock, rnd, games = GAMES) {
     this.#clock = clock;
@@ -84,6 +87,8 @@ export class Room {
 
   get now() { return this.#clock(); }
   get rnd() { return this.#rnd; }
+  get histories() { return this.#histories; }
+  set histories(entries) { this.#histories = new Map(entries); }
   /** La memoria del gioco in corso. */
   get memory() { return (this.memories[this.playing] ??= {}); }
   /** Id del gioco in corso. */
@@ -176,6 +181,33 @@ export class Room {
     }
   }
 
+  /** Il telefono di un giocatore dice quali domande ha già visto. */
+  recall(p, raw) {
+    const pools = Object.fromEntries(Object.entries(this.#games).filter(([, G]) => G.POOL).map(([id, G]) => [id, G.POOL]));
+    this.#histories.set(p.id, merge(this.#histories.get(p.id), parseHistory(raw, pools)));
+  }
+
+  /**
+   * Sceglie dal gioco in corso la domanda che i presenti hanno visto meno. Con show la segna come vista. Restituisce la posizione, il
+   * codice e il conto aggiornato di ognuno, per id.
+   */
+  ask(list, show) {
+    const id = this.playing;
+    const people = this.players.filter(p => !p.bot && !p.left);
+    const question = leastSeen(list, id, people.map(p => this.#histories.get(p.id) ?? {}), this.#rnd);
+    const code = codesOf(list)[question];
+    const counts = {};
+    if (show) {
+      const at = Math.max(1, Math.floor(this.now / 60_000));
+      for (const p of people) {
+        const history = this.#histories.get(p.id) ?? {};
+        counts[p.id] = [(history[id]?.[code]?.[0] ?? 0) + 1, at];
+        this.#histories.set(p.id, { ...history, [id]: { ...history[id], [code]: counts[p.id] } });
+      }
+    }
+    return { question, code, counts };
+  }
+
   addBots(by, count) {
     this.requireHost(by);
     const free = MAX_PLAYERS - this.players.length;
@@ -214,6 +246,7 @@ export class Room {
 
   #drop(p) {
     this.players = this.players.filter(x => x !== p);
+    this.#histories.delete(p.id);
     p.left = true;
     delete this.ballots[p.id];
     if (!this.game) this.#countVotes();
@@ -436,7 +469,7 @@ export class Room {
       this.#closeNight();
       return;
     }
-    this.players = this.players.filter(p => !p.left);
+    this.#dismissLeft();
     this.position++;
     this.#play();
   }
@@ -499,9 +532,15 @@ export class Room {
     this.event('Si torna in lobby');
   }
 
+  /** Chi è uscito durante il gioco perde il posto. */
+  #dismissLeft() {
+    for (const p of this.players) if (p.left) this.#histories.delete(p.id);
+    this.players = this.players.filter(p => !p.left);
+  }
+
   #clearGame() {
     // Chi ha solo il telefono bloccato resta: se non torna lo toglie l'host, o il tempo.
-    this.players = this.players.filter(p => !p.left);
+    this.#dismissLeft();
     for (const p of this.players) p.game = {};
     this.position = 0;
     this.game = null;

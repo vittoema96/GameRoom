@@ -54,6 +54,7 @@ export class ImpostorGame extends Game {
   static SHOWS = ['VERDICT', 'RESULT'];
   /** Le parole del gioco: { word, hint }. */
   static WORDS = [];
+  static get POOL() { return this.WORDS; }
 
   static ROLE_SECONDS = 20;
   static RUNOFF_SECONDS = 20;
@@ -222,11 +223,9 @@ export class ImpostorGame extends Game {
   }
 
   #nextWord() {
-    const { WORDS, ROLE_SECONDS } = this.constructor;
+    const { ROLE_SECONDS } = this.constructor;
     this.round++;
-    // Le parole ancora da usare restano nella memoria della stanza: rigiocando non tornano finché non sono finite tutte.
-    if (!this.memory.deck?.length) this.memory.deck = shuffle([...WORDS.keys()], this.rnd);
-    this.asked = this.memory.deck.pop();
+    this.asked = this.pickFresh();
     this.out = [];
     this.order = shuffle(this.players.filter(p => !p.left).map(p => p.id), this.rnd);
     const n = this.order.length;
@@ -417,6 +416,9 @@ export class ImpostorGame extends Game {
     }
     return v;
   }
+
+  /** Il codice della parola la farebbe riconoscere: agli impostori arriva solo quando si scopre. */
+  knows(me) { return !this.isImpostor(me.id) || ['RESULT', 'FINAL'].includes(this.phase); }
 
   playerView(p) {
     // Chi non è di turno risulta già a posto: "fatto" ha senso solo dove tocca a tutti.

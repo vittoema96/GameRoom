@@ -9,6 +9,7 @@ Ogni gioco si apre con il suo menu, che dice in breve come si gioca. Alla fine l
 in lobby. Ogni gioco mostra la sua classifica; se se ne fanno almeno due, alla fine c'è quella totale, che somma i
 punti di tutti i giochi così come sono: i nomi escono dall'ultimo al primo, coi soprannomi vinti nei singoli giochi.
 L'host può chiudere la serata con la ruota, «O la va o la spacca»: sta sempre per ultima, dopo almeno un gioco, e ognuno rischia i punti già vinti.
+Le domande già viste escono per ultime, anche in altre stanze, e in T-KO tornano disegni e slogan che hanno vinto nelle partite passate: se lo ricordano i telefoni.
 Dopo ogni rivelazione c'è «Avanti»: quando l'hanno toccato tutti si va oltre senza aspettare la fine del tempo.
 
 | Gioco | Giocatori | Regole |
@@ -122,6 +123,13 @@ Negli ultimi 10 secondi il timer diventa rosso, e a 10, 5, 3, 2 e 1 avvisa con s
 Intanto parte il `finale` del gioco, uno spartito di 10 secondi esatti che si chiude allo scadere. Lo sentono tutti, anche dove il tempo lo
 vede solo qualcuno: quelle fasi stanno in `tense`. Nelle pause col «Pronto» la musica resta quella di sempre e si avvisa solo a 3, 2 e 1. Un gioco che non deve far capire quanto manca, come Al Secondo, non ha `finale`.
 
+### Domande già viste
+
+Ogni telefono tiene in `localStorage` quante volte ha visto ogni domanda, e lo manda alla stanza quando si collega. La stanza somma i conti
+dei presenti e pesca la domanda col totale più basso; a parità quella vista più tempo fa, poi a caso (`src/seen.js`). Un gioco dichiara le
+sue domande in `static POOL` e ne chiede una con `this.pickFresh()` nel momento in cui la mostra. Se qualcuno non deve ancora sapere qual è,
+lo dice `knows`. Una domanda si riconosce dal suo `id` o, se non ce l'ha, dal testo: correggerlo la fa tornare nuova.
+
 Quando cambiano viste, azioni o stato salvato va aumentato `PROTOCOL`, sia in `src/room.js` sia in `public/room.js`.
 
 ## Aggiungere un gioco
@@ -139,7 +147,7 @@ Quando cambiano viste, azioni o stato salvato va aumentato `PROTOCOL`, sia in `s
 2. **Schermate:** `public/games/<gioco>/<gioco>.js`, un oggetto con `screens` (una funzione per fase), `key`, `announce` e
    `summary`, più `cover` (la copertina animata, un SVG), `music` (lo spartito, vedi `public/score.js`; con `quiet: ['PLAY']` in quelle fasi tace) e `how` (le regole in 3 o 4
    righe). La fase `INTRO`, cioè il menu del gioco, la mostra già `app.js`. Le pause usano `readyBar()`;
-   l'ultima schermata è `finalScreen(…)`, e `nickname(tanti)` è il soprannome di chi vince, che torna nella classifica totale. Un gioco si può chiudere in ogni momento: se ha punti guadagnati e non ancora dati
+   l'ultima schermata è `finalScreen(…)`, e `nickname(tanti)` è il soprannome di chi vince, che torna nella classifica totale. Se servono, `sync(vista)` è chiamata a ogni vista e `option()` aggiunge una voce al menu: vedi l'archivio di T-KO. Un gioco si può chiudere in ogni momento: se ha punti guadagnati e non ancora dati
    li assegna `settle()`.
 3. **Elenchi:** una riga in `src/games/index.js`, una in `public/games/index.js` e lo stile in `public/index.html`, che comincia con le variabili di `[data-skin=<gioco>]`. Il CSS
    è unico per tutta l'app: le classi del gioco hanno un prefisso, oppure stanno sotto `[data-game=<gioco>]`.

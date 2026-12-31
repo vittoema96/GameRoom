@@ -32,6 +32,7 @@ const CROWD_VOTE_SECONDS = 45;
  */
 export class Bugiardo extends Game {
   static INFO = { name: 'Bugiardo', tagline: 'La verità è la più assurda', minPlayers: 3 };
+  static POOL = FACTS;
 
   static SETTINGS = {
     ROUNDS: setting('Partita', 'Frasi', '', 1, 6, 3, 15),
@@ -148,9 +149,7 @@ export class Bugiardo extends Game {
 
   #nextRound() {
     this.round++;
-    // Le frasi ancora da usare restano nella memoria della stanza: rigiocando non tornano finché non sono finite tutte.
-    if (!this.memory.deck?.length) this.memory.deck = shuffle([...FACTS.keys()], this.rnd);
-    this.asked.push(this.memory.deck.pop());
+    this.asked.push(this.pickFresh());
     this.texts = {};
     this.right = {};
     this.options = [];

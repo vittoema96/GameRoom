@@ -5,8 +5,9 @@ import { tens } from '../../points.js';
 import { shuffle } from '../../random.js';
 import { setting } from '../../settings.js';
 import { EMPTY_SHEET, isBlank, parseSheet } from '../../sheet.js';
+import { gather, parseCatalog, parseId, sloganId } from './archive.js';
 import { doodle, DOODLES, shuffledSlogans } from './content.js';
-import { dealDrawings, dealSlogans } from './deal.js';
+import { dealDrawings, dealExtra, dealSlogans, HAND_DRAWINGS } from './deal.js';
 import { cleanSlogan, MAX_SLOGAN, MAX_SLOGANS } from './slogan.js';
 
 export const LOOK_MS = 4000;
@@ -29,6 +30,8 @@ export const PODIUM_MS = 7000;
 export const POINTS = { maker: 1700, artist: 850, writer: 850, title: 300, champion: 600 };
 /** Con un round solo mancano il secondo e la finale: tutto vale di più, così la partita intera pesa uguale. */
 const SINGLE_ROUND = 2;
+/** Disegni dell'archivio chiesti in più, se qualche telefono sparisce prima di mandarli. */
+const SPARE_LOANS = 2;
 /** Due semifinali e la finale. */
 const FINAL_MATCHES = 3;
 
@@ -42,7 +45,8 @@ const freshScore = () => ({ wins: 0, votes: 0, matches: 0, shares: 0 });
  * T-KO, il torneo tra magliette. Un round: DRAW (più disegni di fila), SLOGANS, MATCH, poi per ogni incontro LOOK (si
  * guardano le magliette), VOTE e RESULT. Dopo due round le quattro magliette premiate si giocano la finale, con le stesse
  * tre fasi. I disegni consegnati stanno in pieces come { author, fabric, strokes }, con
- * author null se l'ha fatto il gioco; i fogli in corso stanno in drafts.
+ * author null se l'ha fatto il gioco; i fogli in corso stanno in drafts. Un disegno dell'archivio ha author null e in più
+ * guest, chi l'ha fatto, e origin, il suo id nell'archivio. Tra i pieces ci sono anche i cataloghi dei telefoni, come catalog-<id>.
  */
 export class Tko extends Game {
   static INFO = { name: 'T-KO', tagline: 'Il torneo tra magliette', minPlayers: 3 };
@@ -95,6 +99,15 @@ export class Tko extends Game {
     this.spareDrawings = [];
     this.systemSlogans = [];
     this.systemDoodles = [];
+    /** L'id del telefono di ognuno, per id del giocatore, e chi non vuole i suoi pezzi nell'archivio. */
+    this.phones = {};
+    this.hidden = [];
+    /** Disegni dell'archivio chiesti a ognuno e non ancora arrivati, per id del giocatore: { id, by, times }. */
+    this.loans = {};
+    /** Disegni dell'archivio arrivati e non ancora distribuiti: id in pieces. */
+    this.guests = [];
+    /** Pezzi dell'archivio usciti in questa partita, con quante volte sono tornati contando questa: { id: volte }. */
+    this.used = { drawings: {}, slogans: {} };
     /** Esito di ogni round: magliette in classifica, l'ultima rimasta per prima, e id di quella con la serie più lunga. */
     this.results = [];
     /** La finale tra i vincitori dei due round: { pairs, winners }, id delle semifinaliste a coppie e di chi ha già vinto. */
@@ -133,6 +146,9 @@ export class Tko extends Game {
       case 'slogans': return this.writeSlogans(p, list(body.texts), body.typed);
       case 'match': return this.match(p, list(body.pairs).map(pair), done);
       case 'vote': return this.vote(p, integer(body.match), integer(body.side));
+      case 'catalog': return this.#receiveCatalog(p, body);
+      case 'lend': return this.#receiveLoan(p, body);
+      case 'sharing': return this.#share(p, body.on === true);
       default: return false;
     }
   }
@@ -175,6 +191,88 @@ export class Tko extends Game {
     this.setDone(p, true);
   }
 
+  // ---------------------------------------------------------------- archivio
+
+  /** Il telefono dice chi è e cosa ha nell'archivio: una volta a partita. */
+  #receiveCatalog(p, body) {
+    if (Object.hasOwn(this.phones, p.id)) return;
+    const catalog = parseCatalog(body);
+    this.phones[p.id] = parseId(body.phone);
+    this.pieces.set(`catalog-${p.id}`, catalog);
+    this.#share(p, body.share === true);
+  }
+
+  #share(p, on) {
+    this.hidden = this.hidden.filter(id => id !== p.id);
+    if (!on) this.hidden.push(p.id);
+    this.changed();
+  }
+
+  /** Il giocatore che ha fatto un pezzo dell'archivio, se è qui, o null. Senza più i dati del telefono lo si riconosce dal nome. */
+  #maker(by) {
+    return this.players.find(p => this.phones[p.id] === by.id || p.name.toLowerCase() === by.name.toLowerCase())?.id ?? null;
+  }
+
+  /** I pezzi dell'archivio di chi è collegato, non ancora usciti in questa partita. */
+  #archived(kind) {
+    const offers = this.players.filter(p => p.connected && this.pieces.has(`catalog-${p.id}`)).map(p => [p.id, this.pieces.get(`catalog-${p.id}`)[kind]]);
+    return gather(offers, this.rnd).filter(({ id, by }) => !Object.hasOwn(this.used[kind], id) && !this.hidden.includes(this.#maker(by)));
+  }
+
+  /** Chiede i disegni che serviranno in questo round: uno a testa, più quelli che mancano. Arrivano mentre si scrivono gli slogan. */
+  #askLoans() {
+    const drawn = this.players.flatMap(p => p.game.drawings).filter(id => this.pieces.get(id).author).length + this.spareDrawings.length;
+    const waiting = new Set(this.guests.map(id => this.pieces.get(id).origin));
+    let wanted = this.players.length + Math.max(0, HAND_DRAWINGS * this.players.length - drawn) + SPARE_LOANS - this.guests.length;
+    this.loans = {};
+    const most = this.players.length - 1;
+    const byMaker = {};
+    for (const { id, by, times, lenders } of this.#archived('drawings')) {
+      if (wanted <= 0) break;
+      const maker = this.#maker(by);
+      // Nessuno riceve i propri: con troppi della stessa persona non si potrebbero distribuire.
+      if (waiting.has(id) || (maker && (byMaker[maker] ?? 0) >= most)) continue;
+      if (maker) byMaker[maker] = (byMaker[maker] ?? 0) + 1;
+      const load = lender => this.loans[lender]?.length ?? 0;
+      const lender = lenders.reduce((a, b) => (load(b) < load(a) ? b : a));
+      (this.loans[lender] ??= []).push({ id, by, times });
+      wanted--;
+    }
+  }
+
+  #receiveLoan(p, body) {
+    const loan = this.loans[p.id]?.find(l => l.id === body.id);
+    if (!loan) throw new GameError('Troppo tardi: questo disegno non serve più');
+    const sheet = parseSheet(body.fabric, body.strokes);
+    this.loans[p.id] = this.loans[p.id].filter(l => l !== loan);
+    if (!isBlank(sheet)) {
+      const id = this.rnd.id();
+      this.pieces.set(id, { author: null, guest: loan.by, origin: loan.id, times: loan.times, ...sheet });
+      this.guests.push(id);
+    }
+    this.changed();
+  }
+
+  /** Quello che i telefoni conservano: i pezzi delle magliette che hanno vinto almeno uno scontro, e quante volte sono tornati gli altri. */
+  #archiveView() {
+    const won = [...this.results.flatMap(r => r.ranking), ...this.shirts].filter(s => s.wins);
+    const by = author => {
+      const p = this.players.find(x => x.id === author);
+      return p && !p.bot && this.phones[p.id] && !this.hidden.includes(p.id) ? { id: this.phones[p.id], name: p.name } : null;
+    };
+    const guest = g => (g && !this.hidden.includes(this.#maker(g)) ? g : null);
+    const drawings = new Map();
+    const slogans = new Map();
+    for (const s of won) {
+      const { author, guest: far, origin, fabric } = this.pieces.get(s.drawing);
+      const artist = by(author) ?? guest(far);
+      if (artist) drawings.set(s.drawing, { id: origin ?? s.drawing, piece: s.drawing, by: artist, fabric });
+      const writer = by(s.slogan.author) ?? guest(s.slogan.guest);
+      if (writer) slogans.set(sloganId(s.slogan.text), { text: s.slogan.text, by: writer });
+    }
+    return { drawings: [...drawings.values()], slogans: [...slogans.values()], used: this.used };
+  }
+
   // ---------------------------------------------------------------- fasi
 
   start() {
@@ -198,6 +296,7 @@ export class Tko extends Game {
           this.drawRound++;
           this.enter('DRAW', this.settings.DRAW_SECONDS * 1000);
         } else {
+          this.#askLoans();
           this.#break('SLOGANS');
         }
         break;
@@ -253,17 +352,39 @@ export class Tko extends Game {
 
   #deal() {
     const ids = this.players.map(p => p.id);
-    const card = id => ({ id, author: this.pieces.get(id).author });
-    const drawings = dealDrawings(this.players.flatMap(p => p.game.drawings).map(card), this.spareDrawings.map(card), ids, () => {
+    // In mano author serve solo a non dare a nessuno i suoi, anche dall'archivio.
+    const card = id => {
+      const { author, guest } = this.pieces.get(id);
+      return { id, author: author ?? (guest ? this.#maker(guest) : null) };
+    };
+    const fresh = this.players.flatMap(p => p.game.drawings);
+    const blanks = fresh.filter(id => !this.pieces.get(id).author);
+    const archive = this.guests.filter(id => !this.hidden.includes(card(id).author)).map(card);
+    const drawings = dealDrawings(fresh.filter(id => !blanks.includes(id)).map(card), this.spareDrawings.map(card), archive, ids, () => {
+      if (blanks.length) return card(blanks.shift());
       const id = this.rnd.id();
       this.pieces.set(id, { author: null, ...this.#systemDoodle() });
       return card(id);
     }, this.rnd);
-    const slogans = dealSlogans(this.players.flatMap(p => p.game.slogans), ids, () => this.#systemSlogan(), this.rnd);
+    const dealt = new Set([...drawings.values()].flat());
+    const extra = dealExtra(archive.filter(c => !dealt.has(c)), ids, this.rnd);
+    this.loans = {};
+    const written = this.players.flatMap(p => p.game.slogans);
+    const taken = new Set(written.map(s => sloganId(s.text)));
+    const old = this.#archived('slogans').filter(s => !taken.has(s.id)).map(s => ({ id: this.newId('s'), author: this.#maker(s.by), text: s.text, guest: s.by, times: s.times }));
+    const slogans = dealSlogans(written, old, ids, () => this.#systemSlogan(), this.rnd);
     for (const p of this.players) {
-      p.game.handDrawings = drawings.get(p.id).map(d => d.id);
-      p.game.handSlogans = slogans.get(p.id);
+      const hand = drawings.get(p.id);
+      p.game.handDrawings = (extra ? shuffle([...hand, ...extra.get(p.id)], this.rnd) : hand).map(d => d.id);
+      // I pezzi dell'archivio non danno punti, nemmeno a chi li ha fatti.
+      p.game.handSlogans = slogans.get(p.id).map(s => (s.guest ? { ...s, author: null } : s));
+      for (const id of p.game.handDrawings) {
+        const { origin, times } = this.pieces.get(id);
+        if (origin) this.used.drawings[origin] = times + 1;
+      }
+      for (const s of p.game.handSlogans) if (s.guest) this.used.slogans[sloganId(s.text)] = s.times + 1;
     }
+    this.guests = this.guests.filter(id => !Object.hasOwn(this.used.drawings, this.pieces.get(id).origin));
   }
 
   #systemDoodle() {
@@ -480,6 +601,9 @@ export class Tko extends Game {
   /** Niente autori finché l'incontro non è deciso. */
   phaseView(me, withDrafts) {
     const v = { gameRound: this.gameRound, gameRounds: this.settings.ROUNDS };
+    if (this.phase !== 'FINAL' && !Object.hasOwn(this.phones, me.id)) v.askCatalog = true;
+    if (this.loans[me.id]?.length) v.lend = this.loans[me.id].map(l => l.id);
+    if (this.phase === 'RESULT' || this.phase === 'FINAL' || (this.phase === 'BREAK' && this.results.length)) v.archive = this.#archiveView();
     switch (this.phase) {
       case 'DRAW':
         Object.assign(v, { round: this.drawRound, rounds: drawingsIn(this.settings, this.gameRound) });
@@ -565,10 +689,14 @@ export class Tko extends Game {
   }
 
   #shirtView(s, credits) {
-    const { author, fabric } = this.pieces.get(s.drawing);
+    const { author, guest, fabric } = this.pieces.get(s.drawing);
     const v = { id: s.id, drawing: s.drawing, fabric, slogan: s.slogan.text };
     if (!credits) return v;
-    return { ...v, maker: this.nameOf(s.maker), artist: this.#author(author), writer: this.#author(s.slogan.author), wins: s.wins, votes: s.votes };
+    return {
+      ...v, maker: this.nameOf(s.maker), wins: s.wins, votes: s.votes,
+      artist: guest?.name ?? this.#author(author), writer: s.slogan.guest?.name ?? this.#author(s.slogan.author),
+      oldDrawing: !!guest, oldSlogan: !!s.slogan.guest,
+    };
   }
 
   #author(id) {

@@ -19,6 +19,6 @@ partita corta, 2 in una media e 3 in una lunga; da 6 sono 1, 1 e 2. A mano da 1 
 - «Di più» vale uguale anche se era molto di più. Se chi sceglie indovina il numero esatto, gli altri non prendono niente.
 - Le risposte impossibili sono spente: con 90% non si può dire «molto di più».
 - Allo scadere vale la posizione dello slider. Se non è mai stato mosso, il turno salta. Chi è scollegato sceglie più tardi.
-- Le domande non si ripetono finché non sono finite, nemmeno tra una partita e l'altra nella stessa stanza.
+- Esce sempre quella che i presenti hanno visto meno volte, anche in altre stanze: vedi «Domande già viste» nel README principale.
 - Le domande sono in `questions.js`, con la fonte e il link di ognuna. Non vanno in `public`: si leggerebbero le risposte.
   Si aggiungono solo percentuali lette in uno studio o in un sondaggio reale, con il paese scritto nella domanda.

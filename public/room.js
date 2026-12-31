@@ -3,6 +3,7 @@ import { h } from '/dom.js';
 import { ask, setMenu } from '/menu.js';
 import { setMusic } from '/music.js';
 import { Link } from '/net.js';
+import { remember } from '/seen.js';
 import { buzz, play } from '/sound.js';
 import { theme } from '/theme.js';
 
@@ -12,7 +13,7 @@ import { theme } from '/theme.js';
  */
 
 /** Deve coincidere con PROTOCOL in src/room.js: chi ha aperta la pagina vecchia deve ricaricarla. */
-const PROTOCOL = 29;
+const PROTOCOL = 30;
 const DRAFT_MS = 700;
 const RETRY_MS = 1000;
 const UPDATING_MS = 5000;
@@ -179,6 +180,7 @@ function show(next) {
   // Chi è appena entrato non deve leggere un avviso vecchio.
   const news = view && next.notice && next.notice.at !== view.notice?.at ? next.notice.text : null;
   view = next;
+  if (next.seen) remember(next.game, next.seen);
   deadline = performance.now() + (next.remainingMs ?? 0);
   const { key, build, announce, skin, game } = handlers.describe(next);
   playing = game;
@@ -203,6 +205,7 @@ function show(next) {
   screen.update?.();
   screen.next?.update();
   menu(game);
+  game?.sync?.(next);
   if (news) toast(news);
   tickClock();
 }

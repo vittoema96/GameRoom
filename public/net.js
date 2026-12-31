@@ -1,4 +1,5 @@
 import { keepAwake } from '/awake.js';
+import { history } from '/seen.js';
 
 /** Senza limite, una richiesta persa nel cambio di rete bloccherebbe il gioco per minuti. */
 const TIMEOUT_MS = 6000;
@@ -80,7 +81,7 @@ export class Link {
     this.#heard = Date.now();
     const ws = new WebSocket(`${location.origin.replace('http', 'ws')}/api/socket/${this.#session.room}`);
     this.#ws = ws;
-    ws.onopen = () => this.#send({ t: 'hello', token: this.#session.token });
+    ws.onopen = () => this.#send({ t: 'hello', token: this.#session.token, seen: history() });
     ws.onmessage = e => this.#receive(JSON.parse(e.data));
     ws.onclose = () => this.#lost();
   }

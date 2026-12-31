@@ -22,6 +22,8 @@ export class Game {
    */
   static INFO = { name: '', tagline: '', minPlayers: 2 };
   static SETTINGS = {};
+  /** Le domande tra cui pesca pickFresh, o null. */
+  static POOL = null;
   /** Fasi in ordine, senza INTRO e BREAK e con FINAL per ultima. Quelle con un nome si raggiungono con debugJump. */
   static PHASES = [['FINAL', 'Finale']];
   /** Fasi che finiscono prima se hanno confermato tutti. */
@@ -53,6 +55,8 @@ export class Game {
   #room;
   #pieces = new Map();
   #drafts = new Map();
+  /** Vero mentre si chiude un gioco mai cominciato: la sua prima domanda non la vede nessuno. */
+  #unseen = false;
 
   constructor(room, settings) {
     this.#room = room;
@@ -69,6 +73,8 @@ export class Game {
     this.pausedRemaining = 0;
     /** Perché il gioco è finito prima del tempo: 'host' se l'ha chiuso lui, 'few' se si è rimasti in troppo pochi. */
     this.stopped = null;
+    /** L'ultima domanda uscita: { code, counts }, con quante volte l'ha vista ognuno, per id. */
+    this.shown = null;
   }
 
   static load(room, saved, pieces, drafts) {
@@ -99,6 +105,13 @@ export class Game {
   nameOf(id) { return this.#room.names[id]; }
   changed() { this.#room.changed(); }
   event(text) { this.#room.event(text); }
+
+  /** La posizione in POOL di una domanda nuova: quella che i presenti hanno visto meno, anche in altre stanze. Da chiamare quando la si mostra. */
+  pickFresh() {
+    const { question, code, counts } = this.#room.ask(this.constructor.POOL, !this.#unseen);
+    this.shown = { code, counts };
+    return question;
+  }
 
   // ---------------------------------------------------------------- fasi
 
@@ -145,7 +158,8 @@ export class Game {
   stop(reason) {
     if (this.over) return;
     // Anche dal menu iniziale si arriva a una classifica, con tutti a zero.
-    if (this.phase === 'INTRO') this.start();
+    this.#unseen = this.phase === 'INTRO';
+    if (this.#unseen) this.start();
     this.settle();
     this.paused = false;
     this.stopped = reason;
@@ -264,6 +278,9 @@ export class Game {
     if (this.over) Object.assign(v, { standings: this.ranking(), stopped: this.stopped });
     if (this.timed) Object.assign(v, { remainingMs: this.remaining, totalMs: this.phaseMs });
     if (this.constructor.SHOWS.includes(this.phase)) Object.assign(v, { nextMs: this.nextMs, beat: this.beat });
+    // Il telefono se lo segna, per la prossima stanza.
+    const count = this.shown?.counts[me.id];
+    if (count && this.knows(me)) v.seen = [this.shown.code, ...count];
     // Durante la presentazione il gioco non è ancora preparato.
     return this.phase === 'INTRO' ? v : Object.assign(v, this.phaseView(me, withDrafts));
   }
@@ -293,6 +310,8 @@ export class Game {
   phaseView() { return {}; }
   /** Stato di un giocatore visto dagli altri. Come secondo argomento riceve chi guarda, che nelle viste di prova non c'è. */
   playerView(p) { return { done: p.game.done }; }
+  /** Vero se il giocatore può sapere qual è la domanda in corso. */
+  knows() { return true; }
   /** Un pezzo come lo scaricano i telefoni: senza ciò che non devono ancora sapere. */
   pieceView(piece) { return piece; }
   /** Stato completo per le prove. */

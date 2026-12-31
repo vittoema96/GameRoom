@@ -29,9 +29,10 @@ i limiti sono in `game.js`. Durante sguardo e risultato non c'è un conto alla r
 
 - Il colore del foglio diventa quello della maglietta.
 - Il pulsante "Idea" pesca da `public/games/tko/suggerimenti.txt`, una riga per suggerimento: basta modificare quel file.
-- Gli slogan scritti si distribuiscono tutti, in parti uguali e almeno 3 a testa: quelli che mancano li aggiunge il gioco.
-- I disegni tra cui scegliere sono sempre 3. Se quelli nuovi non bastano, come nel secondo round, si aggiungono i disegni
-  dei giocatori rimasti fuori dalle magliette del primo, poi quelli del gioco.
+- Gli slogan scritti si distribuiscono tutti, in parti uguali e almeno 3 a testa: quelli che mancano arrivano dall'archivio, poi li
+  aggiunge il gioco.
+- I disegni tra cui scegliere sono 3, più uno dell'archivio se ce n'è per tutti. Se quelli nuovi non bastano, come nel secondo round, si aggiungono i disegni
+  dei giocatori rimasti fuori dalle magliette del primo, poi quelli dell'archivio, poi quelli del gioco.
 - Nessuno riceve i propri pezzi, e ogni pezzo va a un solo giocatore.
 - Allo scadere del tempo vale la bozza salvata. Un foglio vuoto diventa un disegno del gioco. Nessuno è obbligato a
   scrivere. I pezzi del gioco sono firmati "T-KO" e stanno in `content.js`.
@@ -50,3 +51,18 @@ i limiti sono in `game.js`. Durante sguardo e risultato non c'è un conto alla r
   circa 7000 punti. Le costanti sono in cima a `game.js`.
 - Dopo ogni voto si scopre chi ha votato cosa, un nome alla volta. L'ultimo si fa attendere, poi arrivano verdetto e
   autori. I tempi sono le costanti `LOOK_MS`, `REVEAL_MS`, `SUSPENSE_MS`, `VERDICT_MS` e `PODIUM_MS` in `game.js`.
+
+## Archivio
+
+Ogni telefono conserva in `localStorage` i disegni e gli slogan delle magliette che hanno vinto almeno uno scontro, anche quelli degli altri, e
+li porta nelle partite dopo. Così i pezzi passano da un gruppo di amici all'altro solo attraverso chi gioca con entrambi. Un pezzo
+tornato dall'archivio si salva sui telefoni nuovi solo se vince di nuovo.
+
+- A inizio partita ogni telefono manda il catalogo: chi ha fatto cosa, senza i tratti. Finiti i disegni di un round la stanza sceglie i pezzi
+  tornati meno volte e chiede i tratti a chi li ha (`lend`), che arrivano durante la pausa e gli slogan. Se non arrivano si gioca senza.
+- Nessuno riceve i suoi pezzi, nemmeno vecchi: li si riconosce dall'id del telefono o dal nome. Non danno punti a nessuno.
+- Alla scoperta degli autori si legge «Disegno d'archivio» o «Slogan d'archivio», con il nome che l'autore aveva quella volta.
+- Dal menu ognuno può tenere i suoi pezzi fuori: non si salvano e, se è in partita, non escono. Quelli già sui telefoni degli altri
+  restano lì, e senza di lui possono ancora uscire.
+- I pezzi dei bot e del gioco non si salvano. Un telefono tiene al massimo 100 disegni e 1000 slogan, poi butta i più vecchi.
+- La stanza si fida del nome che le manda un telefono: chi lo manomette può attribuire un disegno a un altro.

@@ -3,6 +3,7 @@ import { h } from '/dom.js';
 import { dye, Pad, picture } from '/drawing.js';
 import { act, clock, confirmBar, cutShort, draftSaver, endBar, header, me, progress, ranking, readyBar, roster, score, screen, tint, toast, view, who } from '/room.js';
 import { play } from '/sound.js';
+import { shareToggle, sync } from './archive.js';
 import { cover } from './cover.js';
 import { finale, music } from './music.js';
 import { shirt } from './shirt.js';
@@ -18,6 +19,10 @@ export const tko = {
     ['tee', 'Fai una maglietta con i pezzi degli altri'],
     ['crown', 'Votate: chi vince resta sul ring e affronta la prossima'],
   ],
+
+  /** L'archivio risponde alla stanza a ogni vista, e nel menu si può restarne fuori. */
+  sync,
+  option: shareToggle,
 
   /** Nella classifica totale: qui la fine del gioco è delle magliette. */
   nickname: () => 'Stilista da KO',
@@ -262,7 +267,7 @@ const CORNERS = [['red', 'rosso'], ['blue', 'blu']];
 /** I credits come l'etichetta cucita dentro la maglietta. */
 function label(s) {
   const row = (sign, role, name) => h('div', {}, icon(sign), h('dt', {}, role), h('dd', {}, who(name)));
-  return h('dl.label', {}, row('pen', 'Disegno', s.artist), row('speech', 'Slogan', s.writer), row('tee', 'Maglietta', s.maker));
+  return h('dl.label', {}, row('pen', s.oldDrawing ? 'Disegno d\'archivio' : 'Disegno', s.artist), row('speech', s.oldSlogan ? 'Slogan d\'archivio' : 'Slogan', s.writer), row('tee', 'Maglietta', s.maker));
 }
 
 /** Prima si guardano (LOOK), poi si vota (VOTE). */

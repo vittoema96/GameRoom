@@ -19,6 +19,6 @@ Le frasi sono 4 in una partita corta, 6 in una media e 9 in una lunga; a mano da
 - La propria bugia si vede ma non si può scegliere.
 - Le risposte sono almeno 5: se mancano si aggiungono bugie di riserva, che non danno punti a nessuno.
 - Allo scadere vale quello che si stava scrivendo. Se è la verità, o non c'è niente, quel giocatore non ha bugie in lista.
-- Le frasi non si ripetono finché non sono finite, nemmeno tra una partita e l'altra nella stessa stanza.
+- Esce sempre quella che i presenti hanno visto meno volte, anche in altre stanze: vedi «Domande già viste» nel README principale.
 - Le frasi sono in `facts.js`, con la fonte e il link di ognuna. Non vanno in `public`: si leggerebbero le risposte. Si
   aggiungono solo cose vere, e ogni dettaglio della frase deve stare nella pagina citata.
