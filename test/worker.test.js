@@ -87,6 +87,24 @@ test('le domande già viste arrivano col saluto e sopravvivono a un riavvio di C
   assert.deepEqual(back.received.at(-1).view.seen, [codes[0], 1, 1000]);
 });
 
+test('un lancio arriva solo al telefono di chi è colpito', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: 1_000_000 });
+  const { room, phone } = server();
+  const { token } = await room.create('ABCD', 'Ada');
+  const ada = await phone(token);
+  const leo = await phone((await room.join('Leo')).token);
+  const vi = await phone((await room.join('Vi')).token);
+  await ada.act({ type: 'choose', games: ['stime'] });
+  await room.debug({ type: 'jump', phase: 'GUESS' });
+  await ada.act({ type: 'guess', round: 1, value: 5, done: true });
+  await ada.act({ type: 'throw', to: leo.received.at(-1).view.me, what: 'torta' });
+  assert.equal(ada.received.at(-1).error, undefined);
+  t.mock.timers.tick(1000);
+  const hits = ws => ws.received.filter(m => m.t === 'hit');
+  assert.deepEqual(hits(leo), [{ t: 'hit', from: 'Ada', what: 'torta' }]);
+  assert.deepEqual([...hits(ada), ...hits(vi)], []);
+});
+
 /** Un secondo alla volta, perché l'orologio finto salta subito alla fine di ogni passo. */
 function wait(t, seconds) {
   for (let k = 0; k < seconds; k++) t.mock.timers.tick(1000);
@@ -144,4 +162,27 @@ test('un IPv6 vale per la sua rete, un IPv4 per sé', () => {
   assert.equal(network('2001:0db8:0001:0002:bbbb:cccc:dddd:eeee'), '2001:db8:1:2');
   assert.equal(network('2001:db8::1'), '2001:db8:0:0');
   assert.equal(network(null), '');
+});
+
+test('il server fa le ricerche chieste da un gioco, una alla volta, e la partita non le aspetta', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: 1_000_000 });
+  const waiting = [];
+  t.mock.method(globalThis, 'fetch', () => new Promise((resolve, reject) => waiting.push({ resolve, reject })));
+  t.mock.method(console, 'warn', () => {});
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const { room, phone } = server();
+  const { token } = await room.create('ABCD', 'Ada');
+  await room.debug({ type: 'addBots', count: 2 });
+  const host = await phone(token);
+  await host.act({ type: 'choose', games: ['sperduti'] });
+  await host.act({ type: 'start' });
+  t.mock.timers.tick(1000);
+  assert.equal(waiting.length, 1);
+  waiting[0].reject(new Error('rete'));
+  await settle();
+  t.mock.timers.tick(200);
+  assert.equal(waiting.length, 2, 'dopo un errore riprova');
+  await room.debug({ type: 'jump', phase: 'GUESS' });
+  assert.equal(host.received.filter(m => m.view).at(-1).view.phase, 'GUESS');
+  host.close();
 });

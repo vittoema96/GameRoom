@@ -55,6 +55,7 @@ export class Cattive extends Game {
   static PHASES = [['PICK', 'Scelta'], ['SHOW', 'Lettura'], ['VOTE', 'Voto'], ['RESULT', 'Risultato'], ['FINAL', 'Classifica']];
   static TOGETHER = ['PICK', 'VOTE'];
   static SHOWS = ['SHOW', 'RESULT'];
+  static THROWS = ['PICK', 'VOTE'];
 
   static lengths() { return { short: { ROUNDS: 3 }, medium: { ROUNDS: 5 }, long: { ROUNDS: 8 } }; }
 

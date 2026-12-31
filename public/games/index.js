@@ -5,8 +5,10 @@ import { impostore } from './impostore/impostore.js';
 import { piuomeno } from './piuomeno/piuomeno.js';
 import { ruota } from './ruota/ruota.js';
 import { secondo } from './secondo/secondo.js';
+import { sperduti } from './sperduti/sperduti.js';
+import { stella } from './stella/stella.js';
 import { stime } from './stime/stime.js';
 import { tko } from './tko/tko.js';
 
 /** Le schermate di ogni gioco, con gli stessi nomi di src/games/index.js. */
-export const GAMES = { tko, piuomeno, bugiardo, impostore, falso, stime, secondo, cattive, ruota };
+export const GAMES = { tko, piuomeno, bugiardo, impostore, falso, stime, secondo, cattive, sperduti, stella, ruota };

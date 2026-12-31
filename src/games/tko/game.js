@@ -68,6 +68,7 @@ export class Tko extends Game {
   ];
   static TOGETHER = ['DRAW', 'MATCH', 'VOTE'];
   static SHOWS = ['LOOK', 'RESULT'];
+  static THROWS = ['DRAW', 'MATCH', 'VOTE'];
 
   /** Una partita corta ha un round solo, senza finale. */
   static lengths() {

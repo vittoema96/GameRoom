@@ -34,6 +34,7 @@ export class Stime extends Game {
   static PHASES = [['GUESS', 'Stima'], ['RESULT', 'Risultato'], ['FINAL', 'Classifica']];
   static TOGETHER = ['GUESS'];
   static SHOWS = ['RESULT'];
+  static THROWS = ['GUESS'];
 
   static lengths() { return { short: { ROUNDS: 5 }, medium: { ROUNDS: 9 }, long: { ROUNDS: 14 } }; }
 

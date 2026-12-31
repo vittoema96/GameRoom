@@ -123,6 +123,8 @@ export class RoomObject extends DurableObject {
   #lonelySince = 0;
   #savedAt = 0;
   #sentVersion = 0;
+  /** Vero mentre si aspetta la risposta di un altro sito: vedi errand in game.js. */
+  #errand = false;
   /** Pezzi, bozze e domande già viste che sono salvati: chiave della riga e oggetto. */
   #saved = new Map();
 
@@ -226,12 +228,17 @@ export class RoomObject extends DurableObject {
     if (room.version === this.#sentVersion) return;
     this.#sentVersion = room.version;
     this.#save();
+    const hits = room.takeHits();
     for (const ws of this.ctx.getWebSockets()) {
       const token = ws.deserializeAttachment()?.token;
       if (!token) continue;
       const view = attempt(() => room.view(room.auth(token), false));
-      if (view.error) this.#dismiss(ws, view);
-      else this.#send(ws, { t: 'state', view });
+      if (view.error) {
+        this.#dismiss(ws, view);
+        continue;
+      }
+      this.#send(ws, { t: 'state', view });
+      for (const { to, from, what } of hits) if (to === view.me) this.#send(ws, { t: 'hit', from, what });
     }
   }
 
@@ -268,6 +275,7 @@ export class RoomObject extends DurableObject {
     }
     this.#room.tick();
     this.#publish();
+    this.#runErrand();
     const lonely = wall - this.#lonelySince > FREEZE_MS;
     if (lonely || wall - this.#savedAt >= SAVE_MS) this.#save(true);
     if (lonely) {
@@ -275,6 +283,22 @@ export class RoomObject extends DurableObject {
       clearInterval(this.#ticker);
       this.#ticker = null;
     }
+  }
+
+  async #runErrand() {
+    const { game } = this.#room;
+    const errand = this.#errand ? null : game?.errand();
+    if (!errand) return;
+    this.#errand = true;
+    let result = null;
+    try {
+      result = await errand((...args) => fetch(...args));
+    } catch (e) {
+      console.warn(e.message);
+    }
+    this.#errand = false;
+    // Intanto la stanza può aver cambiato gioco, o essersi chiusa.
+    if (this.#room?.game === game) game.deliver(result);
   }
 
   // ---------------------------------------------------------------- memoria

@@ -1,0 +1,111 @@
+/* Sperduti */
+
+@font-face { font-family: Londrina; src: url(/vendor/londrina-solid.woff2) format('woff2'); font-display: block; }
+
+[data-skin=sperduti] {
+  --mat: #ff9350;
+  --mat-deep: #ee7a35;
+  --ink: #3b1d14;
+  --paper: #fff3dd;
+  --red: #c81e12;
+  --blue: #3b1d14;
+  --sun: #ffe07a;
+  --display: Londrina, 'Arial Black', sans-serif;
+  --pattern: url(/games/sperduti/contours.svg) var(--mat);
+}
+[data-skin=sperduti] .logo { font-size: min(20vw, 86px); line-height: 1.05; color: var(--paper); text-shadow: .05em .06em 0 var(--ink); }
+[data-skin=sperduti] .big { font-size: 23px; color: var(--paper); }
+[data-skin=sperduti] .big:disabled { color: var(--ink); }
+[data-skin=sperduti] .big.unready { color: var(--ink); background: color-mix(in srgb, var(--paper) 55%, var(--mat)); }
+
+/* ---------- il cartello e la puntina smarrita */
+
+.spe-lost { display: block; overflow: visible; }
+.spe-lost .line { stroke: var(--ink); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+.spe-lost .paper { fill: var(--paper); }
+.spe-lost .white { fill: #fff; stroke-width: 4; }
+.spe-lost .pole { fill: #a4562b; }
+.spe-lost .body { fill: #d9291c; }
+.spe-lost .ground { fill: var(--ink); opacity: .25; }
+.spe-lost :is(.legs, .mouth, .folds, .trail) { fill: none; }
+.spe-lost .mouth { stroke-width: 4; }
+.spe-lost .folds { stroke-width: 2.5; }
+.spe-lost .trail { stroke: #d9291c; stroke-width: 3; stroke-dasharray: 4 5; }
+.spe-lost text { font: 400 25px var(--display); fill: var(--ink); text-anchor: middle; }
+.spe-lost :is(.b1, .b2, .b3) { transform-origin: 110px 0; animation: spe-spin 4s infinite; }
+.spe-lost .b2 { animation-delay: -1.4s; }
+.spe-lost .b3 { animation-delay: -2.7s; }
+.spe-lost .walker { transform-origin: 204px 206px; animation: spe-sway 1.6s infinite alternate ease-in-out; }
+.spe-lost .eyes { fill: var(--ink); animation: spe-look 2.6s infinite; }
+.spe-lost .chart { transform-origin: 203px 173px; animation: spe-turn 5.2s infinite; }
+.spe-lost .sweat { fill: #8ed0d8; stroke-width: 3; animation: spe-sweat 2.6s infinite; }
+.spe-lost .marks text { font-size: 32px; fill: var(--red); animation: spe-ask 2.6s infinite; }
+.spe-lost .marks text + text { animation-delay: 1.3s; }
+@keyframes spe-spin { 0%, 55%, 100% { transform: none; } 70% { transform: scaleX(-.35); } 82% { transform: scaleX(1.12); } }
+@keyframes spe-sway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+@keyframes spe-look { 0%, 40%, 100% { transform: translateX(-5px); } 50%, 90% { transform: translateX(5px); } }
+@keyframes spe-turn { 0%, 42% { transform: none; } 50%, 92% { transform: rotate(180deg); } 100% { transform: rotate(360deg); } }
+@keyframes spe-sweat { 0%, 30% { opacity: 0; transform: none; } 45% { opacity: 1; } 90%, 100% { opacity: 0; transform: translateY(22px); } }
+@keyframes spe-ask { 0%, 100% { opacity: 0; transform: translateY(8px); } 30%, 70% { opacity: 1; transform: none; } }
+
+/* ---------- la foto a tutto schermo; con la mappa aperta diventa una finestrella */
+
+.spe-stage { position: relative; flex: 1 0 300px; margin: 0 -16px; overflow: hidden; container-type: size; border-block: 4px solid var(--ink); }
+.spe-mapbox, .spe-map { position: absolute; inset: 0; }
+/* Il foglio di MapLibre, che arriva dopo, la metterebbe in position: relative. */
+.spe-mapbox > .spe-map { position: absolute; background: #8ed0d8; }
+.spe-frozen .spe-mapbox { pointer-events: none; }
+.spe-photo { position: absolute; z-index: 3; left: 0; top: 0; width: 100cqw; height: 100cqh; overflow: hidden; background: #111; transition: width .25s, height .25s, left .25s, top .25s; }
+/* I 76 px in più escono in alto, con il nome della via. */
+.spe-photo iframe { position: absolute; left: 50%; top: 50%; width: 100cqw; height: calc(100cqh + 76px); margin: calc(-50cqh - 76px) 0 0 -50cqw; border: 0; transition: transform .25s; }
+.spe-mapping .spe-photo { left: 10px; top: 10px; width: 126px; height: 126px; border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 4px 10px rgb(0 0 0 / .35); }
+.spe-mapping .spe-photo iframe { transform: scale(.36); }
+.spe-unfold { display: none; position: absolute; inset: 0; border-radius: 0; background: none; }
+.spe-mapping .spe-unfold { display: block; }
+.spe-loader { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; font: 400 26px/1.2 var(--display); text-align: center; text-wrap: balance; background: var(--mat); }
+.spe-mapping .spe-loader { padding: 6px; font-size: 14px; }
+
+.spe-pin { display: block; width: 100%; overflow: visible; }
+.spe-pin path { fill: var(--pin); stroke: #3b1d14; stroke-width: 3; }
+.spe-pin text { font: 800 16px Archivo, sans-serif; fill: #1c1712; text-anchor: middle; }
+.spe-center { position: absolute; left: 50%; top: 50%; width: 38px; height: 48px; margin: -46px 0 0 -19px; pointer-events: none; filter: drop-shadow(0 3px 2px rgb(0 0 0 / .35)); transition: transform .15s; }
+.spe-dragging .spe-center { transform: translateY(-9px); }
+/* Il punto esatto. */
+.spe-guess .spe-stage::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--ink); pointer-events: none; }
+.spe-tip { position: absolute; left: 50%; bottom: 44px; width: max-content; max-width: calc(100% - 136px); padding: 6px 12px; border-radius: 9px; font-size: 14px; font-weight: 700; line-height: 1.25; text-align: center; color: var(--paper); background: var(--ink); transform: translateX(-50%); pointer-events: none; }
+.spe-zoom { position: absolute; right: 8px; bottom: 34px; display: grid; gap: 6px; }
+.spe-zoom button { width: 46px; padding: 0; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--ink); }
+.spe-failed { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; font-weight: 700; background: var(--mat); }
+.spe-mapbox .maplibregl-ctrl-attrib { font: 500 10px/1.3 Archivo, sans-serif; }
+.spe-back { flex: none; width: 92px; }
+/* Sulla foto c'è un pulsante solo, quello che apre la mappa: non si conferma alla cieca. */
+.spe-looking .spe-back ~ .big + .big { display: none; }
+
+/* ---------- rivelazione */
+
+.spe-where { min-height: 34px; padding: 0 4px; font-size: 27px; text-align: center; }
+.spe-where.spe-found { animation: spe-pop .35s cubic-bezier(.2, 1.6, .4, 1); }
+.spe-result .spe-stage { flex: none; height: clamp(230px, 44dvh, 460px); }
+.spe-mark { width: 30px; }
+.spe-mark.spe-own { z-index: 1; width: 40px; }
+.spe-drop { animation: spe-drop .35s cubic-bezier(.4, 0, .7, 1) both; }
+.spe-star { width: 40px; margin-left: -5px; animation: spe-star .4s cubic-bezier(.2, 1.8, .4, 1) both; }
+.spe-star svg { display: block; }
+.spe-star path { fill: #d9291c; stroke: #3b1d14; stroke-width: 3; stroke-linejoin: round; }
+.spe-note { min-height: 36px; }
+.spe-list { list-style: none; padding: 0 0 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.spe-row { display: flex; align-items: center; gap: 7px; min-height: 42px; padding: 4px 12px; border: 3px solid transparent; border-radius: 12px; background: var(--paper); animation: spe-pop .3s cubic-bezier(.2, 1.4, .4, 1); }
+.spe-row.spe-best { background: var(--sun); }
+.spe-row.spe-own { border-color: var(--ink); }
+.spe-row i { flex: none; width: 25px; font: 400 19px/1 var(--display); }
+.spe-row b { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
+.spe-row .who { min-width: 0; }
+.spe-row > span:last-child { flex: none; width: 64px; display: grid; justify-items: end; }
+.spe-row strong { font: 400 20px/1.1 var(--display); }
+.spe-row small { font-size: 11px; font-weight: 600; line-height: 1.2; }
+.spe-legend { padding: 0 12px; font-size: 13px; font-weight: 600; text-align: right; }
+.spe-missing { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 2px; font-size: 14px; font-weight: 600; }
+.facts .spe-spots { gap: 0; font-weight: 700; }
+@keyframes spe-pop { from { transform: scale(.7); opacity: 0; } }
+@keyframes spe-drop { from { transform: translateY(-160px); opacity: 0; } }
+@keyframes spe-star { from { transform: scale(0) rotate(-90deg); } }

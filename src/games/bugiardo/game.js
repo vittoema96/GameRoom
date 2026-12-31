@@ -45,6 +45,7 @@ export class Bugiardo extends Game {
   static PHASES = [['WRITE', 'Bugie'], ['VOTE', 'Scelta'], ['REVEAL', 'Rivelazione'], ['FINAL', 'Classifica']];
   static TOGETHER = ['WRITE', 'VOTE'];
   static SHOWS = ['REVEAL'];
+  static THROWS = ['WRITE', 'VOTE'];
 
   static lengths() { return { short: { ROUNDS: 4 }, medium: { ROUNDS: 6 }, long: { ROUNDS: 9 } }; }
 

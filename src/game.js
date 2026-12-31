@@ -1,5 +1,6 @@
 import { GameError } from './errors.js';
 import { integer, string } from './input.js';
+import { BOT_MS, GAP_MS, ITEMS, MAX_THROWS, quietMs, SAFE_MS } from './throws.js';
 
 /** Margine dopo lo zero, per ricevere l'ultima bozza dai telefoni. */
 const GRACE_MS = 1000;
@@ -30,6 +31,8 @@ export class Game {
   static TOGETHER = [];
   /** Fasi in cui non si manda niente: allo zero si passa subito oltre. */
   static SHOWS = [];
+  /** Fasi in cui chi ha finito può lanciare pomodori e reazioni a chi non ha finito: vedi throws.js. */
+  static THROWS = [];
 
   /**
    * Quanto si gioca con ogni durata, in count: { short, medium, long }, ognuna con gli stessi valori di SETTINGS. Cambia la
@@ -69,6 +72,8 @@ export class Game {
     /** Dopo quanto la rivelazione in corso è finita e si può toccare «Avanti», o null dove non c'è. beat cambia a ogni fase. */
     this.revealMs = null;
     this.beat = 0;
+    /** Quando un bot tirerà qualcosa, o null se in questa fase l'ha già fatto. */
+    this.botThrowAt = null;
     this.paused = false;
     this.pausedRemaining = 0;
     /** Perché il gioco è finito prima del tempo: 'host' se l'ha chiuso lui, 'few' se si è rimasti in troppo pochi. */
@@ -113,6 +118,13 @@ export class Game {
     return question;
   }
 
+  /**
+   * Qualcosa da chiedere a un altro sito, o null: una funzione che riceve fetch e restituisce una promessa. La esegue il server, una alla volta,
+   * intanto che si gioca, e passa a deliver il risultato, o null se è andata male. Il gioco non deve mai aspettarla.
+   */
+  errand() { return null; }
+  deliver() {}
+
   // ---------------------------------------------------------------- fasi
 
   /**
@@ -125,13 +137,14 @@ export class Game {
     this.phaseMs = ms;
     this.revealMs = revealMs;
     this.beat++;
+    this.botThrowAt = now + BOT_MS;
     this.endsAt = now + ms;
     this.pausedRemaining = ms;
     this.#drafts.clear();
     for (const p of this.players) {
       const wait = Math.min(1000 + this.rnd.int(3000), Math.trunc(ms / 2));
       // I bot non fanno aspettare chi ha già visto la rivelazione.
-      Object.assign(p.game, { done: false, botAt: now + (revealMs === null ? wait : 0) }, this.freshPhase());
+      Object.assign(p.game, { done: false, botAt: now + (revealMs === null ? wait : 0), thrown: 0, thrownAt: null, hitAt: null }, this.freshPhase());
     }
     this.event(`Fase ${phase}`);
   }
@@ -188,6 +201,7 @@ export class Game {
     if (!this.timed || this.paused) return;
     const { now } = this.#room;
     for (const p of this.players) if (p.bot && !p.game.done && now >= p.game.botAt) this.#fill(p);
+    this.#botThrow();
     this.advanceIfAllDone();
     const grace = PAUSES.includes(this.phase) || this.constructor.SHOWS.includes(this.phase) ? 0 : GRACE_MS;
     if (this.timed && now >= this.endsAt + grace) this.proceed();
@@ -219,7 +233,60 @@ export class Game {
   act(p, body) {
     if (body.type === 'ready') this.ready(p, string(body.next), body.done === true);
     else if (body.type === 'next') this.#seenEnough(p, integer(body.beat));
+    else if (body.type === 'throw') this.throwAt(p, string(body.to), string(body.what));
     else if (this.play(p, body) === false) throw new GameError('Azione sconosciuta', 400);
+  }
+
+  // ---------------------------------------------------------------- pomodori e reazioni
+
+  /** Quanto manca prima che smettano i lanci, o 0 se adesso non si lancia. */
+  get #throwingMs() {
+    if (!this.#room.throws || !this.constructor.THROWS.includes(this.phase)) return 0;
+    return Math.max(0, this.remaining - quietMs(this.phaseMs));
+  }
+
+  /** Millesimi che restano di un'attesa cominciata a since, o 0. */
+  #left(since, ms) { return since === null ? 0 : Math.max(0, since + ms - this.#room.now); }
+
+  /** A chi può lanciare p: chi è in linea e ha ancora da fare. */
+  #targets(p) { return this.players.filter(t => t !== p && t.connected && !t.game.done); }
+
+  throwAt(p, to, what) {
+    if (!ITEMS.includes(what)) throw new GameError('Oggetto sconosciuto', 400);
+    if (!this.#throwingMs) throw new GameError('Troppo tardi per lanciare');
+    if (!p.game.done) throw new GameError('Prima finisci la tua parte');
+    if (p.game.thrown >= MAX_THROWS) throw new GameError('Hai finito i lanci');
+    if (this.#left(p.game.thrownAt, GAP_MS)) throw new GameError('Aspetta un attimo prima di lanciare ancora');
+    const target = this.#targets(p).find(t => t.id === to);
+    if (!target) throw new GameError('Troppo tardi: ha già finito');
+    if (this.#left(target.game.hitAt, SAFE_MS)) throw new GameError(`${target.name} ne ha appena preso uno`);
+    const { now } = this.#room;
+    p.game.thrown++;
+    p.game.thrownAt = now;
+    target.game.hitAt = now;
+    this.#room.hit(target, p.name, what);
+    this.changed();
+  }
+
+  /** Un bot che ha finito tira una cosa a caso a una persona. */
+  #botThrow() {
+    if (this.botThrowAt === null || this.#room.now < this.botThrowAt || !this.#throwingMs) return;
+    const bot = this.players.find(p => p.bot && p.game.done);
+    const people = bot ? this.#targets(bot).filter(t => !t.bot && !this.#left(t.game.hitAt, SAFE_MS)) : [];
+    if (!people.length) return;
+    this.botThrowAt = null;
+    this.throwAt(bot, people[this.rnd.int(people.length)].id, ITEMS[this.rnd.int(ITEMS.length)]);
+  }
+
+  /** Per chi può lanciare: quanti ne ha, quanto deve aspettare, tra quanto si smette e a chi, con quanto manca prima che si possa colpire. */
+  #throwsView(me) {
+    const { done, thrown, thrownAt } = me.game;
+    const endsMs = this.#throwingMs;
+    if (!done || !endsMs) return null;
+    return {
+      left: MAX_THROWS - thrown, waitMs: this.#left(thrownAt, GAP_MS), endsMs,
+      targets: this.#targets(me).map(t => ({ id: t.id, name: t.name, safeMs: this.#left(t.game.hitAt, SAFE_MS) })),
+    };
   }
 
   #fill(p) {
@@ -278,6 +345,8 @@ export class Game {
     if (this.over) Object.assign(v, { standings: this.ranking(), stopped: this.stopped });
     if (this.timed) Object.assign(v, { remainingMs: this.remaining, totalMs: this.phaseMs });
     if (this.constructor.SHOWS.includes(this.phase)) Object.assign(v, { nextMs: this.nextMs, beat: this.beat });
+    const throwing = this.#throwsView(me);
+    if (throwing) v.throwing = throwing;
     // Il telefono se lo segna, per la prossima stanza.
     const count = this.shown?.counts[me.id];
     if (count && this.knows(me)) v.seen = [this.shown.code, ...count];

@@ -66,6 +66,7 @@ export class PiuOMeno extends Game {
   static PHASES = [['PICK', 'Percentuale'], ['GUESS', 'Più o meno'], ['RESULT', 'Risultato'], ['FINAL', 'Classifica']];
   static TOGETHER = ['GUESS'];
   static SHOWS = ['RESULT'];
+  static THROWS = ['PICK', 'GUESS'];
 
   static lengths(n) {
     const few = n <= FEW;

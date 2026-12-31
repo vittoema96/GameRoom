@@ -77,6 +77,23 @@ function note(from, to, at, length, { type = 'triangle', gain = 1 } = {}) {
   wave.start(start);
   wave.stop(start + length);
 }
+/** Un soffio di rumore filtrato: schizzi, fruscii, applausi. */
+function noise(at, length, frequency, gain = 1, type = 'lowpass') {
+  const start = audio.currentTime + at;
+  const buffer = audio.createBuffer(1, Math.ceil(audio.sampleRate * length), audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let k = 0; k < data.length; k++) data[k] = Math.random() * 2 - 1;
+  const source = audio.createBufferSource();
+  const filter = audio.createBiquadFilter();
+  const level = audio.createGain();
+  source.buffer = buffer;
+  filter.type = type;
+  filter.frequency.value = frequency;
+  level.gain.setValueAtTime(gain, start);
+  level.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  source.connect(filter).connect(level).connect(volume);
+  source.start(start);
+}
 const tune = (tones, step, length, options) => tones.forEach((f, k) => note(f, f, k * step, k === tones.length - 1 ? length * 2 : length, options));
 
 const SOUNDS = {
@@ -97,9 +114,16 @@ const SOUNDS = {
   fanfare: () => { tune([392, 523, 659, 784, 659, 784], 0.14, 0.24); tune([262, 330, 392, 523, 392, 523], 0.14, 0.24, { gain: 0.5 }); },
 };
 
+/** Fermo in secondo piano le note si accumulerebbero e partirebbero tutte insieme al ritorno. */
+const silent = () => !on || audio?.state !== 'running' || document.hidden;
+
+/** Il suono di un lancio, vedi effects.js: run(tone, noise) lo compone, con tone(quando, durata, da, a, volume, onda). */
+export function playThrow(run) {
+  if (!silent()) run((at, length, from, to, gain = 0.6, type = 'triangle') => note(from, to, at, length, { type, gain }), noise);
+}
+
 export function play(name) {
-  // Fermo in secondo piano le note si accumulerebbero e partirebbero tutte insieme al ritorno.
-  if (!on || audio?.state !== 'running' || document.hidden) return;
+  if (silent()) return;
   if (DUCK[name]) duck(DUCK[name]);
   SOUNDS[name]();
 }

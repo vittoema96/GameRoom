@@ -46,6 +46,7 @@ test('quanto si gioca, in 5, in 7 e in 10', () => {
     assert.deepEqual(rounds('piuomeno', n), n === 5 ? [1, 2, 3] : [1, 1, 2]);
     assert.deepEqual(rounds('bugiardo', n), [4, 6, 9]);
     assert.deepEqual(rounds('stime', n), [5, 9, 14]);
+    assert.deepEqual(rounds('stella', n), [5, 8, 12]);
     assert.deepEqual(rounds('secondo', n), [3, 5, 8]);
     assert.deepEqual(rounds('cattive', n), [3, 5, 8]);
     for (const id of ['impostore', 'falso']) {

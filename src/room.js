@@ -8,7 +8,7 @@ import { defaults, LENGTHS } from './settings.js';
  * Versione delle viste, delle azioni e dello stato salvato, da aumentare insieme a quella di public/room.js quando
  * cambiano. Chi ha la pagina vecchia aperta viene avvisato, e le partite salvate con un'altra versione si chiudono.
  */
-export const PROTOCOL = 30;
+export const PROTOCOL = 34;
 
 export const MAX_PLAYERS = 20;
 export const MAX_NAME = 14;
@@ -41,6 +41,8 @@ export class Room {
   #games;
   /** Le domande già viste da ognuno, per id: vedi seen.js. Sono pesanti, quindi si salvano a parte e un cambiamento è un oggetto nuovo. */
   #histories = new Map();
+  /** I colpi da consegnare subito a chi li riceve: { to, from, what }. Non si salvano, dopo un attimo non servono più. */
+  #hits = [];
 
   constructor(code, clock, rnd, games = GAMES) {
     this.#clock = clock;
@@ -65,6 +67,8 @@ export class Room {
     /** Con la votazione la scaletta la decidono i voti: ballots ha i giochi scelti da ognuno, per id del giocatore. */
     this.voting = false;
     this.ballots = {};
+    /** Se durante i giochi si possono lanciare pomodori e reazioni: vedi throws.js. */
+    this.throws = true;
     /** Posizione nella scaletta del gioco in corso; in lobby game è null. */
     this.position = 0;
     this.game = null;
@@ -304,6 +308,15 @@ export class Room {
     // Tornando indietro resta quello che aveva vinto, da ritoccare a mano.
     this.#countVotes();
     this.event(voting ? 'I giochi si votano' : "I giochi li sceglie l'host");
+  }
+
+  /** L'host decide se durante i giochi si possono lanciare pomodori e reazioni. */
+  setThrows(by, on) {
+    this.requireHost(by);
+    this.#requireLobby();
+    if (this.throws === on) return;
+    this.throws = on;
+    this.event(`Pomodori e reazioni: ${on ? 'sì' : 'no'}`);
   }
 
   /** I giochi che un giocatore ha voglia di fare, finale compreso: anche tutti o nessuno. */
@@ -570,6 +583,7 @@ export class Room {
       case 'choose': return this.choose(me, list(body.games));
       case 'voting': return this.setVoting(me, body.on === true);
       case 'closing': return this.setClosing(me, body.on === true);
+      case 'throws': return this.setThrows(me, body.on === true);
       case 'ballot': return this.vote(me, list(body.games));
       case 'setting': return this.changeSetting(me, string(body.game), string(body.key), integer(body.value));
       case 'length': return this.setLength(me, string(body.length));
@@ -656,6 +670,7 @@ export class Room {
     return {
       phase: 'LOBBY',
       voting: this.voting,
+      throws: this.throws,
       majority: this.#majority,
       length: this.length,
       problem: this.#problem(this.program, this.players.length),
@@ -689,6 +704,12 @@ export class Room {
   #playerView(p, me) {
     return { id: p.id, name: p.name, bot: p.bot, connected: p.connected, ...this.game?.playerView(p, me) };
   }
+
+  /** Un lancio andato a segno. */
+  hit(target, from, what) { if (!target.bot) this.#hits.push({ to: target.id, from, what }); }
+
+  /** I colpi non ancora consegnati, una volta sola. */
+  takeHits() { return this.#hits.splice(0); }
 
   /** Un pezzo da mostrare sui telefoni, o undefined. */
   piece(id) {

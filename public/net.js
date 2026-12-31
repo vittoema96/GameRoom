@@ -24,7 +24,7 @@ export async function request(method, path, body) {
  * Il filo tra un telefono e la sua stanza: un WebSocket che si riapre da solo. A ogni cambiamento arriva la vista intera,
  * quindi dopo un buco di rete basta l'ultima.
  *
- * onState(view) a ogni novità, onOnline(bool) quando la rete va e viene, onGone(messaggio) se non si è più in stanza.
+ * onState(view) a ogni novità, onHit({ from, what }) se qualcuno ci lancia qualcosa, onOnline(bool) quando la rete va e viene, onGone(messaggio) se non si è più in stanza.
  */
 export class Link {
   #session;
@@ -95,6 +95,8 @@ export class Link {
     } else if (message.t === 'done') {
       this.#actions.get(message.id)?.(message.error ? failure(message.error, message.status) : null);
       this.#actions.delete(message.id);
+    } else if (message.t === 'hit') {
+      this.#on.onHit(message);
     } else if (message.t === 'gone') {
       this.end();
       this.#on.onGone(message.error);

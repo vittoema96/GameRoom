@@ -33,6 +33,7 @@ export class Ruota extends Game {
   static PHASES = [['BET', 'Puntate'], ['PLACE', 'Segnalini'], ['SPIN', 'Ruota'], ['FINAL', 'Fine']];
   static TOGETHER = ['BET', 'PLACE'];
   static SHOWS = ['SPIN'];
+  static THROWS = ['BET', 'PLACE'];
 
   static estimateMs(s, n, quick) { return quick ? 10_000 + 8000 + REVEAL_MS + 5000 : BET_MS + PLACE_MS + REVEAL_MS + LOOK_MS; }
 

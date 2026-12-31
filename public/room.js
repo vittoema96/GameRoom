@@ -6,6 +6,7 @@ import { Link } from '/net.js';
 import { remember } from '/seen.js';
 import { buzz, play } from '/sound.js';
 import { theme } from '/theme.js';
+import { clearHit, offerThrows, takeHit } from '/throws.js';
 
 /**
  * Il telefono dentro la stanza: connessione, vista corrente, schermata a video e pezzi comuni a tutti i giochi.
@@ -13,7 +14,7 @@ import { theme } from '/theme.js';
  */
 
 /** Deve coincidere con PROTOCOL in src/room.js: chi ha aperta la pagina vecchia deve ricaricarla. */
-const PROTOCOL = 30;
+const PROTOCOL = 34;
 const DRAFT_MS = 700;
 const RETRY_MS = 1000;
 const UPDATING_MS = 5000;
@@ -43,7 +44,7 @@ export function enter(session, { describe, onGone }) {
   app.replaceChildren(waiting(session.room));
   leaving = false;
   // A chi esce di sua volontà non serve sentirsi dire che non è più in stanza.
-  link = new Link(session, { onState: apply, onOnline: setOnline, onGone: message => exit(leaving ? undefined : message) });
+  link = new Link(session, { onState: apply, onHit: takeHit, onOnline: setOnline, onGone: message => exit(leaving ? undefined : message) });
 }
 
 /** Finché non arriva la prima vista. Di solito è un attimo e non si vede; se il server non risponde si può uscire. */
@@ -69,6 +70,8 @@ function clear() {
   delete app.dataset.phase;
   delete app.dataset.game;
   setMenu(null);
+  offerThrows(null);
+  clearHit();
   setMusic(null);
   dress();
 }
@@ -189,6 +192,7 @@ function show(next) {
     const moved = screen !== null;
     screen?.close?.();
     screen?.next?.close();
+    clearHit();
     screen = { key, expired: false, ...build() };
     // Dopo ogni rivelazione, in ogni gioco. slot è dove metterlo, se non in fondo.
     screen.next = 'beat' in next ? nextBar() : null;
@@ -205,6 +209,7 @@ function show(next) {
   screen.update?.();
   screen.next?.update();
   menu(game);
+  offerThrows(next.throwing);
   game?.sync?.(next);
   if (news) toast(news);
   tickClock();

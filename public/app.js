@@ -1,7 +1,7 @@
 import { company, icon } from '/art.js';
 import { h } from '/dom.js';
 import { GAMES } from '/games/index.js';
-import { ask, howTo } from '/menu.js';
+import { ask, howTo, showRules } from '/menu.js';
 import { musicButton, setMusic } from '/music.js';
 import { request } from '/net.js';
 import { act, enter, hostName, isHost, number, ranking, readyBar, screen, tint, toast, view, who } from '/room.js';
@@ -297,6 +297,9 @@ function gamesPanel() {
     }
   };
 
+  const throwing = h('button.toggle.throwing', { type: 'button', role: 'switch', onclick: () => act('throws', { on: !view.throws }) }, icon('tomato'),
+    h('span', {}, h('b', {}, 'Pomodori e reazioni'), h('small', {}, 'Chi ha finito può disturbare chi sta ancora giocando')), h('i', { 'aria-hidden': 'true' }));
+
   // Scelte e voti cambiano subito sul telefono: più tocchi di fila non devono aspettare il server.
   /** Il finale, se è acceso. */
   const ending = () => (view.closing?.on ? [view.closing] : []);
@@ -359,7 +362,7 @@ function gamesPanel() {
     grip.addEventListener('pointercancel', drop, { once: true });
   };
 
-  // Righe e manifesti restano gli stessi: rifarli a ogni voto farebbe ripartire le animazioni e chiuderebbe le istruzioni.
+  // Righe e manifesti restano gli stessi: rifarli a ogni voto farebbe ripartire le animazioni.
   const rows = new Map(view.games.map(game => {
     const { id, name } = game;
     const order = h('i');
@@ -384,7 +387,7 @@ function gamesPanel() {
     const tools = h('div.tools');
     const el = h('li.game', { 'data-skin': id }, h('div.art', {}, GAMES[id].cover()),
       h('div.about', {}, h('b', {}, name), h('span', {}, tagline), voters), tools,
-      h('details', {}, h('summary', {}, 'Come si gioca'), howTo(GAMES[id])));
+      h('button.rules', { type: 'button', 'aria-label': `Come si gioca a ${name}`, 'aria-haspopup': 'dialog', onclick: () => showRules({ id, name }, GAMES[id]) }, icon('help'), 'Come si gioca'));
     return [id, { el, voters, tools }];
   }));
 
@@ -454,10 +457,11 @@ function gamesPanel() {
 
   let shown = '';
   return {
-    el: h('div.playlist', {}, modes, lengthTitle, lengthPicker, title, note, line, othersTitle, posters, closer?.el, dialogs),
+    el: h('div.playlist', {}, modes, lengthTitle, lengthPicker, throwing, title, note, line, othersTitle, posters, closer?.el, dialogs),
     update() {
       for (const p of panels.values()) p.update();
-      modes.hidden = !isHost();
+      modes.hidden = throwing.hidden = !isHost();
+      throwing.setAttribute('aria-checked', String(view.throws));
       [...modes.children].forEach((b, k) => b.setAttribute('aria-pressed', String(view.voting === (k === 1))));
       if (!sending) {
         ids = view.playlist.map(g => g.id);

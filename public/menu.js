@@ -28,6 +28,13 @@ export function ask({ title, text, yes, no: stay = 'Annulla', run }) {
 /** Come funziona un gioco, in poche righe con un'icona. */
 export const howTo = game => h('ol.how', {}, game.how.map(([name, text]) => h('li', {}, icon(name), h('span', {}, text))));
 
+/** Le istruzioni di un gioco in un foglio con i suoi colori, da aprire in lobby senza spostare le schede. */
+export function showRules({ id, name }, game) {
+  const dialog = sheet('.rules-sheet', { 'data-skin': id, 'aria-labelledby': 'rules-title' },
+    h('div.art', {}, game.cover()), h('h2', { id: 'rules-title' }, name), howTo(game),
+    h('button.big', { type: 'button', onclick: () => dialog.close() }, 'Ho capito'));
+}
+
 const button = h('button.menu-button', { type: 'button', 'aria-label': 'Menu', 'aria-haspopup': 'dialog', hidden: true, onclick: () => open() }, icon('menu'));
 document.body.append(button);
 

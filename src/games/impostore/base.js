@@ -52,6 +52,7 @@ export class ImpostorGame extends Game {
   static PHASES = [['ROLE', 'Parola'], ['TURN', 'Turni'], ['VOTE', 'Voto'], ['VERDICT', 'Verdetto'], ['GUESS', null], ['RESULT', 'Risultato'], ['FINAL', 'Classifica']];
   static TOGETHER = ['ROLE', 'TURN', 'VOTE', 'GUESS'];
   static SHOWS = ['VERDICT', 'RESULT'];
+  static THROWS = ['TURN', 'VOTE'];
   /** Le parole del gioco: { word, hint }. */
   static WORDS = [];
   static get POOL() { return this.WORDS; }

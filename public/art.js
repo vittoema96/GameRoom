@@ -35,9 +35,11 @@ const ICONS = {
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   menu: '<path d="M4 6.5h16M4 12h16M4 17.5h16"/>',
   buzz: '<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4 8v8M20 8v8"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.7a2.6 2.6 0 115 .8c-.5 1.4-2.5 1.5-2.5 3.2M12 16.8h.01"/>',
   door: '<path d="M13 4H5v16h8M10 12h11M17 8l4 4-4 4"/>',
   timer: '<circle cx="12" cy="14" r="7.5"/><path d="M12 14V10M9.5 2.5h5M12 2.5v4"/>',
   hidden: '<path d="M3 12c5-8 13-8 18 0-5 8-13 8-18 0zM4 20L20 4"/>',
+  tomato: '<path d="M12 8c-5-3-9 0-9 5a9 8 0 0018 0c0-5-4-8-9-5z"/><path d="M12 8l-4-3M12 8l4-3M12 8V3"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
 };
 

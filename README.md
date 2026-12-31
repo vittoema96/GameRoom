@@ -10,6 +10,7 @@ in lobby. Ogni gioco mostra la sua classifica; se se ne fanno almeno due, alla f
 punti di tutti i giochi così come sono: i nomi escono dall'ultimo al primo, coi soprannomi vinti nei singoli giochi.
 L'host può chiudere la serata con la ruota, «O la va o la spacca»: sta sempre per ultima, dopo almeno un gioco, e ognuno rischia i punti già vinti.
 Le domande già viste escono per ultime, anche in altre stanze, e in T-KO tornano disegni e slogan che hanno vinto nelle partite passate: se lo ricordano i telefoni.
+Chi ha già finito può disturbare chi sta ancora giocando con pomodori e reazioni; l'host li spegne in lobby.
 Dopo ogni rivelazione c'è «Avanti»: quando l'hanno toccato tutti si va oltre senza aspettare la fine del tempo.
 
 | Gioco | Giocatori | Regole |
@@ -22,6 +23,8 @@ Dopo ogni rivelazione c'è «Avanti»: quando l'hanno toccato tutti si va oltre 
 | Stime | da 3 a 20, bot compresi | [src/games/stime](src/games/stime/README.md) |
 | Al Secondo, il cronometro nascosto | da 3 a 20, bot compresi | [src/games/secondo](src/games/secondo/README.md) |
 | Carte Cattive, non per persone sensibili | da 3 a 20, bot compresi | [src/games/cattive](src/games/cattive/README.md) |
+| Sperduti, da qualche parte nel mondo | da 3 a 20, bot compresi | [src/games/sperduti](src/games/sperduti/README.md) |
+| Una Stella, le recensioni assurde | da 3 a 20, bot compresi | [src/games/stella](src/games/stella/README.md) |
 | O la va o la spacca, la ruota finale | da 3 a 20, bot compresi | [src/games/ruota](src/games/ruota/README.md) |
 
 Tutto in JavaScript, ospitato gratis su Cloudflare: gli amici aprono un link, anche in 4G, e il computer resta spento.
@@ -82,6 +85,7 @@ La stanza non conosce le regole dei giochi, e i giochi non conoscono la rete.
 - `src/game.js`: la base di ogni gioco. Fasi a tempo, conferme, pause in cui ognuno dà il pronto, bot e comandi per le prove (`debug…`, solo
   in locale: `POST /api/debug/<stanza>`).
 - `src/games`: le regole di ogni gioco.
+- `src/throws.js`: oggetti e limiti dei lanci, che partono dalle fasi elencate in `THROWS` di ogni gioco. Le regole stanno in `src/game.js`.
 - `src/sheet.js`: i controlli sui disegni fatti al telefono, per qualsiasi gioco.
 - `src/worker.js`: il server. Ogni stanza è un Durable Object di Cloudflare: tiene aperto un WebSocket per telefono, manda
   a ognuno la propria vista a ogni cambiamento e salva la partita, che così riprende anche dopo un riavvio.
@@ -89,6 +93,8 @@ La stanza non conosce le regole dei giochi, e i giochi non conoscono la rete.
   comuni (timer, giocatori, conferma, pronto, fine gioco), `net.js` la connessione, `menu.js` il menu e le conferme, `drawing.js` il foglio,
   `needle.js` la lancetta di Stime e Più o Meno, `art.js` icone, maglietta e compagnia della Game Room, `check.js` l'avviso sui browser
   troppo vecchi.
+- `public/throws.js` e `public/effects.js`: il pannello per lanciare e gli effetti di chi viene colpito, uguali in tutti i giochi. Lasciano passare i tocchi,
+  non sono mai del tutto opachi e spariscono quando cambia la schermata. Per aggiungere un oggetto si mette lo stesso nome in `ITEMS` e in `EFFECTS`.
 - `public/games`: le schermate, i colori e la copertina di ogni gioco.
 
 Ogni gioco ha la sua identità: colori, carattere dei titoli, trama di sfondo e copertina animata. La
@@ -122,6 +128,12 @@ su tutti i telefoni finché non la si spegne dal menu, e per non sovrapporsi a c
 Negli ultimi 10 secondi il timer diventa rosso, e a 10, 5, 3, 2 e 1 avvisa con suono e vibrazione chi non ha ancora finito.
 Intanto parte il `finale` del gioco, uno spartito di 10 secondi esatti che si chiude allo scadere. Lo sentono tutti, anche dove il tempo lo
 vede solo qualcuno: quelle fasi stanno in `tense`. Nelle pause col «Pronto» la musica resta quella di sempre e si avvisa solo a 3, 2 e 1. Un gioco che non deve far capire quanto manca, come Al Secondo, non ha `finale`.
+
+### Pomodori e reazioni
+
+Lancia solo chi ha confermato, e solo a chi è in linea e deve ancora finire: 3 lanci per fase, uno ogni 5 secondi. Chi è colpito è al sicuro
+per 8 secondi. Negli ultimi 10 secondi non si lancia più, negli ultimi 5 nelle fasi fino a 20 secondi. Al Secondo non li ha, perché distrarre
+falserebbe il tempo; nemmeno gli slogan di T-KO, dove nessuno finisce prima. Un bot tira una cosa sola per fase, così si provano anche da soli.
 
 ### Domande già viste
 
