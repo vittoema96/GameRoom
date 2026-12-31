@@ -4,7 +4,7 @@ import { integer, string } from './input.js';
 /** Margine dopo lo zero, per ricevere l'ultima bozza dai telefoni. */
 const GRACE_MS = 1000;
 /** Quanto resta a video la presentazione del gioco, se non sono tutti pronti prima. */
-const INTRO_MS = 20_000;
+const INTRO_MS = 30_000;
 /** Fasi in cui ognuno dice solo se è pronto. */
 const PAUSES = ['INTRO', 'BREAK'];
 
@@ -16,7 +16,10 @@ const PAUSES = ['INTRO', 'BREAK'];
  * comune, ci si cita per id. Quello che riguarda un giocatore sta in p.game, che la stanza svuota tra un gioco e l'altro.
  */
 export class Game {
-  /** Dati del gioco: nome, descrizione, quanti si deve essere almeno, impostazioni. */
+  /**
+   * Dati del gioco: nome, descrizione, quanti si deve essere almeno. Con closing è il finale della serata: sta sempre per ultimo, dopo
+   * almeno un gioco a punti, e finito quello si va subito alla classifica totale.
+   */
   static INFO = { name: '', tagline: '', minPlayers: 2 };
   static SETTINGS = {};
   /** Fasi in ordine, senza INTRO e BREAK e con FINAL per ultima. Quelle con un nome si raggiungono con debugJump. */
@@ -34,8 +37,18 @@ export class Game {
   /** Altri valori iniziali che dipendono da quanti si è. */
   static usual() { return {}; }
 
-  /** Quanto dura al massimo, con queste impostazioni e questi giocatori. */
+  /**
+   * I secondi che bastano per le fasi che finiscono prima se hanno confermato tutti, con le chiavi di SETTINGS: il tempo di leggere,
+   * pensare e rispondere, contando il più lento. Sono ipotesi, non misure. Una fase che dura sempre tutto il suo tempo non c'è.
+   */
+  static QUICK = {};
+  /** Quanto dura con queste impostazioni e questi giocatori, se ogni fase usa tutto il suo tempo. Con quick si tocca «Avanti» appena si è letto. */
   static estimateMs() { return 0; }
+  /** Quanto dura al minimo e al massimo. */
+  static estimate(settings, n) {
+    const quick = Object.fromEntries(Object.entries(this.QUICK).map(([key, seconds]) => [key, Math.min(seconds, settings[key])]));
+    return { min: this.estimateMs({ ...settings, ...quick }, n, true), max: this.estimateMs(settings, n, false) };
+  }
 
   #room;
   #pieces = new Map();
@@ -74,6 +87,8 @@ export class Game {
   get rnd() { return this.#room.rnd; }
   /** Un oggetto di dati semplici che resta da una partita all'altra di questo gioco, finché vive la stanza. */
   get memory() { return this.#room.memory; }
+  /** I punti fatti da ognuno nei giochi già finiti della serata, per id. */
+  get earned() { return this.#room.earned; }
   /** Il gioco è finito: tocca all'host passare oltre. */
   get over() { return this.phase === 'FINAL'; }
   get timed() { return this.phase !== 'FINAL'; }
@@ -140,6 +155,7 @@ export class Game {
   finish() {
     this.phase = 'FINAL';
     this.event('Gioco finito');
+    this.#room.gameOver();
   }
 
   requirePhase(expected) {
@@ -269,7 +285,7 @@ export class Game {
   play() { return false; }
   /** Fa la mossa al posto di un bot, o di tutti nel debug, conservando quello che il giocatore ha già fatto. */
   autofill() {}
-  /** I punti di tutti a gioco finito, [{ id, points }] con interi da 0 in su, o null se il gioco non ne dà. */
+  /** I punti di tutti a gioco finito, [{ id, points }] con interi da 0 in su, o null se il gioco non ne dà. Solo un finale può toglierne. */
   standings() { return null; }
   /** I campi di p.game da azzerare all'inizio di ogni fase. */
   freshPhase() { return {}; }

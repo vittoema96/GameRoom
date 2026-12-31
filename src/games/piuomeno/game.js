@@ -19,8 +19,8 @@ export const BET_POOL = MAX_POINTS - PICK_POOL;
 export const REVEAL_MS = 7000;
 
 const MAX_ROUNDS = 5;
-/** Quante domande si fanno in tutto, circa, con ogni durata: in pochi si fanno più turni a testa, in tanti uno. */
-const TURNS = { short: 6, medium: 10, long: 18 };
+/** Fino a qui si è in pochi, e si fa qualche turno a testa in più. */
+const FEW = 5;
 
 /** Quanto valgono la percentuale esatta e una scommessa giusta, normale o «molto», con count giocatori e rounds turni a testa. */
 export function stakesFor(count, rounds) {
@@ -55,7 +55,7 @@ export class PiuOMeno extends Game {
   static INFO = { name: 'Più o Meno', tagline: 'Indovina la percentuale', minPlayers: 3 };
 
   static SETTINGS = {
-    ROUNDS: setting('Partita', 'Turni a testa', '', 1, 2, 1, MAX_ROUNDS),
+    ROUNDS: setting('Partita', 'Turni a testa', '', 1, 1, 1, MAX_ROUNDS),
     MUCH: setting('Partita', '«Molto» vale da una distanza di', '', 5, 15, 5, 30),
     PICK_SECONDS: setting('Tempi', 'Per scegliere la percentuale', 's', 5, 30, 10, 120),
     GUESS_SECONDS: setting('Tempi', 'Per dire più o meno', 's', 5, 20, 5, 120),
@@ -67,8 +67,12 @@ export class PiuOMeno extends Game {
   static SHOWS = ['RESULT'];
 
   static lengths(n) {
-    return Object.fromEntries(Object.entries(TURNS).map(([length, turns]) => [length, { ROUNDS: Math.max(1, Math.min(MAX_ROUNDS, Math.round(turns / n))) }]));
+    const few = n <= FEW;
+    return { short: { ROUNDS: 1 }, medium: { ROUNDS: few ? 2 : 1 }, long: { ROUNDS: few ? 3 : 2 } };
   }
+
+  /** Nel risultato ci sono anche i 7 secondi della lancetta (REVEAL_MS). */
+  static QUICK = { PICK_SECONDS: 8, GUESS_SECONDS: 6, RESULT_SECONDS: 11 };
 
   static estimateMs(s, n) {
     return 1000 * n * s.ROUNDS * (s.PICK_SECONDS + s.GUESS_SECONDS + s.RESULT_SECONDS);

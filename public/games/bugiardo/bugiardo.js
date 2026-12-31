@@ -26,7 +26,7 @@ export const bugiardo = {
     VOTE: ['Chi mente?', 'Una sola risposta è vera'],
   })[v.phase],
 
-  summary: ({ ROUNDS }) => `${ROUNDS} frasi`,
+  summary: ({ ROUNDS }) => (ROUNDS === 1 ? '1 frase' : `${ROUNDS} frasi`),
 };
 
 const title = () => `Frase ${view.round} di ${view.rounds}`;

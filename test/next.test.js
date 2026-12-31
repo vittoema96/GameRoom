@@ -35,7 +35,8 @@ const view = p => room.view(p, false);
 const next = (p, beat = view(p).beat) => room.act(p, { type: 'next', beat });
 const refused = run => assert.throws(run, GameError);
 
-for (const id of Object.keys(GAMES)) {
+// Il finale si gioca solo dopo un altro gioco: vedi ruota.test.js.
+for (const id of Object.keys(GAMES).filter(id => !GAMES[id].INFO.closing)) {
   test(`${id}: finita la rivelazione, quando toccano tutti «Avanti» si passa oltre`, () => {
     reveal(id);
     const { beat, nextMs, remainingMs, phase } = view(people[0]);

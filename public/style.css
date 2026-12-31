@@ -66,6 +66,7 @@ button:disabled { cursor: default; }
 .big, .second { width: 100%; min-height: 60px; font: 400 20px/1.1 var(--display); }
 .big { color: var(--mat); background: var(--ink); }
 .big::after, .second::after { content: ''; position: absolute; inset: 5px; border: 2px dashed currentColor; border-radius: 6px; opacity: .55; pointer-events: none; }
+.launch .big:disabled { color: var(--ink); background: color-mix(in srgb, var(--ink) 14%, var(--mat)); box-shadow: none; }
 .big.unready { color: var(--paper); background: color-mix(in srgb, var(--ink) 50%, var(--mat)); }
 .small { min-height: 44px; font-size: 15px; }
 .square { flex: none; width: 60px; min-height: 60px; padding: 0; display: grid; place-items: center; }
@@ -250,9 +251,9 @@ body:has(.home, .lobby, .opening, .overall, .final) { background: var(--pattern)
 .room { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
 .room span { font: 400 18px/1 var(--display); }
 .room strong { font: 400 46px/1 var(--display); letter-spacing: .04em; }
-.setup { margin-top: 10px; font-size: 28px; line-height: 1.1; }
 .lobby-tabs { display: flex; gap: 6px; border-bottom: 3px solid var(--ink); }
 .lobby-tabs button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; border-radius: 12px 12px 0 0; font: 400 18px/1 var(--display); }
+.lobby-tabs .todo::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
 .lobby-tabs [aria-selected=true] { color: var(--mat); background: var(--ink); }
 .invite { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; padding: 6px 0; text-align: center; font-weight: 700; text-wrap: balance; overflow-wrap: anywhere; }
 .invite button { display: flex; align-items: center; gap: 6px; padding: 6px 16px 6px 12px; }
@@ -302,6 +303,16 @@ body:has(.home, .lobby, .opening, .overall, .final) { background: var(--pattern)
 .lineup .about > span { margin-top: 1px; font-size: 12px; line-height: 1.2; }
 .lineup .tools { gap: 4px; }
 .lineup .tool { width: 40px; min-height: 44px; }
+/* Il gran finale: come una riga della scaletta, ma sta fermo in fondo a tutti i giochi. */
+.closing { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.closing-row { --ray: 60px 50%; display: flex; align-items: center; gap: 10px; min-height: 76px; padding: 8px 10px; border-radius: 14px; background: var(--pattern); }
+.closing .art { flex: none; width: 56px; }
+.closing .art svg { display: block; width: 100%; }
+.closing .about { flex: 1; }
+.closing .about > b { font-size: 18px; }
+.closing .about > span { font-size: 12px; line-height: 1.2; }
+.closing .tools { flex: none; }
+.closing .tool { width: 40px; min-height: 44px; }
 .games { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 /* La scheda di un gioco è il suo manifesto: colori, carattere e copertina sono i suoi. */
 .game { --ray: 60px 60px; position: relative; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 12px; border-radius: 16px; background: var(--pattern); transition: opacity .2s, filter .2s; }

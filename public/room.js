@@ -12,7 +12,7 @@ import { theme } from '/theme.js';
  */
 
 /** Deve coincidere con PROTOCOL in src/room.js: chi ha aperta la pagina vecchia deve ricaricarla. */
-const PROTOCOL = 27;
+const PROTOCOL = 29;
 const DRAFT_MS = 700;
 const RETRY_MS = 1000;
 const UPDATING_MS = 5000;
@@ -217,7 +217,7 @@ function menu(game) {
   const place = game ? 'partita' : 'stanza';
   const out = { icon: 'door', text: `Esci dalla ${place}`, run: () => ask({
     title: `Esci dalla ${place}?`,
-    text: `Puoi rientrare con il codice ${code} e lo stesso nome.${isHost() && view.players.some(p => !p.bot && p.id !== view.me) ? " Il ruolo di host passa a un'altra persona." : ''}`,
+    text: `Puoi rientrare con il codice ${code} e lo stesso nome${game ? ', finché non parte il gioco successivo' : ''}.${isHost() && view.players.some(p => !p.bot && p.id !== view.me) ? " Il ruolo di host passa a un'altra persona." : ''}`,
     yes: 'Sì, esci', no: 'No, resto qui', run: leave,
   }) };
   setMenu({ code, name, game, actions: [running && isHost() ? stop : null, out].filter(Boolean) });
@@ -279,7 +279,8 @@ export function roster(involved = () => true) {
 /** Quanti hanno già fatto la loro parte, tra chi è in linea: la stessa frase in ogni gioco. */
 export function progress(verb = 'risposto', involved = () => true) {
   const online = view.players.filter(p => p.connected && involved(p));
-  return `Hanno ${verb} ${online.filter(p => p.done).length} su ${online.length}`;
+  const done = online.filter(p => p.done).length;
+  return `${done === 1 ? 'Ha' : 'Hanno'} ${verb} ${done} su ${online.length}`;
 }
 
 export const me = () => view.players.find(p => p.id === view.me);

@@ -111,15 +111,14 @@ function homeScreen() {
 const names = list => new Intl.ListFormat('it').format(list);
 
 /**
- * La stanza. Chi la crea decide prima se scegliere i giochi o farli votare, poi la pubblica. Da lì tutti hanno due schede:
- * "Invita", con il QR, così ognuno può far entrare il prossimo, e "Giochi". I giocatori restano a vista in entrambe.
+ * La stanza. Tutti hanno due schede: "Invita", con il QR, così ognuno può far entrare il prossimo, e "Giochi", dove l'host li
+ * sceglie o li fa votare mentre arrivano gli altri. I giocatori restano a vista in entrambe.
  */
 function lobbyScreen() {
   // All'inizio serve il QR; tornando da una partita ci sono già tutti.
   let tab = played ? 'games' : 'invite';
   const show = next => { tab = next; screen.update(); window.scrollTo(0, 0); };
   const tabButton = (name, sign, text) => h('button', { type: 'button', role: 'tab', id: `tab-${name}`, 'aria-controls': `panel-${name}`, onclick: () => show(name) }, icon(sign), text);
-  const steps = h('h1.setup', {}, 'Chi sceglie i giochi?');
   const tabs = h('div.lobby-tabs', { role: 'tablist' }, tabButton('invite', 'phone', 'Invita'), tabButton('games', 'dice', 'Giochi'));
 
   const invite = h('div.invite');
@@ -133,7 +132,6 @@ function lobbyScreen() {
   const people = h('div.people', {}, count, list);
   const status = h('p.hint', { 'aria-live': 'polite' });
   const start = h('button.big', { type: 'button', onclick: () => act('start') }, 'Si comincia');
-  const publish = h('button.big', { type: 'button', onclick: () => act('publish') }, 'Pubblica la stanza');
   const fill = h('button.second', { type: 'button', onclick: () => act('addBots', { count: view.missing }) });
 
   const player = p => h(`li${p.connected ? '' : '.away'}`, {}, tint(h('div', {}, h('b', {}, p.name),
@@ -144,25 +142,21 @@ function lobbyScreen() {
       : null), p.name));
 
   let shown = '';
-  const code = h('strong');
   const el = h('section.lobby', {},
-    h('div.room', {}, h('span', {}, 'Stanza'), code),
-    steps, tabs, invitePanel, people, gamesBox, h('footer.launch', {}, status, fill, start, publish));
+    h('div.room', {}, h('span', {}, 'Stanza'), h('strong', {}, view.code)),
+    tabs, invitePanel, people, gamesBox, h('footer.launch', {}, status, fill, start));
   return {
     el,
     update() {
       const host = isHost();
-      // Finché la stanza non è pubblicata l'host prepara i giochi; codice, QR e giocatori arrivano dopo.
-      const setup = host && !view.published;
-      code.textContent = setup ? '' : view.code;
-      steps.hidden = !setup;
-      people.hidden = setup;
-      publish.hidden = !setup;
-      tabs.hidden = setup;
-      tabs.children[1].lastChild.data = view.voting ? 'Vota' : 'Giochi';
+      const { problem, missing, playlist, voting } = view;
+      const empty = !playlist.length;
+      tabs.children[1].lastChild.data = voting ? 'Vota' : 'Giochi';
+      // Si arriva sul QR: il pallino ricorda a chi può farlo che mancano i giochi.
+      tabs.children[1].classList.toggle('todo', empty && (host || voting));
       for (const b of tabs.children) b.setAttribute('aria-selected', String(b.id === `tab-${tab}`));
-      invitePanel.hidden = setup || tab !== 'invite';
-      gamesBox.hidden = !setup && tab !== 'games';
+      invitePanel.hidden = tab !== 'invite';
+      gamesBox.hidden = tab !== 'games';
 
       const key = JSON.stringify([view.players, view.host]);
       if (key !== shown) {
@@ -173,21 +167,15 @@ function lobbyScreen() {
       }
       games.update();
 
-      const { problem, missing, playlist } = view;
-      if (setup) {
-        start.hidden = fill.hidden = true;
-        publish.disabled = !view.voting && !playlist.length;
-        status.textContent = publish.disabled ? 'Aggiungi almeno un gioco' : 'Poi compare il QR per far entrare gli altri';
-        return;
-      }
       const away = view.players.filter(p => !p.connected).map(p => p.name);
-      start.hidden = !host || !!problem;
-      start.classList.toggle('unready', away.length > 0);
+      start.hidden = !host;
+      start.disabled = !!problem;
+      start.classList.toggle('unready', !problem && away.length > 0);
       fill.hidden = !host || !missing;
       fill.textContent = missing === 1 ? 'Aggiungi un bot' : `Aggiungi ${missing} bot`;
-      status.textContent = problem
-        ?? (away.length ? `${names(away)} non ${away.length === 1 ? 'è' : 'sono'} in linea`
-          : host ? `Tutti in linea. Si gioca a ${names(playlist.map(g => g.name))}`
+      status.textContent = empty && !voting && !host ? `${hostName()} sta scegliendo i giochi`
+        : problem ?? (away.length ? `${names(away)} non ${away.length === 1 ? 'è' : 'sono'} in linea`
+          : host ? `Tutti in linea. Si gioca a ${names([...playlist, ...(view.closing?.on ? [view.closing] : [])].map(g => g.name))}`
           : `Quando ci siete tutti, ${hostName()} fa partire i giochi.`);
     },
   };
@@ -253,9 +241,18 @@ function totalScreen() {
   };
 }
 
-/** Le durate arrivano solo a stanza pubblicata, quando si è abbastanza: dipendono da quanti sono in linea. */
-const timed = games => games.every(g => g.estimateMs !== null);
+/** Le durate arrivano solo quando si è abbastanza: dipendono da quanti sono in linea. */
+const timed = games => games.every(g => g.estimate !== null);
 const minutes = ms => Math.max(1, Math.round(ms / 60_000));
+/** Quanto durano in tutto, al minimo e al massimo, divisi per share. */
+const bounds = (estimates, share = 1) => ['min', 'max'].map(key => minutes(estimates.reduce((sum, e) => sum + e[key], 0) / share));
+/** «8-21», o dentro una frase «tra 8 e 21». */
+const span = (...args) => [...new Set(bounds(...args))].join('-');
+const between = (...args) => {
+  const [min, max] = bounds(...args);
+  return min === max ? `circa ${max}` : `tra ${min} e ${max}`;
+};
+const estimates = games => games.map(g => g.estimate);
 
 /**
  * A cosa si gioca. L'host sceglie i giochi e li mette in ordine trascinandoli, oppure li fa votare; gli altri vedono cosa si
@@ -267,6 +264,8 @@ function gamesPanel() {
   const line = h('ol.lineup');
   const othersTitle = h('h2', {}, 'Aggiungi');
   const posters = h('ol.games');
+  // Il finale non si trascina: sta sempre in fondo.
+  const closer = view.closing && closingRow(view.closing);
   const dialogs = h('div');
   const panels = new Map();
   const panel = id => {
@@ -278,7 +277,7 @@ function gamesPanel() {
   };
   const mode = (on, name, text) => h('button', { type: 'button', onclick: () => act('voting', { on }) }, h('b', {}, name), h('span', {}, text));
   const modes = h('div.who-picks', { role: 'group', 'aria-label': 'Chi sceglie i giochi' },
-    mode(false, 'Scelgo io', 'Decidi giochi e ordine'), mode(true, 'Si vota', 'Si giocano i più votati'));
+    mode(false, 'Scelgo io', 'Decidi giochi e ordine'), mode(true, 'Si vota', 'Decide la maggioranza'));
 
   // Una durata vale per tutti i giochi. Con dei numeri cambiati a mano non ne risulta scelta nessuna.
   const lengths = [['short', 'Corta', 'Una veloce'], ['medium', 'Media', 'La solita'], ['long', 'Lunga', 'Con calma']].map(([length, name, text]) => {
@@ -289,16 +288,18 @@ function gamesPanel() {
   const lengthPicker = h('div.who-picks.three', { role: 'group', 'aria-labelledby': 'length-title' }, lengths.map(l => l.el));
   const paintLengths = lined => {
     lengthTitle.hidden = lengthPicker.hidden = !isHost();
-    const counted = lined.length ? lined : view.games;
+    const counted = lined.length ? [...lined, ...ending()] : view.games;
     const custom = counted.some(g => g.resized);
     for (const { length, text, time, el } of lengths) {
-      const total = counted.reduce((sum, g) => sum + g.lengths[length], 0);
-      time.textContent = !timed(counted) ? text : lined.length ? `max ${minutes(total)} min` : `${minutes(total / counted.length)} min/gioco`;
+      const each = counted.map(g => g.lengths[length]);
+      time.textContent = !timed(counted) ? text : lined.length ? `${span(each)} min` : `${span(each, each.length)} min/gioco`;
       el.setAttribute('aria-pressed', String(!custom && view.length === length));
     }
   };
 
   // Scelte e voti cambiano subito sul telefono: più tocchi di fila non devono aspettare il server.
+  /** Il finale, se è acceso. */
+  const ending = () => (view.closing?.on ? [view.closing] : []);
   let ids = [];
   let mine = new Set();
   let sending = 0;
@@ -397,19 +398,22 @@ function gamesPanel() {
     order.hidden = ids.length < 2;
     order.textContent = String(k + 1);
     const summary = GAMES[game.id].summary?.(valuesOf(game)) ?? game.tagline;
-    detail.textContent = timed([game]) ? `Max ${minutes(game.estimateMs)} min, ${summary.toLowerCase()}` : summary;
+    detail.textContent = timed([game]) ? `${span(estimates([game]))}\u00a0min, ${summary.toLowerCase()}` : summary;
     tools.replaceChildren(...[settings(game), tool(game, 'close', 'Togli', () => choose(ids.filter(id => id !== game.id)))].filter(Boolean));
+  };
+  /** I voti di un gioco e il pulsante per votarlo. */
+  const paintVotes = (game, voters, tools) => {
+    const wanted = mine.has(game.id);
+    const people = view.players.filter(p => (p.id === view.me ? wanted : game.voters.includes(p.id)));
+    voters.replaceChildren(h('strong', {}, people.length === 1 ? '1 voto' : `${people.length} voti`), ...people.map(p => who(p.name)));
+    tools.replaceChildren(...[h('button.want', { type: 'button', 'aria-pressed': String(wanted), 'aria-label': `Vota ${game.name}`, onclick: () => vote(game.id) },
+      wanted ? [icon('check'), 'Votato'] : 'Vota'), settings(game)].filter(Boolean));
   };
   const paintCard = game => {
     const { voters, tools } = cards.get(game.id);
     voters.hidden = !view.voting;
-    if (view.voting) {
-      const wanted = mine.has(game.id);
-      const people = view.players.filter(p => (p.id === view.me ? wanted : game.voters.includes(p.id)));
-      voters.replaceChildren(h('strong', {}, people.length === 1 ? '1 voto' : `${people.length} voti`), ...people.map(p => who(p.name)));
-      tools.replaceChildren(...[h('button.want', { type: 'button', 'aria-pressed': String(wanted), 'aria-label': `Vota ${game.name}`, onclick: () => vote(game.id) },
-        wanted ? [icon('check'), 'Votato'] : 'Vota'), settings(game)].filter(Boolean));
-    } else {
+    if (view.voting) paintVotes(game, voters, tools);
+    else {
       tools.replaceChildren(...(isHost() ? [h('button.want', { type: 'button', 'aria-label': `Aggiungi ${game.name}`, onclick: () => choose([...ids, game.id]) }, icon('plus'), 'Aggiungi')] : []));
     }
   };
@@ -426,36 +430,80 @@ function gamesPanel() {
     place(line, lined.map(g => rows.get(g.id).row));
     place(posters, shownGames.map(g => cards.get(g.id).el));
     othersTitle.hidden = !lined.length || !shownGames.length;
-    const total = lined.reduce((sum, g) => sum + g.estimateMs, 0);
-    title.textContent = view.voting ? 'A cosa volete giocare?' : lined.length > 1 ? (timed(lined) ? `In scaletta, al massimo ${minutes(total)} min` : 'In scaletta')
-      : arranging && !lined.length ? 'Scegli i giochi' : 'Si gioca a';
+    const evening = [...lined, ...ending()];
+    // Acceso chiude la scaletta. Da spento, votando o senza ancora un gioco sta in fondo a tutto, sotto il suo titolo.
+    closer?.paint(view.closing.on && !view.voting && ids.length > 0, arranging ? line : posters, posters);
+    if (closer && view.voting) paintVotes(view.closing, closer.voters, closer.tools);
+    title.textContent = view.voting ? 'A cosa volete giocare?' : lined.length && evening.length > 1 ? (timed(evening) ? `In scaletta, ${between(estimates(evening))} min` : 'In scaletta')
+      : ids.length ? 'Si gioca a' : arranging ? 'Scegli i giochi' : 'Ancora nessun gioco';
     note.textContent = view.voting ? standing()
       : !arranging ? '' : lined.length > 1 ? 'Trascina i giochi per cambiare ordine.' : '';
     note.hidden = !note.textContent;
   };
   const standing = () => {
-    const ahead = view.playlist.map(g => g.name);
-    const played = view.games.filter(g => view.playlist.some(p => p.id === g.id));
-    const time = ahead.length && timed(played) ? ` (max ${minutes(played.reduce((sum, g) => sum + g.estimateMs, 0))} min)` : '';
-    return !ahead.length ? 'Vota tutti quelli che vuoi. Si gioca il più votato, o i più votati se sono a pari merito.'
-      : ahead.length === 1 ? `In testa: ${ahead[0]}${time}` : `A pari merito, si giocano tutti: ${names(ahead)}${time}`;
+    const { majority } = view;
+    const people = view.players.filter(p => !p.bot).length;
+    const votes = `${majority === 1 ? '1 voto' : `${majority} voti`} su ${people}`;
+    const played = view.playlist.map(({ id }) => view.games.find(g => g.id === id));
+    if (!played.length) return `Vota tutti quelli che vuoi. Si giocano quelli con almeno ${votes}. Se nessuno ci arriva, il più votato o i più votati a pari merito.`;
+    const evening = [...played, ...ending()];
+    const time = timed(evening) ? ` (${span(estimates(evening))} min)` : '';
+    const list = `${names(evening.map(g => g.name))}${time}`;
+    return played[0].voters.length >= majority ? `Si gioca a ${list}.` : `Per ora si gioca a ${list}, ma nessun gioco ha ancora ${votes}.`;
   };
 
   let shown = '';
   return {
-    el: h('div.playlist', {}, modes, lengthTitle, lengthPicker, title, note, line, othersTitle, posters, dialogs),
+    el: h('div.playlist', {}, modes, lengthTitle, lengthPicker, title, note, line, othersTitle, posters, closer?.el, dialogs),
     update() {
       for (const p of panels.values()) p.update();
       modes.hidden = !isHost();
       [...modes.children].forEach((b, k) => b.setAttribute('aria-pressed', String(view.voting === (k === 1))));
       if (!sending) {
         ids = view.playlist.map(g => g.id);
-        mine = new Set(view.games.filter(g => g.voters.includes(view.me)).map(g => g.id));
+        mine = new Set([...view.games, ...(view.closing ? [view.closing] : [])].filter(g => g.voters.includes(view.me)).map(g => g.id));
       }
-      const key = JSON.stringify([view.games, ids, view.playlist, view.host, view.length, view.voting, view.voting && view.players, [...mine]]);
+      const key = JSON.stringify([view.games, view.closing, ids, view.playlist, view.host, view.length, view.voting, view.voting && view.players, [...mine]]);
       if (key === shown || dragging) return;
       shown = key;
       paint();
+    },
+  };
+}
+
+/** Il gran finale della serata, in fondo alla scaletta o dopo tutti i giochi: l'host lo mette o lo toglie, o si vota come gli altri giochi. */
+function closingRow({ id, name }) {
+  const detail = h('span');
+  const button = h('button', { type: 'button', onclick: () => act('closing', { on: !view.closing.on }) });
+  const tools = h('div.tools', {}, button);
+  const voters = h('div.voters');
+  const heading = h('h2', {}, 'Gran Finale');
+  const el = h('section.closing', {}, heading,
+    h('div.closing-row', { 'data-skin': id }, h('div.art', {}, GAMES[id].cover()), h('div.about', {}, h('b', {}, name), detail, voters), tools));
+  return {
+    el,
+    voters,
+    tools,
+    /** lined se sta tra i giochi scelti, sotto a lineup; altrimenti sotto ad all, con il suo titolo. */
+    paint(lined, lineup, all) {
+      const { on } = view.closing;
+      const above = lined ? lineup : all;
+      if (above.nextElementSibling !== el) {
+        const focused = document.activeElement === button;
+        above.after(el);
+        if (focused) button.focus();
+      }
+      heading.hidden = lined;
+      el.hidden = !on && !isHost() && !view.voting;
+      tools.hidden = !isHost() && !view.voting;
+      voters.hidden = !view.voting;
+      detail.textContent = `Si rischiano i punti vinti prima${timed([view.closing]) ? `. ${span(estimates([view.closing]))}\u00a0min` : ''}`;
+      if (view.voting) return;
+      if (button.parentElement !== tools) tools.replaceChildren(button);
+      // Gli stessi pulsanti degli altri giochi: «Aggiungi», e poi la × per toglierlo.
+      button.className = on ? 'tool' : 'want';
+      button.setAttribute('aria-label', on ? `Togli: ${name}` : `Aggiungi ${name}`);
+      button.replaceChildren(...(on ? [icon('close')] : [icon('plus'), 'Aggiungi']));
     },
   };
 }
@@ -539,7 +587,7 @@ function settingsPanel(id) {
     });
     reset.hidden = settings.every(s => s.value === s.initial);
     length.hidden = !timed([game]);
-    length.textContent = length.hidden ? '' : `In ${view.players.filter(p => p.connected).length} dura al massimo circa ${minutes(game.estimateMs)} minuti.`;
+    length.textContent = length.hidden ? '' : `In ${view.players.filter(p => p.connected).length} dura ${between(estimates([game]))} minuti.`;
   };
   return { el: dialog, update, open() { update(); dialog.showModal(); } };
 }

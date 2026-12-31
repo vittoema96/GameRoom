@@ -79,7 +79,7 @@ test("solo l'host avvia, vede e cambia le impostazioni", () => {
   refused(() => room.start(people[1]));
   assert.ok(view().games[0].settings);
   assert.ok(!view(people[1]).games[0].settings);
-  const estimate = () => view().games[0].estimateMs;
+  const estimate = () => view().games[0].estimate.max;
   const before = estimate();
   room.changeSetting(host(), 'tko', 'VOTE_SECONDS', 60);
   assert.equal(estimate(), before + (2 * 2 + 3) * 40_000);

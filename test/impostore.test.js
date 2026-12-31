@@ -17,7 +17,7 @@ const setup = (game, names = ['Ada', 'Leo', 'Vi', 'Zoe', 'Ugo']) => {
   room = new Room('TEST', () => now, seeded(7));
   people = names.map(name => room.join(name));
   room.choose(people[0], [game]);
-  room.changeSetting(people[0], game, 'ROUNDS', 3);
+  room.changeSetting(people[0], game, 'ROUNDS', 2);
 };
 beforeEach(() => setup('impostore'));
 
@@ -74,11 +74,11 @@ test('quanti impostori e quanti giri dipende da quanti si è, e l\'host può cam
   };
   check(3, 1, 2);
   check(6, 1, 2);
-  check(7, 2, 1);
-  check(12, 2, 1);
-  check(13, 3, 1);
-  check(17, 4, 1);
-  check(20, 4, 1);
+  check(7, 2, 2);
+  check(12, 2, 2);
+  check(13, 3, 2);
+  check(17, 4, 2);
+  check(20, 4, 2);
   setup('impostore');
   room.changeSetting(people[0], 'impostore', 'IMPOSTORS', 6);
   begin();
@@ -136,7 +136,7 @@ test('trovato l\'impostore vincono gli innocenti, e lui può indovinare la parol
 });
 
 test('con più parole ognuna vale meno', () => {
-  room.changeSetting(people[0], 'impostore', 'ROUNDS', 6);
+  room.changeSetting(people[0], 'impostore', 'ROUNDS', 4);
   begin();
   see();
   sayAll();
@@ -151,7 +151,6 @@ test('con più parole ognuna vale meno', () => {
 
 test('con due impostori un voto giusto vale la metà, perché si vota più volte', () => {
   room.addBots(people[0], 3);
-  room.changeSetting(people[0], 'impostore', 'ROUNDS', 3);
   begin();
   assert.equal(room.game.impostors.length, 2);
   room.debugJump('VOTE');
@@ -281,8 +280,8 @@ test('le parole non si ripetono, nemmeno giocando due volte di fila', () => {
     }
     room.lobby(people[0]);
   }
-  assert.equal(seen.length, 6);
-  assert.equal(new Set(seen).size, 6);
+  assert.equal(seen.length, 4);
+  assert.equal(new Set(seen).size, 4);
 });
 
 test('falso d\'autore: al massimo 3 tratti, che gli altri vedono mentre nascono', () => {
@@ -317,7 +316,7 @@ test('falso d\'autore: alla fine c\'è la galleria', () => {
     if (['VERDICT', 'RESULT'].includes(phase())) room.debugSkip();
   }
   const { gallery } = view(people[0]);
-  assert.equal(gallery.length, 3);
+  assert.equal(gallery.length, 2);
   for (const { marks } of gallery) for (const m of marks) assert.ok(room.piece(m.piece));
 });
 
@@ -403,7 +402,7 @@ test('il totale dei punti è lo stesso con qualunque durata', () => {
     setup('impostore');
     room.changeSetting(people[0], 'impostore', 'ROUNDS', rounds);
     begin();
-    assert.ok(Math.abs(room.game.worth(1000) * rounds - 3000) <= 5 * rounds);
+    assert.ok(Math.abs(room.game.worth(1000) * rounds - 2000) <= 5 * rounds);
   }
 });
 
@@ -419,4 +418,21 @@ test('gli errori possibili tengono conto della parità: in tre ne basta uno', ()
   pass(10_000);
   assert.equal(phase(), 'RESULT');
   assert.equal(view(people[0]).winner, 'impostors');
+});
+
+test('la durata massima basta anche se si sbaglia fino in fondo e ogni voto finisce allo spareggio', () => {
+  for (const n of [3, 4, 6, 8, 12]) {
+    setup('impostore', Array.from({ length: n }, (_, k) => `G${k}`));
+    const { max } = room.view(people[0], false).games.find(g => g.id === 'impostore').estimate;
+    room.start(people[0]);
+    let began = null;
+    while (!room.game.over) {
+      now += 500;
+      for (const p of people) room.seen(p);
+      room.tick();
+      if (began === null && room.game.phase !== 'INTRO') began = now;
+    }
+    // Un po' di margine: l'orologio della prova scatta ogni mezzo secondo.
+    assert.ok(now - began <= max * 1.05, `${n} giocatori: ${now - began} su ${max}`);
+  }
 });

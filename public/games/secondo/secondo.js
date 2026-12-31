@@ -25,7 +25,7 @@ export const secondo = {
 
   announce: v => ({ PLAY: [`Round ${v.round}`, `Conta fino a ${v.target}`] })[v.phase],
 
-  summary: ({ ROUNDS, MIN_SECONDS: a, MAX_SECONDS: b }) => `${ROUNDS} round, da ${Math.min(a, b)} a ${Math.max(a, b)} secondi`,
+  summary: ({ ROUNDS, MIN_SECONDS: a, MAX_SECONDS: b }) => `${ROUNDS} round, ${a === b ? a : `da ${Math.min(a, b)} a ${Math.max(a, b)}`} secondi`,
 };
 
 const title = () => `Round ${view.round} di ${view.rounds}`;
@@ -183,7 +183,7 @@ function resultScreen() {
     note.replaceChildren(score(mine ? mine.order + mine.close : 0, { none: mine ? 'Niente punti' : 'Non ti sei fermato' }));
     list.replaceChildren(h('li.sec-legend', { hidden: !results.length }, 'Punti: posto + vicinanza'),
       ...results.map(r => row(r, h('span.sec-points', {}, h('strong', {}, `+${number(r.order + r.close)}`), h('small', {}, `${number(r.order)} + ${number(r.close)}`)))),
-      ...(missing.length ? [h('li.sec-missing', {}, 'Non si sono fermati: ', missing.map(who))] : []));
+      ...(missing.length ? [h('li.sec-missing', {}, 'Senza stop: ', missing.map(who))] : []));
     list.classList.add('ranked');
   };
   const step = () => {

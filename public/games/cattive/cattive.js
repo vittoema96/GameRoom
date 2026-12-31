@@ -12,7 +12,7 @@ export const cattive = {
   how: [
     ['pen', 'Completa la frase con una delle tue 6 carte. Una volta a partita puoi scriverne una tu'],
     ['crown', 'Si leggono tutte senza nomi, poi si vota quella che fa più ridere'],
-    ['dice', 'Rando Cardissiano gioca a caso: se vince lui, disonore e zero punti per tutti'],
+    ['dice', 'Rando Cardissiano gioca a caso. Se vince da solo, disonore: zero punti per tutti in quel turno'],
     ['hidden', 'Non per persone sensibili: sesso, morte, religione e politica, senza rispetto per nessuno'],
   ],
 
@@ -24,7 +24,7 @@ export const cattive = {
 
   announce: v => ({ PICK: [`Turno ${v.round}`, 'Fai ridere gli altri'], VOTE: ['Si vota!', 'Quale fa più ridere?'] })[v.phase],
 
-  summary: ({ ROUNDS }) => `${ROUNDS} turni`,
+  summary: ({ ROUNDS }) => (ROUNDS === 1 ? '1 turno' : `${ROUNDS} turni`),
 };
 
 const title = () => `Turno ${view.round} di ${view.rounds}`;

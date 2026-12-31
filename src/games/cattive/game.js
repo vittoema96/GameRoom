@@ -44,7 +44,7 @@ export class Cattive extends Game {
   static INFO = { name: 'Carte Cattive', tagline: 'Vince chi fa più ridere. Non per persone sensibili', minPlayers: 3 };
 
   static SETTINGS = {
-    ROUNDS: setting('Partita', 'Turni', '', 1, 8, 3, 15),
+    ROUNDS: setting('Partita', 'Turni', '', 1, 5, 3, 15),
     PICK_SECONDS: setting('Tempi', 'Per scegliere la carta', 's', 5, 45, 15, 120),
     READ_SECONDS: setting('Tempi', 'Per leggere ogni carta', 's', 1, 4, 3, 8),
     VOTE_SECONDS: setting('Tempi', 'Per votare', 's', 5, 20, 10, 90),
@@ -55,7 +55,9 @@ export class Cattive extends Game {
   static TOGETHER = ['PICK', 'VOTE'];
   static SHOWS = ['SHOW', 'RESULT'];
 
-  static lengths() { return { short: { ROUNDS: 5 }, medium: { ROUNDS: 8 }, long: { ROUNDS: 12 } }; }
+  static lengths() { return { short: { ROUNDS: 3 }, medium: { ROUNDS: 5 }, long: { ROUNDS: 8 } }; }
+
+  static QUICK = { PICK_SECONDS: 15, VOTE_SECONDS: 6, RESULT_SECONDS: 4 };
 
   /** Una carta a testa, più quella del banco. */
   static estimateMs(s, n) {

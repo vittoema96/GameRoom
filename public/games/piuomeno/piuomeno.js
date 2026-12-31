@@ -19,7 +19,7 @@ export const piuomeno = {
     ['crown', 'Più ci vai vicino, più punti fai'],
   ],
 
-  nickname: () => 'Istituto di sondaggi vivente',
+  nickname: many => (many ? 'Istituti di sondaggi viventi' : 'Istituto di sondaggi vivente'),
 
   screens: {
     PICK: () => (mine() ? pickScreen() : waitScreen()),

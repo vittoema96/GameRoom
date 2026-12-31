@@ -1,0 +1,119 @@
+/* O la va o la spacca, la ruota finale */
+
+@font-face { font-family: Limelight; src: url(/vendor/limelight.woff2) format('woff2'); font-display: block; }
+
+[data-skin=ruota] {
+  --mat: #18215f;
+  --mat-deep: #121a4f;
+  --ink: #ffe6a6;
+  --paper: #2a3688;
+  --red: #ff6f61;
+  --blue: #7fe3ff;
+  --night: #0b1033;
+  --display: Limelight, Didot, serif;
+  --pattern: repeating-conic-gradient(from 0deg at var(--ray, 50% 26%), var(--mat-deep) 0 9deg, transparent 9deg 18deg), var(--mat);
+}
+[data-skin=ruota] .logo { font-size: min(13vw, 56px); text-shadow: .05em .06em 0 var(--night); }
+/* Il rosso degli ultimi secondi sul blu non si leggerebbe. */
+[data-game=ruota] .hurry .seconds { color: var(--red); }
+
+/* ---------- gli spicchi, gli stessi colori ovunque */
+
+.ruo-wheel, .roulette, .ruo-times { --m300: #ffc93c; --m200: #35c98f; --m100: #f6edda; --m50: #f59a56; --m25: #e2607a; --m0: #8d7bd8; --bust: #0b0b12; }
+:is(.ruo-wheel, .roulette) .m300 { fill: var(--m300); }
+:is(.ruo-wheel, .roulette) .m200 { fill: var(--m200); }
+:is(.ruo-wheel, .roulette) .m100 { fill: var(--m100); }
+:is(.ruo-wheel, .roulette) .m50 { fill: var(--m50); }
+:is(.ruo-wheel, .roulette) .m25 { fill: var(--m25); }
+:is(.ruo-wheel, .roulette) .m0 { fill: var(--m0); }
+:is(.ruo-wheel, .roulette) .bust { fill: var(--bust); }
+
+/* ---------- la copertina */
+
+.roulette { display: block; overflow: visible; }
+.roulette :is(.wheel path, .edge, .hub, .stand, .chip rect) { stroke: var(--night); stroke-width: 4; stroke-linejoin: round; }
+.roulette .edge { fill: none; stroke: var(--ink); stroke-width: 7; }
+.roulette .stand { fill: var(--ink); }
+.roulette .hub { fill: var(--ink); }
+.roulette .eye { fill: var(--night); }
+.roulette .wheel { transform-box: view-box; transform-origin: 120px 98px; animation: ruo-cover 6s infinite cubic-bezier(.12, .7, .1, 1); }
+.roulette .chip { transform-box: fill-box; transform-origin: 50% 50%; animation: ruo-chip 6s infinite; }
+.roulette .one rect { fill: #ffb2b2; }
+.roulette .two rect { fill: #84e9bd; }
+.roulette .three rect { fill: #e6bdff; }
+.roulette .two { animation-delay: .12s; }
+.roulette .three { animation-delay: .24s; }
+@keyframes ruo-cover { from { transform: none; } 82%, 100% { transform: rotate(1455deg); } }
+@keyframes ruo-chip { 0%, 70%, 92%, 100% { transform: none; } 76% { transform: translateY(-9px) rotate(-10deg); } 84% { transform: translateY(-4px) rotate(8deg); } }
+
+/* ---------- la ruota */
+
+.ruo-wheel { flex: none; align-self: center; display: block; width: min(100%, 54dvh); overflow: visible; transition: width .5s; }
+.ruo-wheel .track { fill: none; stroke: var(--paper); stroke-width: 26; }
+.ruo-wheel .disc > path { stroke: var(--night); stroke-width: 1.5; }
+.ruo-wheel .rim { fill: none; stroke: var(--night); stroke-width: 3; }
+.ruo-wheel text { text-anchor: middle; font: 400 20px var(--display); fill: var(--night); }
+.ruo-wheel .skull { fill: var(--bust); stroke: none; }
+.ruo-wheel .skull .bone { fill: #fff; stroke: var(--bust); stroke-width: 1.5; }
+.ruo-wheel .dots circle { fill: var(--ink); opacity: .55; }
+.ruo-wheel.open { cursor: pointer; touch-action: manipulation; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
+.ruo-wheel .hub { stroke: var(--night); stroke-width: 4; }
+.ruo-wheel .hub:not([class*=' ']) { fill: var(--ink); }
+.ruo-wheel .now { font-size: 34px; dominant-baseline: central; }
+.ruo-wheel .bust + .now { fill: #fff; }
+.ruo-wheel .token rect { fill: var(--who, var(--ink)); stroke: var(--night); stroke-width: 1.5; }
+.ruo-wheel .token text { font: 800 11.5px Archivo, system-ui, sans-serif; fill: #1c1712; dominant-baseline: central; }
+.ruo-wheel .tip { fill: var(--who, var(--ink)); stroke: var(--night); stroke-width: 1.5; }
+.ruo-wheel .followed rect { stroke: #fff; stroke-width: 3; }
+.ruo-wheel.landed { width: min(72%, 35dvh); }
+
+/* ---------- puntate */
+
+.ruo-note { font-weight: 600; text-align: center; text-wrap: balance; }
+.ruo-totals, .ruo-results { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.ruo-totals li, .ruo-results li { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 3px 12px 3px 8px; border-radius: 10px; background: var(--paper); }
+.ruo-totals .who, .ruo-results .who { min-width: 0; }
+.ruo-totals i { flex: none; width: 24px; font: 400 17px/1 var(--display); text-align: center; }
+.ruo-totals b { margin-left: auto; font: 400 18px/1 var(--display); }
+.ruo-totals .ruo-own, .ruo-results .ruo-own { box-shadow: inset 0 0 0 2px var(--ink); }
+/* La puntata resta a vista mentre si scorre la classifica. */
+.ruo-desk { position: sticky; bottom: 0; z-index: 2; display: grid; gap: 6px; margin: auto -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); padding: 8px 16px max(12px, env(safe-area-inset-bottom)); background: var(--mat); box-shadow: 0 -10px 12px -6px var(--mat); }
+.ruo-picker { display: grid; gap: 4px; }
+.ruo-amount { font: 400 46px/1 var(--display); text-align: center; }
+.ruo-slider { min-height: 44px; padding: 0; background: none; accent-color: var(--ink); touch-action: pan-y; }
+.ruo-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ruo-chosen { min-height: 24px; font-weight: 700; text-align: center; text-wrap: balance; }
+
+/* ---------- segnalini */
+
+.ruo-bets { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+/* Un nome lungo si legge intero: se non ci stanno insieme, la puntata va a capo. */
+.ruo-bets li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; min-height: 42px; padding: 5px 10px; border-radius: 10px; background: var(--paper); }
+.ruo-bets .who { min-width: 0; }
+.ruo-bets b { margin-left: auto; font: 400 17px/1 var(--display); }
+.ruo-place .hint { text-align: center; padding: 2px 0; }
+.ruo-place .roster { justify-content: center; }
+
+/* ---------- risultato */
+
+.ruo-outcome { min-height: 46px; display: grid; place-items: center; gap: 4px; font-weight: 700; text-align: center; }
+.ruo-outcome h2 { font-size: 34px; color: var(--red); animation: gain .35s cubic-bezier(.2, 1.6, .4, 1); }
+.ruo-times { flex: none; margin-left: auto; min-width: 46px; padding: 4px 8px 5px; border-radius: 8px; font: 400 18px/1 var(--display); text-align: center; color: var(--night); }
+.ruo-times.m300 { background: var(--m300); }
+.ruo-times.m200 { background: var(--m200); }
+.ruo-times.m100 { background: var(--m100); }
+.ruo-times.m50 { background: var(--m50); }
+.ruo-times.m25 { background: var(--m25); }
+.ruo-times.m0 { background: var(--m0); }
+.ruo-times.bust { font-size: 14px; color: #fff; background: var(--bust); }
+.ruo-results span:not(.who) { flex: none; width: 92px; display: grid; justify-items: end; }
+.ruo-results strong { font: 400 19px/1.1 var(--display); }
+.ruo-results small { font-size: 12px; font-weight: 600; line-height: 1.2; }
+.ruo-empty { flex: 1; display: grid; place-content: center; justify-items: center; gap: 10px; font-weight: 600; text-align: center; }
+.ruo-empty .roulette { width: min(60%, 240px); }
+.ruo-empty h2 { font-size: 28px; }
+
+/* I nomi lunghi devono leggersi interi. */
+@media (max-width: 350px) {
+  .ruo-bets { grid-template-columns: minmax(0, 1fr); }
+}

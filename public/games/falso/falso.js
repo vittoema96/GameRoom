@@ -11,7 +11,7 @@ import { Brush, ink, painting } from './painting.js';
 const terms = {
   one: 'falsario', many: 'falsari', a: 'un falsario', the: 'il falsario', The: 'Il falsario', theMany: 'i falsari', TheMany: 'I falsari',
   theGood: 'i pittori', wasGood: 'Era un vero pittore!',
-  advice: 'Quando tocca a te aggiungi un dettaglio al quadro: gli altri devono capire che la sai, il falsario no.',
+  advice: many => `Quando tocca a te aggiungi un dettaglio al quadro: gli altri devono capire che la sai, ${many ? 'i falsari' : 'il falsario'} no.`,
 };
 
 /** Un giocatore con accanto il colore dei suoi tratti. */
@@ -77,10 +77,10 @@ export const falso = game({
   finale,
   terms,
   how: [
-    ['bulb', 'Tutti sanno cosa dipingere. Il falsario ha solo un indizio'],
+    ['bulb', 'Quasi tutti sanno cosa dipingere. Chi è falsario ha solo un indizio'],
     ['pen', 'A turno aggiungi un dettaglio al quadro, con al massimo 3 tratti'],
-    ['speech', 'Discutete e votate chi è il falsario'],
-    ['crown', 'Il falsario vince se fate uscire troppi pittori'],
+    ['speech', 'Discutete e votate chi vi sembra un falsario'],
+    ['crown', 'Se fate uscire troppi pittori, vince chi è falsario'],
   ],
   banner: 'Aggiungi un dettaglio al quadro',
   nickname: 'Mano da maestro',

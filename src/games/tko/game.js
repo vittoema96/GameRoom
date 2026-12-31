@@ -29,8 +29,6 @@ export const PODIUM_MS = 7000;
 export const POINTS = { maker: 1700, artist: 850, writer: 850, title: 300, champion: 600 };
 /** Con un round solo mancano il secondo e la finale: tutto vale di più, così la partita intera pesa uguale. */
 const SINGLE_ROUND = 2;
-/** Fino a qui si è in pochi, e il torneo è breve. */
-const FEW = 8;
 /** Due semifinali e la finale. */
 const FINAL_MATCHES = 3;
 
@@ -67,15 +65,17 @@ export class Tko extends Game {
   static TOGETHER = ['DRAW', 'MATCH', 'VOTE'];
   static SHOWS = ['LOOK', 'RESULT'];
 
-  /** Una partita corta ha un round solo, senza finale. In pochi quella lunga ha due magliette a testa, che allungano il torneo. */
-  static lengths(n) {
+  /** Una partita corta ha un round solo, senza finale. */
+  static lengths() {
     const one = { ROUNDS: 1, SHIRTS: 1, FIRST_DRAWINGS: 3, SECOND_DRAWINGS: 1 };
-    return { short: one, medium: { ...one, ROUNDS: 2 }, long: { ROUNDS: 2, SHIRTS: n <= FEW ? 2 : 1, FIRST_DRAWINGS: 3, SECOND_DRAWINGS: 3 } };
+    return { short: one, medium: { ...one, ROUNDS: 2 }, long: { ...one, ROUNDS: 2, SECOND_DRAWINGS: 2 } };
   }
 
-  /** Durata se ogni fase e ogni pausa usano tutto il loro tempo. */
-  static estimateMs(s, n) {
-    const match = LOOK_MS + s.VOTE_SECONDS * 1000 + Math.min(REVEAL_MS * n, REVEAL_MAX_MS) + SUSPENSE_MS + VERDICT_MS;
+  /** Gli slogan non ci sono: durano sempre tutto il loro tempo. */
+  static QUICK = { DRAW_SECONDS: 25, MATCH_SECONDS: 15, VOTE_SECONDS: 4, BREAK_SECONDS: 4 };
+
+  static estimateMs(s, n, quick) {
+    const match = LOOK_MS + s.VOTE_SECONDS * 1000 + Math.min(REVEAL_MS * n, REVEAL_MAX_MS) + SUSPENSE_MS + (quick ? CREDITS_MS + 3000 : VERDICT_MS);
     const pause = s.BREAK_SECONDS * 1000;
     let total = s.ROUNDS > 1 ? s.ROUNDS * (pause + PODIUM_MS) + FINAL_MATCHES * match : 0;
     for (let round = 1; round <= s.ROUNDS; round++) {
@@ -498,6 +498,7 @@ export class Tko extends Game {
       case 'BREAK':
         if (this.next === 'DRAW' || this.next === 'FINALS') Object.assign(v, { results: this.#resultsView(), ranking: this.ranking(), gain: me.game.points - me.game.before });
         if (this.next === 'FINALS') v.semifinals = this.finals.pairs.map(ids => ids.map(id => this.#shirtView(this.#shirt(id), false)));
+        v.shirts = this.settings.SHIRTS;
         v.written = this.players.reduce((sum, p) => sum + p.game.slogans.length, 0);
         v.myDrawings = me.game.drawings.filter(id => this.pieces.get(id).author === me.id).map(id => this.#drawingView(id));
         v.myShirts = this.shirts.filter(s => s.maker === me.id).map(s => this.#shirtView(s, false));

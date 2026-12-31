@@ -35,7 +35,7 @@ export const tko = {
       ? [`Round ${v.gameRound}`, v.rounds === 1 ? 'Un disegno a testa' : `${v.rounds} disegni a testa`]
       : [`Disegno ${v.round}`, 'Disegna!'],
     SLOGANS: ['Slogan!', 'Scrivine quanti ne vuoi'],
-    MATCH: ['Spogliatoio', 'Componi la maglietta'],
+    MATCH: ['Spogliatoio', v.shirts === 1 ? 'Componi la maglietta' : 'Componi le magliette'],
     LOOK: { semifinal: ['Semifinale', 'Chi vince va in finale'], final: ['Finale!', 'Chi vince è la campionessa'] }[v.match?.stage],
   })[v.phase],
 
@@ -111,7 +111,7 @@ function breakScreen() {
   const [title, text, work] = {
     SLOGANS: ['Disegni finiti!', 'Adesso si scrivono gli slogan.',
       () => h('div.mine', {}, view.myDrawings.map(d => dye(h('div.thumb', {}, picture(code, d.id)), d.fabric)))],
-    MATCH: ['Slogan finiti!', 'Adesso ognuno compone la sua maglietta con disegni e slogan degli altri.',
+    MATCH: ['Slogan finiti!', `Adesso ognuno compone ${view.shirts === 1 ? 'la sua maglietta' : 'le sue magliette'} con disegni e slogan degli altri.`,
       () => h('p.total', {}, h('b', {}, String(view.written)), 'slogan in tutto')],
     LOOK: ['Magliette pronte!', 'Adesso si sale sul ring: vince la più votata.',
       () => h('div.mine', {}, view.myShirts.map(s => shirt(code, s)))],
@@ -232,7 +232,7 @@ function matchScreen() {
     saver.cancel();
     send(true);
   }, () => send(false), { verb: 'finito' });
-  const el = h('section.match', {}, header('Crea la maglietta'), others.el,
+  const el = h('section.match', {}, header(total === 1 ? 'Crea la maglietta' : 'Crea le magliette'), others.el,
     tabs, preview, h('div.thumbs', {}, drawingButtons), h('div.phrases', {}, sloganButtons), bar.el);
   const refresh = () => {
     el.classList.toggle('closed', me().done || !!screen?.expired);
@@ -356,6 +356,9 @@ function resultScreen() {
 const card = (s, title, detail) => h('article', {}, h('h2', {}, title), h('p', {}, detail), tint(h('h1', {}, s.maker), s.maker),
   h('div.champion', {}, shirt(view.code, s)), label(s));
 
+/** Con la doppietta la vincitrice è una sola. */
+const single = r => r.ranking[0].id === r.streak;
+
 /** I due titoli di un round: l'ultima rimasta sul ring e la serie più lunga. Se coincidono è una doppietta. */
 function winners({ ranking, streak }) {
   const last = ranking[0];
@@ -370,7 +373,7 @@ const roundWinners = results => results.map(r => {
   const [last] = r.ranking;
   const longest = r.ranking.find(s => s.id === r.streak);
   const small = (s, title) => h('figure', {}, h('b', {}, title), shirt(view.code, s), h('figcaption', {}, who(s.maker)));
-  return [h('h2', {}, `Round ${r.round}: ${last === longest ? 'la vincitrice' : 'le vincitrici'}`),
+  return [h('h2', {}, `Round ${r.round}: ${single(r) ? 'la vincitrice' : 'le vincitrici'}`),
     h('div.gallery.podiums', {}, last === longest ? small(last, 'Doppietta!') : [small(last, 'Ultima rimasta'), small(longest, 'Serie più lunga')])];
 });
 
@@ -392,7 +395,7 @@ function podiumScreen() {
   const result = view.results.at(-1);
   const bar = readyBar(false);
   return {
-    el: h(`section.final${fresh()}`, {}, h('p.title', {}, `Round ${result.round}: i vincitori`), winners(result), score(view.gain),
+    el: h(`section.final${fresh()}`, {}, h('p.title', {}, `Round ${result.round}: ${single(result) ? 'la vincitrice' : 'le vincitrici'}`), winners(result), score(view.gain),
       view.semifinals ? [h('h2', {}, 'E ora le semifinali'), bracket(view.semifinals), h('p.hint', {}, 'Le due premiate di ogni round. Se una ha fatto doppietta, passa anche la seconda in classifica.')]
         : h('p.hint', {}, `Tra poco comincia il round ${result.round + 1}, con disegni e slogan nuovi.`), bar.list, beaten([result]), bar.el),
     update: bar.update,
@@ -405,7 +408,7 @@ function finalScreen() {
   const end = endBar();
   const top = champion ? [h('p.title', {}, 'La campionessa'), h('div.winners.double', {}, card(champion, 'Vince la finale!', '600 punti a chi l\'ha composta')), roundWinners(results)]
     // Con un round solo le vincitrici si scoprono adesso.
-    : view.stopped ? roundWinners(results) : [h('p.title', {}, 'E i vincitori sono…'), winners(results[0])];
+    : view.stopped ? roundWinners(results) : [h('p.title', {}, single(results[0]) ? 'E la vincitrice è…' : 'E le vincitrici sono…'), winners(results[0])];
   return {
     el: h(`section.final${champion || view.stopped ? '' : fresh()}`, {}, cutShort(), top, h('h2', {}, 'Classifica punti'), ranking(standings), beaten(results), end.el),
     update: end.update,

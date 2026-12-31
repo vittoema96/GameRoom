@@ -35,7 +35,7 @@ export class Secondo extends Game {
   static INFO = { name: 'Al Secondo', tagline: "Hai l'orologio in testa?", minPlayers: 3 };
 
   static SETTINGS = {
-    ROUNDS: setting('Partita', 'Round', '', 1, 12, 3, 20),
+    ROUNDS: setting('Partita', 'Round', '', 1, 5, 3, 20),
     MIN_SECONDS: setting('Tempo da indovinare', 'Almeno', 's', 1, 8, 5, 30),
     MAX_SECONDS: setting('Tempo da indovinare', 'Al massimo', 's', 1, 30, 10, 60),
     RESULT_SECONDS: setting('Tempi', 'Per guardare il risultato', 's', 1, 8, 5, 30),
@@ -45,10 +45,14 @@ export class Secondo extends Game {
   static TOGETHER = ['PLAY'];
   static SHOWS = ['RESULT'];
 
-  static lengths() { return { short: { ROUNDS: 6 }, medium: { ROUNDS: 12 }, long: { ROUNDS: 18 } }; }
+  static lengths() { return { short: { ROUNDS: 3 }, medium: { ROUNDS: 5 }, long: { ROUNDS: 8 } }; }
 
-  static estimateMs(s) {
-    return s.ROUNDS * (LEAD_MS + limitMs(range(s)[1]) + REVEAL_MS + 1000 * s.RESULT_SECONDS);
+  static QUICK = { RESULT_SECONDS: 3 };
+
+  /** Al minimo ci si ferma tutti intorno al tempo giusto, che in media sta a metà tra i due estremi. */
+  static estimateMs(s, n, quick) {
+    const [low, high] = range(s);
+    return s.ROUNDS * (LEAD_MS + (quick ? 500 * (low + high) : limitMs(high)) + REVEAL_MS + 1000 * s.RESULT_SECONDS);
   }
 
   constructor(room, settings) {

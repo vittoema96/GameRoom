@@ -22,7 +22,7 @@ Tra un disegno e l'altro, e tra un incontro e l'altro, si prosegue da soli.
 |---|---|---|---|
 | Corta | 1, senza finale | 3 | 1 |
 | Media | 2 | 3 + 1 | 1 |
-| Lunga | 2 | 3 + 3 | 2 fino a 8 giocatori, poi 1 |
+| Lunga | 2 | 3 + 2 | 1 |
 
 L'host cambia numeri e durate in lobby ("Impostazioni"), dove vede anche la durata massima stimata; i default, i passi e
 i limiti sono in `game.js`. Durante sguardo e risultato non c'è un conto alla rovescia: c'è solo per il voto.

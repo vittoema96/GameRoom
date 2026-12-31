@@ -9,6 +9,9 @@ import { play } from '/sound.js';
 
 const plural = (n, one, many) => (n === 1 ? one : many);
 
+/** La domanda del voto, secondo quanti ne restano da trovare. */
+const whoIs = (terms, hidden) => plural(hidden, `Chi è ${terms.the}?`, `Chi sono ${terms.theMany}?`);
+
 /** Quanti impostori restano da trovare e quanti sbagli sono ancora concessi. */
 export function stakes(terms) {
   const { hidden, mistakesLeft } = view;
@@ -38,7 +41,7 @@ export function peek(terms) {
   const reveal = () => {
     timer = setTimeout(hide, PEEK_MS);
     button.classList.add('open');
-    label.textContent = role.impostor ? `Sei ${terms.the}. Indizio` : 'La parola';
+    label.textContent = role.impostor ? `Sei ${view.impostors > 1 ? terms.a : terms.the}. Indizio` : 'La parola';
     text.textContent = role.text;
   };
   hide();
@@ -85,10 +88,10 @@ function roleScreen(terms) {
   let seen = me().done;
   const back = h('div.imp-secret', { hidden: true });
   if (role.impostor) {
-    back.append(h('b.imp-badge', {}, `Sei ${terms.the}!`), h('small', {}, 'Il tuo indizio'), h('strong', {}, role.text),
+    back.append(h('b.imp-badge', {}, `Sei ${impostors > 1 ? terms.a : terms.the}!`), h('small', {}, 'Il tuo indizio'), h('strong', {}, role.text),
       h('p', {}, impostors > 1 ? `Gli altri sanno la parola, tranne ${impostors - 1} ${plural(impostors - 1, terms.one, terms.many)} come te. Fai finta di niente.` : 'Tutti gli altri sanno la parola. Fai finta di niente.'));
   } else {
-    back.append(h('small', {}, 'La parola è'), h('strong', {}, role.text), h('p', {}, terms.advice));
+    back.append(h('small', {}, 'La parola è'), h('strong', {}, role.text), h('p', {}, terms.advice(impostors > 1)));
   }
   const front = h('div.imp-front', {}, h('b', {}, 'Tocca per scoprire'), h('span', {}, 'Non farla vedere a nessuno'));
   const card = h('button.imp-card', { type: 'button', onclick: () => { seen = true; card.classList.toggle('open'); paint(); } }, front, back);
@@ -145,7 +148,7 @@ function voteScreen(terms, evidence) {
   };
   if (choice !== null) proof.focus?.(candidates.find(c => c.id === choice)?.name);
   return {
-    el: h('section.imp-vote', {}, h('div.imp-top', {}, header(runoff ? 'Spareggio' : `Chi è ${terms.the}?`, !view.watching), others.el, count), stakes(terms), peek(terms),
+    el: h('section.imp-vote', {}, h('div.imp-top', {}, header(runoff ? 'Spareggio' : whoIs(terms, view.hidden), !view.watching), others.el, count), stakes(terms), peek(terms),
       proof.el, h('div.imp-suspects', {}, buttons)),
     update: paint,
   };
@@ -241,7 +244,7 @@ export function game({ cover, music, finale, how, terms, turn, evidence, nicknam
     announce: v => ({
       ROLE: [`Parola ${v.round}`, 'Guardala senza farla vedere'],
       TURN: v.mine ? ['Tocca a te!', banner] : undefined,
-      VOTE: v.runoff ? ['Spareggio!', 'Si rivota tra chi è in testa'] : ['Al voto!', `Chi è ${terms.the}?`],
+      VOTE: v.runoff ? ['Spareggio!', 'Si rivota tra chi è in testa'] : ['Al voto!', whoIs(terms, v.hidden)],
     })[v.phase],
     summary: ({ ROUNDS }) => plural(ROUNDS, '1 parola', `${ROUNDS} parole`),
   };

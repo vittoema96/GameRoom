@@ -15,6 +15,7 @@ beforeEach(() => {
   room = new Room('TEST', () => now, seeded(7));
   people = ['Ada', 'Leo', 'Vi', 'Zoe'].map(name => room.join(name));
   room.choose(people[0], ['cattive']);
+  room.changeSetting(people[0], 'cattive', 'ROUNDS', 8);
 });
 
 const refused = run => assert.throws(run, GameError);

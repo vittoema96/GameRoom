@@ -121,7 +121,7 @@ test("l'host può fermarsi tra un gioco e l'altro", () => {
 test('ogni gioco controlla in quanti si può giocare', () => {
   room.choose(people[0], ['press', 'trio']);
   room.leave(people.pop());
-  assert.match(view().problem, /Trio.*3/);
+  assert.match(view().problem, /almeno 3 giocatori/);
   refused(() => room.start(people[0]));
   room.addBots(people[0], 40);
   assert.equal(view().problem, null);
@@ -216,7 +216,7 @@ test('ogni gioco si presenta prima di cominciare', () => {
   room.choose(people[0], ['press']);
   room.start(people[0]);
   assert.equal(view().phase, 'INTRO');
-  assert.equal(view().totalMs, 20_000);
+  assert.equal(view().totalMs, 30_000);
   refused(() => room.act(people[0], { type: 'press' }));
   for (const p of people) room.act(p, { type: 'ready', next: 'START', done: true });
   assert.equal(view().phase, 'PRESS');
@@ -224,11 +224,34 @@ test('ogni gioco si presenta prima di cominciare', () => {
   room.lobby(people[0]);
   room.start(people[0]);
   room = Room.load(JSON.parse(JSON.stringify(room)), [], [], () => now, seeded(1), GAMES);
-  pass(20_200, room.players);
+  pass(30_200, room.players);
   assert.equal(view().phase, 'PRESS', 'senza tutti i pronti decide il tempo');
 });
 
-test('con la votazione si giocano i più votati, e a pari merito tutti', () => {
+test('con la votazione si giocano i giochi che vuole più della metà, dal più votato', () => {
+  const [ada, leo, vi] = people;
+  const games = () => view().playlist.map(g => g.id);
+  const ballot = (p, ...ids) => room.act(p, { type: 'ballot', games: ids });
+  room.act(ada, { type: 'voting', on: true });
+  const zoe = room.join('Zoe Quarta');
+  const ugo = room.join('Ugo Quinto');
+  room.addBots(ada, 3);
+  assert.equal(view().majority, 3, 'i bot non contano');
+  ballot(ada, 'press', 'solo');
+  ballot(leo, 'press', 'solo');
+  assert.deepEqual(games(), ['press', 'solo'], 'nessuno ha la maggioranza: i più votati');
+  ballot(vi, 'solo');
+  assert.deepEqual(games(), ['solo']);
+  ballot(zoe, 'press', 'solo', 'trio');
+  assert.deepEqual(games(), ['solo', 'press'], '4 voti e 3 voti su 5');
+  room.leave(ugo);
+  assert.equal(view().majority, 3, 'metà esatta non basta');
+  room.join('Pia');
+  room.join('Teo');
+  assert.deepEqual([view().majority, games()], [4, ['solo']], 'chi entra alza la maggioranza');
+});
+
+test('con la votazione, senza una maggioranza si giocano i più votati, e a pari merito tutti', () => {
   const [ada, leo, vi] = people;
   const games = () => view().playlist.map(g => g.id);
   const ballot = (p, ...ids) => room.act(p, { type: 'ballot', games: ids });
@@ -315,18 +338,22 @@ test('venti giocatori hanno venti colori diversi, e chi rientra tiene il suo', (
   assert.ok(!left.includes(colors()['Nuovo arrivo']));
 });
 
-test("l'host prepara i giochi e poi pubblica la stanza", () => {
+test('appena creata la stanza si può entrare, e la lobby dice cosa manca per partire', () => {
   room = new Room('TEST', () => now, seeded(1), GAMES);
   const ada = room.join('Ada');
-  const published = () => room.view(ada, false).published;
-  assert.equal(published(), false);
-  refused(() => room.act(ada, { type: 'publish' }));
+  const problem = () => room.view(ada, false).problem;
+  const leo = room.join('Leo');
+  assert.equal(problem(), 'Manca almeno un gioco');
+  assert.equal(room.view(leo, false).problem, problem());
   room.act(ada, { type: 'voting', on: true });
-  const { version } = room;
-  room.act(ada, { type: 'publish' });
-  assert.equal(published(), true);
-  assert.ok(room.version > version, 'senza una nuova versione i telefoni non lo saprebbero');
-  refused(() => room.act(room.join('Leo'), { type: 'publish' }));
+  assert.equal(problem(), 'Votate almeno un gioco');
+  room.act(leo, { type: 'ballot', games: ['trio'] });
+  assert.equal(problem(), 'Servono almeno 3 giocatori, bot compresi');
+  refused(() => room.act(ada, { type: 'start' }));
+  room.join('Vi');
+  assert.equal(problem(), null);
+  room.act(ada, { type: 'start' });
+  assert.ok(room.game);
 });
 
 test("l'host chiude il gioco in corso, e un tocco in ritardo non chiude quello dopo", () => {

@@ -26,7 +26,7 @@ export class Stime extends Game {
   static INFO = { name: 'Stime', tagline: 'Spara un numero', minPlayers: 3 };
 
   static SETTINGS = {
-    ROUNDS: setting('Partita', 'Domande', '', 1, 14, 3, 25),
+    ROUNDS: setting('Partita', 'Domande', '', 1, 9, 3, 25),
     GUESS_SECONDS: setting('Tempi', 'Per scrivere la stima', 's', 5, 40, 10, 120),
     RESULT_SECONDS: setting('Tempi', 'Per guardare il risultato', 's', 1, 12, 6, 30),
   };
@@ -35,7 +35,9 @@ export class Stime extends Game {
   static TOGETHER = ['GUESS'];
   static SHOWS = ['RESULT'];
 
-  static lengths() { return { short: { ROUNDS: 8 }, medium: { ROUNDS: 14 }, long: { ROUNDS: 22 } }; }
+  static lengths() { return { short: { ROUNDS: 5 }, medium: { ROUNDS: 9 }, long: { ROUNDS: 14 } }; }
+
+  static QUICK = { GUESS_SECONDS: 10, RESULT_SECONDS: 4 };
 
   static estimateMs(s) {
     return s.ROUNDS * (1000 * (s.GUESS_SECONDS + s.RESULT_SECONDS) + COUNT_MS);

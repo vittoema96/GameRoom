@@ -1,13 +1,14 @@
 # Game Room
 
-Una stanza, tanti giochi da fare insieme, ognuno sul proprio telefono. L'host crea la stanza e decide chi sceglie i giochi:
-lui, ordinandoli col trascinamento, oppure tutti, votando. Poi la pubblica e gli altri entrano col QR. Lo vede
-chiunque sia già dentro, così si entra a catena. Tutti hanno due schede, "Invita" e "Giochi" (o "Vota"). Votando, ognuno sceglie tutti quelli che vuole, si gioca il più
-votato e a pari merito si giocano tutti. Sopra il pulsante di avvio c'è scritto chi non è in linea.
+Una stanza, tanti giochi da fare insieme, ognuno sul proprio telefono. L'host crea la stanza e gli altri entrano
+subito col QR, che vede chiunque sia già dentro: così si entra a catena. Intanto l'host decide chi sceglie i giochi: lui, ordinandoli
+col trascinamento, oppure tutti, votando. Tutti hanno due schede, "Invita" e "Giochi" (o "Vota"). Votando, ognuno sceglie tutti quelli che vuole, e si
+giocano quelli votati da più della metà delle persone in stanza, dal più votato. Se nessuno ci arriva si gioca il più votato, e a pari merito tutti. Sopra «Si comincia» c'è scritto cosa manca per partire, o chi non è in linea.
 
 Ogni gioco si apre con il suo menu, che dice in breve come si gioca. Alla fine l'host avvia il successivo, o riporta tutti
 in lobby. Ogni gioco mostra la sua classifica; se se ne fanno almeno due, alla fine c'è quella totale, che somma i
 punti di tutti i giochi così come sono: i nomi escono dall'ultimo al primo, coi soprannomi vinti nei singoli giochi.
+L'host può chiudere la serata con la ruota, «O la va o la spacca»: sta sempre per ultima, dopo almeno un gioco, e ognuno rischia i punti già vinti.
 Dopo ogni rivelazione c'è «Avanti»: quando l'hanno toccato tutti si va oltre senza aspettare la fine del tempo.
 
 | Gioco | Giocatori | Regole |
@@ -20,6 +21,7 @@ Dopo ogni rivelazione c'è «Avanti»: quando l'hanno toccato tutti si va oltre 
 | Stime | da 3 a 20, bot compresi | [src/games/stime](src/games/stime/README.md) |
 | Al Secondo, il cronometro nascosto | da 3 a 20, bot compresi | [src/games/secondo](src/games/secondo/README.md) |
 | Carte Cattive, non per persone sensibili | da 3 a 20, bot compresi | [src/games/cattive](src/games/cattive/README.md) |
+| O la va o la spacca, la ruota finale | da 3 a 20, bot compresi | [src/games/ruota](src/games/ruota/README.md) |
 
 Tutto in JavaScript, ospitato gratis su Cloudflare: gli amici aprono un link, anche in 4G, e il computer resta spento.
 
@@ -32,7 +34,7 @@ Serve Node 22.19 o superiore. Non serve un account. Dalla cartella del progetto:
 
 - **Da soli:** http://localhost:8787, crea una stanza e premi "Bot". Per un secondo giocatore vero basta una finestra anonima.
 - **Con telefoni veri, prima di pubblicare:** `npm run wifi` accetta anche i dispositivi della stessa rete Wi-Fi. Crea la
-  stanza sul computer, anche da `localhost`, pubblicala e inquadra il QR. Con `npm run dev` il QR c'è, ma è di prova: apre la stanza solo su quel computer.
+  stanza sul computer, anche da `localhost`, e inquadra il QR. Con `npm run dev` il QR c'è, ma è di prova: apre la stanza solo su quel computer.
 
 Le modifiche ai file si applicano da sole: basta ricaricare la pagina. `npm test` controlla le regole in pochi secondi.
 
@@ -59,9 +61,9 @@ aggiornato lì.
 - Se il telefono si spegne o si cambia, si rientra da un altro con lo stesso codice e lo stesso nome. A partita iniziata solo
   dopo un minuto di assenza, e lo vedono tutti: così nessuno prende il posto di un altro. Chi è uscito dal menu rientra subito,
   anche sulla classifica finale, finché non comincia il gioco dopo.
-- L'host sceglie quanto si gioca, Corta, Media o Lunga, e vale per tutti i giochi. Le durate mostrate sono quelle massime: se
-  tutti confermano prima si va più svelti. Cambiano le domande, i turni e i round, non i secondi. Sono calcolate su quanti sono
-  in linea in quel momento, bot compresi, e si vedono solo a stanza pubblicata, quando si è almeno in 3. Le impostazioni di un gioco si possono ancora ritoccare a mano; scegliendo una durata tornano le sue quantità.
+- L'host sceglie quanto si gioca, Corta, Media o Lunga, e vale per tutti i giochi. Le durate mostrate vanno da un minimo a un massimo:
+  il minimo è se tutti confermano appena hanno fatto (`QUICK` in ogni gioco, ipotesi e non misure), il massimo se ogni fase usa tutto il suo tempo. Cambiano le domande, i turni e i round, non i secondi; solo in Impostore e Falso d'Autore cambiano anche quelli di ogni turno. Sono calcolate su quanti sono
+  in linea in quel momento, bot compresi, e si vedono solo quando si è almeno in 3. Le impostazioni di un gioco si possono ancora ritoccare a mano; scegliendo una durata tornano le sue quantità.
 - Se manca l'host per 20 secondi, il ruolo passa a un altro. In lobby si aspettano 2 minuti, perché per mandare l'invito si
   esce dal browser; chi manca da 10 minuti lascia il posto. Se esce l'host e non c'è nessuno in linea, il ruolo va al primo che torna.
 - Si è al massimo in 20 (`MAX_PLAYERS` in `src/room.js`), bot compresi, in ogni gioco.
@@ -125,13 +127,15 @@ Quando cambiano viste, azioni o stato salvato va aumentato `PROTOCOL`, sia in `s
 ## Aggiungere un gioco
 
 1. **Regole:** `src/games/<gioco>/game.js`, una classe che estende `Game`. Servono `INFO`, `SETTINGS`, `PHASES`,
-   `lengths` (quanto si gioca in una partita corta, media e lunga), `estimateMs`, `start`, `advance`, `play` (le azioni dei telefoni), `autofill` (la mossa dei bot) e `phaseView` (cosa vede
+   `lengths` (quanto si gioca in una partita corta, media e lunga), `estimateMs` e `QUICK` (quanto dura al massimo e al minimo), `start`, `advance`, `play` (le azioni dei telefoni), `autofill` (la mossa dei bot) e `phaseView` (cosa vede
    ognuno). Il più piccolo esempio completo è `Press`, in `test/room.test.js`.
    Per una pausa tra due fasi c'è `waitForReady(prossima, ms)`: la fase diventa `BREAK`. Per mostrare un risultato c'è
    `enter('RESULT', ms, revealMs)`, con la fase in `SHOWS`: dopo `revealMs` compare «Avanti».
    Se il gioco dà punti, `standings()` li restituisce a fine partita. La classifica totale li somma senza ritoccarli: in ogni
    gioco una persona ne può fare al massimo circa 7000 (`MAX_POINTS` in `src/points.js`), contando tutti i round, in pochi come in
    tanti. Se l'host aggiunge round, ognuno vale meno. `this.memory` resta da una partita all'altra.
+   Con `closing: true` in `INFO` il gioco è il finale della serata, e ce n'è uno solo: sta sempre per ultimo, legge i punti già fatti da
+   `this.earned`, può toglierne, e finito quello si passa da soli alla classifica totale.
 2. **Schermate:** `public/games/<gioco>/<gioco>.js`, un oggetto con `screens` (una funzione per fase), `key`, `announce` e
    `summary`, più `cover` (la copertina animata, un SVG), `music` (lo spartito, vedi `public/score.js`; con `quiet: ['PLAY']` in quelle fasi tace) e `how` (le regole in 3 o 4
    righe). La fase `INTRO`, cioè il menu del gioco, la mostra già `app.js`. Le pause usano `readyBar()`;

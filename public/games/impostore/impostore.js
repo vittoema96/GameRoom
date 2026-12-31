@@ -9,7 +9,7 @@ import { game, turnTop, wordField } from './shared.js';
 const terms = {
   one: 'impostore', many: 'impostori', a: 'un impostore', the: "l'impostore", The: "L'impostore", theMany: 'gli impostori', TheMany: 'Gli impostori',
   theGood: 'gli innocenti', wasGood: 'Era innocente!',
-  advice: "Quando tocca a te scrivi una parola collegata: abbastanza chiara per gli altri, non troppo per l'impostore.",
+  advice: many => `Quando tocca a te scrivi una parola collegata: abbastanza chiara per gli altri, non troppo per ${many ? 'gli impostori' : "l'impostore"}.`,
 };
 
 const NONE = '(niente)';
@@ -46,10 +46,10 @@ export const impostore = game({
   finale,
   terms,
   how: [
-    ['bulb', "Tutti sanno la parola segreta. L'impostore ha solo un indizio"],
+    ['bulb', 'Quasi tutti sanno la parola segreta. Chi è impostore ha solo un indizio'],
     ['pen', 'A turno scrivi una parola collegata, ma non troppo facile'],
-    ['speech', "Discutete e votate chi è l'impostore"],
-    ['crown', "L'impostore vince se fate uscire troppi innocenti"],
+    ['speech', 'Discutete e votate chi vi sembra un impostore'],
+    ['crown', 'Se fate uscire troppi innocenti, vince chi è impostore'],
   ],
   banner: 'Una parola collegata, non troppo facile',
   nickname: 'Fiuto e faccia tosta',

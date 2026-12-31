@@ -25,7 +25,7 @@ export const stime = {
 
   announce: v => ({ GUESS: [`Domanda ${v.round}`, 'Spara un numero'] })[v.phase],
 
-  summary: ({ ROUNDS }) => `${ROUNDS} domande`,
+  summary: ({ ROUNDS }) => (ROUNDS === 1 ? '1 domanda' : `${ROUNDS} domande`),
 };
 
 const MAX_DIGITS = 12;

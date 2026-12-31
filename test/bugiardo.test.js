@@ -16,6 +16,7 @@ function reset() {
   room = new Room('TEST', () => now, seeded(7));
   people = ['Ada', 'Leo', 'Vi', 'Zoe'].map(name => room.join(name));
   room.choose(people[0], ['bugiardo']);
+  room.changeSetting(people[0], 'bugiardo', 'ROUNDS', 7);
 }
 
 beforeEach(reset);

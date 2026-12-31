@@ -7,10 +7,17 @@ export const MAX_STROKES = 3;
 /** Numeri di un turno intero: basta per 30 secondi di disegno, e il quadro resta leggero da mandare a tutti. */
 const MAX_NUMBERS = 6000;
 
+const LABELS = { IMPOSTORS: 'Falsari', MISTAKES: 'Pittori eliminati per perdere', GUESS_SECONDS: "Per l'ultima occasione del falsario" };
+
 /** Falso d'Autore: come Impostore, ma a ogni turno si aggiunge un dettaglio a un quadro solo, di tutti. */
 export class Falso extends ImpostorGame {
-  static INFO = { name: "Falso d'Autore", tagline: 'Un quadro, tanti pittori, un falsario', minPlayers: 3 };
+  static INFO = { name: "Falso d'Autore", tagline: 'Un quadro, tanti pittori, qualche falso', minPlayers: 3 };
   static WORDS = WORDS;
+  /** Le stesse impostazioni di Impostore, con i nomi di questo gioco. */
+  static SETTINGS = Object.fromEntries(Object.entries(ImpostorGame.SETTINGS).map(([key, s]) => [key, { ...s, label: LABELS[key] ?? s.label }]));
+
+  /** Disegnare prende un po' di più che scrivere una parola. */
+  static QUICK = { ...ImpostorGame.QUICK, TURN_SECONDS: 10 };
 
   constructor(room, settings) {
     super(room, settings);

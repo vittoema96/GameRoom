@@ -5,7 +5,8 @@ import { Room } from '../src/room.js';
 import { seeded } from './seeded.js';
 
 /** Quello che vale per ogni gioco: chiuso a metà, dall'host o perché si è rimasti in pochi, mostra una classifica completa. */
-for (const id of Object.keys(GAMES)) {
+// Il finale si gioca solo dopo un altro gioco: vedi ruota.test.js.
+for (const id of Object.keys(GAMES).filter(id => !GAMES[id].INFO.closing)) {
   test(`${id}: si può chiudere in ogni momento`, () => {
     for (let steps = 0; steps < 14; steps++) {
       for (const how of ['host', 'few']) {

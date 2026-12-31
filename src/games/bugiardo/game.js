@@ -34,7 +34,7 @@ export class Bugiardo extends Game {
   static INFO = { name: 'Bugiardo', tagline: 'La verità è la più assurda', minPlayers: 3 };
 
   static SETTINGS = {
-    ROUNDS: setting('Partita', 'Frasi', '', 1, 7, 3, 15),
+    ROUNDS: setting('Partita', 'Frasi', '', 1, 6, 3, 15),
     WRITE_SECONDS: setting('Tempi', 'Per scrivere la bugia', 's', 5, 60, 15, 180),
     VOTE_SECONDS: setting('Tempi', 'Per scegliere la risposta', 's', 5, 30, 10, 120),
     LIE_SECONDS: setting('Tempi', 'Per guardare ogni bugia svelata', 's', 1, 6, 4, 20),
@@ -45,9 +45,11 @@ export class Bugiardo extends Game {
   static TOGETHER = ['WRITE', 'VOTE'];
   static SHOWS = ['REVEAL'];
 
-  static lengths() { return { short: { ROUNDS: 4 }, medium: { ROUNDS: 7 }, long: { ROUNDS: 11 } }; }
+  static lengths() { return { short: { ROUNDS: 4 }, medium: { ROUNDS: 6 }, long: { ROUNDS: 9 } }; }
 
   static usual(n) { return n >= CROWD ? { VOTE_SECONDS: CROWD_VOTE_SECONDS } : {}; }
+
+  static QUICK = { WRITE_SECONDS: 15, VOTE_SECONDS: 10, TRUTH_SECONDS: 8 };
 
   /** In media inganna qualcuno circa una bugia ogni due giocatori. */
   static estimateMs(s, n) {

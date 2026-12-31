@@ -3,12 +3,14 @@ import { Cattive } from './cattive/game.js';
 import { Falso } from './falso/game.js';
 import { Impostore } from './impostore/game.js';
 import { PiuOMeno } from './piuomeno/game.js';
+import { Ruota } from './ruota/game.js';
 import { Secondo } from './secondo/game.js';
 import { Stime } from './stime/game.js';
 import { Tko } from './tko/game.js';
 
 /**
  * I giochi della Game Room, nell'ordine in cui li vede l'host. Per aggiungerne uno: una riga qui e una in
- * public/games/index.js, con lo stesso nome.
+ * public/games/index.js, con lo stesso nome. La ruota, con closing in INFO, non si sceglie come gli altri: l'host la accende, e chiude
+ * la serata.
  */
-export const GAMES = { tko: Tko, piuomeno: PiuOMeno, bugiardo: Bugiardo, impostore: Impostore, falso: Falso, stime: Stime, secondo: Secondo, cattive: Cattive };
+export const GAMES = { tko: Tko, piuomeno: PiuOMeno, bugiardo: Bugiardo, impostore: Impostore, falso: Falso, stime: Stime, secondo: Secondo, cattive: Cattive, ruota: Ruota };

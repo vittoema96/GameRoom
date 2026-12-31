@@ -8,7 +8,7 @@ import { isSecret } from './match.js';
 
 export const MAX_GUESS = 40;
 /** I punti qui sotto valgono con queste parole a partita: con più parole ognuna vale meno, così il totale resta simile. */
-const USUAL_ROUNDS = 3;
+const USUAL_ROUNDS = 2;
 /** A ogni innocente se vincono loro, e a chi vota un impostore, diviso per quanti sono: con più impostori si vota più volte. */
 export const INNOCENT_POINTS = 1000;
 export const VOTE_POINTS = 400;
@@ -20,15 +20,16 @@ export const GUESS_POINTS = 600;
 export const VERDICT_MS = 4500;
 export const RESULT_MS = 2000;
 
-/** Fino a FEW giocatori una parola è breve e se ne fanno di più. Da MANY i turni si accorciano, da CROWD si fanno meno parole. */
-const FEW = 4;
+/** Secondi per turno: in tanti si aspetta a lungo il proprio, e quando arriva ci si è già pensato. */
+const TURN_SECONDS = 30;
+const FAST_TURN_SECONDS = 20;
+/** Fino a FEW giocatori i turni sono lenti anche in una partita lunga. Da MANY sono sempre veloci, e nella lunga si fa un giro solo. */
+const FEW = 5;
 /** Fino a qui l'impostore è uno solo: per dargli qualche speranza gli bastano due innocenti eliminati. */
 const SOLO = 6;
 const MANY = 8;
-const CROWD = 13;
-/** Impostori e giri iniziali: più si è, più impostori e meno giri. */
-const impostorsFor = n => (n >= 17 ? 4 : n >= CROWD ? 3 : n > SOLO ? 2 : 1);
-const lapsFor = n => (n > SOLO ? 1 : 2);
+/** Più si è, più impostori. */
+const impostorsFor = n => (n >= 17 ? 4 : n >= 13 ? 3 : n > SOLO ? 2 : 1);
 
 /**
  * Le regole comuni a Impostore e Falso d'Autore. Tutti sanno la parola segreta tranne gli impostori, che hanno un indizio.
@@ -39,11 +40,11 @@ const lapsFor = n => (n > SOLO ? 1 : 2);
  */
 export class ImpostorGame extends Game {
   static SETTINGS = {
-    ROUNDS: setting('Partita', 'Parole', '', 1, 2, 1, 10),
+    ROUNDS: setting('Partita', 'Parole', '', 1, 1, 1, 10),
     IMPOSTORS: setting('Partita', 'Impostori', '', 1, 1, 1, 6),
-    LAPS: setting('Partita', 'Giri prima del voto', '', 1, 1, 1, 3),
+    LAPS: setting('Partita', 'Giri prima del voto', '', 1, 2, 1, 3),
     MISTAKES: setting('Partita', 'Innocenti eliminati per perdere', '', 1, 3, 1, 5),
-    TURN_SECONDS: setting('Tempi', 'Per ogni turno', 's', 5, 30, 10, 90),
+    TURN_SECONDS: setting('Tempi', 'Per ogni turno', 's', 5, TURN_SECONDS, 10, 90),
     VOTE_SECONDS: setting('Tempi', 'Per discutere e votare', 's', 10, 60, 20, 300),
     GUESS_SECONDS: setting('Tempi', "Per l'ultima occasione dell'impostore", 's', 5, 20, 10, 60),
   };
@@ -60,24 +61,31 @@ export class ImpostorGame extends Game {
   static RESULT_SECONDS = 15;
 
   static lengths(n) {
-    const words = n >= CROWD ? [1, 1, 2] : n <= FEW ? [1, 2, 4] : [1, 2, 3];
-    return { short: { ROUNDS: words[0] }, medium: { ROUNDS: words[1] }, long: { ROUNDS: words[2] } };
+    const many = n >= MANY;
+    return {
+      short: { ROUNDS: 1, LAPS: 1, TURN_SECONDS: FAST_TURN_SECONDS },
+      medium: { ROUNDS: 1, LAPS: 2, TURN_SECONDS: many ? FAST_TURN_SECONDS : TURN_SECONDS },
+      long: { ROUNDS: 2, LAPS: many ? 1 : 2, TURN_SECONDS: n <= FEW ? TURN_SECONDS : FAST_TURN_SECONDS },
+    };
   }
 
-  /** In tanti si aspetta a lungo il proprio turno, e quando arriva ci si è già pensato. */
-  static usual(n) {
-    return { IMPOSTORS: impostorsFor(n), LAPS: lapsFor(n), MISTAKES: n <= SOLO ? 2 : 3, ...(n >= MANY ? { TURN_SECONDS: 20 } : {}) };
-  }
+  static usual(n) { return { IMPOSTORS: impostorsFor(n), MISTAKES: n <= SOLO ? 2 : 3 }; }
+
+  static QUICK = { TURN_SECONDS: 7, VOTE_SECONDS: 15, GUESS_SECONDS: 8 };
 
   /**
-   * Di solito si vota una volta in più di quanti sono gli impostori. Dopo ogni voto si fa un altro giro, sempre più breve perché
-   * qualcuno è uscito: provando migliaia di partite, in media otto turni ogni dieci giocatori.
+   * Ogni voto fa uscire qualcuno, e dopo si fa un altro giro tra chi resta. Al massimo escono tutti gli innocenti che si possono
+   * sbagliare e tutti gli impostori tranne uno, ogni volta con uno spareggio. Al minimo si vota una volta in più di quanti sono
+   * gli impostori, che è quello che succede di solito.
    */
-  static estimateMs(s, n) {
-    const more = Math.min(s.IMPOSTORS, Math.floor((n - 1) / 2));
-    const turns = n * (s.LAPS + 0.8 * more);
-    const vote = s.VOTE_SECONDS + this.VERDICT_SECONDS;
-    return 1000 * s.ROUNDS * (this.ROLE_SECONDS + turns * s.TURN_SECONDS + (more + 1) * vote + more * s.GUESS_SECONDS + this.RESULT_SECONDS);
+  static estimateMs(s, n, quick) {
+    const impostors = Math.min(s.IMPOSTORS, Math.floor((n - 1) / 2));
+    const most = Math.min(s.MISTAKES, n - 2 * impostors) + impostors - 1;
+    const votes = quick ? Math.min(impostors + 1, most) : most;
+    const [role, verdict, result, runoff] = quick ? [8, 8, 8, 0] : [this.ROLE_SECONDS, this.VERDICT_SECONDS, this.RESULT_SECONDS, this.RUNOFF_SECONDS];
+    let turns = n * s.LAPS;
+    for (let out = 1; out < votes; out++) turns += n - out;
+    return 1000 * s.ROUNDS * (role + turns * s.TURN_SECONDS + votes * (s.VOTE_SECONDS + runoff + verdict) + impostors * s.GUESS_SECONDS + result);
   }
 
   constructor(room, settings) {
