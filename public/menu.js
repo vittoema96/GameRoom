@@ -1,5 +1,6 @@
 import { icon } from '/art.js';
 import { h } from '/dom.js';
+import { musicToggle } from '/music.js';
 import { buzzToggle, soundToggle } from '/sound.js';
 
 /**
@@ -54,7 +55,7 @@ function fill() {
   const act = ({ icon: sign, text, run }) => h('button.entry', { type: 'button', onclick: () => { panel.close(); run(); } }, icon(sign), text);
   panel.firstChild.replaceChildren(...[
     h('div.settings-head', {}, h('h2', { id: 'menu-title' }, 'Menu'), h('p', {}, 'Stanza ', h('b', {}, code))),
-    soundToggle(), buzzToggle(),
+    soundToggle(), musicToggle(), buzzToggle(),
     game ? h('div.menu-rules', {}, h('h3', {}, `Come si gioca a ${name}`), howTo(game)) : null,
     ...actions.map(act),
     h('button.big', { type: 'button', onclick: () => panel.close() }, game ? 'Torna al gioco' : 'Torna alla stanza'),

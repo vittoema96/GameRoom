@@ -10,23 +10,28 @@ import { FACTS } from './facts.js';
 export const MAX_LENGTH = 30;
 /** Una bugia dà punti al massimo per queste persone ingannate: senza limite, in tanti una sola frase deciderebbe la partita. */
 export const MAX_FOOLED = 2;
+/** Punti di una partita intera trovando sempre la verità, e ingannando ogni volta MAX_FOOLED persone. La verità vale un po' di più. */
+const TRUTH_POOL = 0.6 * MAX_POINTS;
+const LIE_POOL = MAX_POINTS / 2;
 
-/**
- * Punti in una partita di rounds frasi: truth a chi sceglie la verità, lie a chi ha scritto una bugia, per ogni persona che ci
- * casca. La verità vale quanto una bugia riuscita del tutto.
- */
-export const stakesFor = rounds => ({ truth: tens(MAX_POINTS / 2 / rounds), lie: tens(MAX_POINTS / 2 / MAX_FOOLED / rounds) });
+/** Punti in una partita di rounds frasi: truth a chi sceglie la verità, lie a chi ha scritto una bugia, per ogni persona che ci casca. */
+export const stakesFor = rounds => ({ truth: tens(TRUTH_POOL / rounds), lie: tens(LIE_POOL / MAX_FOOLED / rounds) });
 /** Le risposte tra cui scegliere sono almeno queste: se mancano si aggiungono bugie di riserva, che non danno punti. */
 export const MIN_OPTIONS = 5;
 /** Fino a qui le bugie si svelano una alla volta. Se sono di più, quelle scelte da una persona sola si svelano insieme. */
 export const MAX_LIES = 6;
+/** Quando la verità è svelata, dall'inizio del suo passo: vedi VERDICT_MS nelle pagine. */
+export const TRUTH_MS = 3500;
+/** Da qui in su le risposte da leggere sono tante, fino a una a testa più la verità: per scegliere serve più tempo. */
+const CROWD = 8;
+const CROWD_VOTE_SECONDS = 45;
 
 /**
  * Bugiardo. Ogni frase: WRITE (tutti completano una curiosità vera con una bugia), VOTE (tutti cercano la verità),
  * REVEAL, una volta per ogni bugia che ha ingannato qualcuno (o per un gruppo, se sono tante) e per ultima la verità. Quello che è già svelato resta a vista.
  */
 export class Bugiardo extends Game {
-  static INFO = { name: 'Bugiardo', tagline: 'La verità è la più assurda', minPlayers: 3, maxPlayers: 20 };
+  static INFO = { name: 'Bugiardo', tagline: 'La verità è la più assurda', minPlayers: 3 };
 
   static SETTINGS = {
     ROUNDS: setting('Partita', 'Frasi', '', 1, 7, 3, 15),
@@ -41,6 +46,8 @@ export class Bugiardo extends Game {
   static SHOWS = ['REVEAL'];
 
   static lengths() { return { short: { ROUNDS: 4 }, medium: { ROUNDS: 7 }, long: { ROUNDS: 11 } }; }
+
+  static usual(n) { return n >= CROWD ? { VOTE_SECONDS: CROWD_VOTE_SECONDS } : {}; }
 
   /** In media inganna qualcuno circa una bugia ogni due giocatori. */
   static estimateMs(s, n) {
@@ -192,7 +199,9 @@ export class Bugiardo extends Game {
     this.step = step;
     const group = this.reveals[step];
     const { LIE_SECONDS, TRUTH_SECONDS } = this.settings;
-    this.enter('REVEAL', 1000 * (this.options[group[0]].truth ? TRUTH_SECONDS : group.length > 1 ? 2 * LIE_SECONDS : LIE_SECONDS));
+    // «Avanti» solo alla fine: tra una bugia e l'altra passa poco, e la verità chiude la frase.
+    if (this.options[group[0]].truth) this.enter('REVEAL', 1000 * TRUTH_SECONDS, TRUTH_MS);
+    else this.enter('REVEAL', 1000 * (group.length > 1 ? 2 * LIE_SECONDS : LIE_SECONDS));
   }
 
   standings() {

@@ -68,7 +68,7 @@ test('nessuna bugia di riserva si confonde con la verità o con un\'altra bugia'
   }
 });
 
-test('500 punti a chi trova la verità, 250 a chi inganna per ogni persona', () => {
+test('600 punti a chi trova la verità, 250 a chi inganna per ogni persona', () => {
   begin();
   lieAll();
   assert.equal(phase(), 'VOTE');
@@ -78,7 +78,7 @@ test('500 punti a chi trova la verità, 250 a chi inganna per ogni persona', () 
   vote(people[2], find(LIES[0]));
   vote(people[3], find(LIES[1]));
   assert.equal(phase(), 'REVEAL');
-  assert.deepEqual(room.game.standings().map(s => s.points), [1000, 250, 0, 0]);
+  assert.deepEqual(room.game.standings().map(s => s.points), [1100, 250, 0, 0]);
 });
 
 test('una bugia dà punti al massimo per 2 persone ingannate, e con più frasi tutto vale meno', () => {
@@ -87,7 +87,7 @@ test('una bugia dà punti al massimo per 2 persone ingannate, e con più frasi t
   lieAll();
   vote(people[0], truth());
   people.slice(1).forEach(p => vote(p, find(LIES[0])));
-  assert.deepEqual(room.game.standings().map(s => s.points), [250 + 2 * 130, 0, 0, 0]);
+  assert.deepEqual(room.game.standings().map(s => s.points), [300 + 2 * 130, 0, 0, 0]);
 });
 
 test('si svelano solo le bugie scelte, dalla meno creduta, poi la verità con la fonte', () => {
@@ -111,7 +111,7 @@ test('si svelano solo le bugie scelte, dalla meno creduta, poi la verità con la
   assert.equal(v.open.length, 2, 'quella di prima resta svelata');
   pass(6200);
   v = told();
-  assert.deepEqual(v.row, { text: room.game.fact.answer, mine: false, truth: true, voters: ['Zoe'], authors: [], points: 500 });
+  assert.deepEqual(v.row, { text: room.game.fact.answer, mine: false, truth: true, voters: ['Zoe'], authors: [], points: 600 });
   assert.equal(v.open.length, 5, 'con la verità si scoprono anche le bugie non credute');
   assert.deepEqual([v.gain, v.url], [500, room.game.fact.url]);
   pass(12_200);
@@ -151,7 +151,7 @@ test('chi scrive la verità viene avvisato, solo lui, e deve scrivere altro prim
   lieAll();
   vote(ada, truth());
   people.slice(1).forEach(p => vote(p, truth()));
-  assert.equal(room.game.points[ada.id], 500);
+  assert.equal(room.game.points[ada.id], 600);
 });
 
 test('la stessa bugia compare una volta e dà punti pieni a tutti e due', () => {
@@ -165,7 +165,7 @@ test('la stessa bugia compare una volta e dà punti pieni a tutti e due', () => 
   vote(people[1], truth());
   vote(people[2], shared);
   vote(people[3], shared);
-  assert.deepEqual(room.game.standings().map(s => s.points), [1000, 1000, 0, 0]);
+  assert.deepEqual(room.game.standings().map(s => s.points), [1100, 1100, 0, 0]);
 });
 
 test('le bugie di riserva arrivano a 5 risposte e non danno punti', () => {
@@ -298,4 +298,17 @@ test('ogni curiosità è completa, con uno spazio vuoto e una fonte', () => {
   }
   assert.ok(FACTS.length >= 200);
   for (const key of ['id', 'text']) assert.equal(new Set(FACTS.map(f => f[key])).size, FACTS.length, key);
+});
+
+test('da 8 persone in su ci sono 45 secondi per scegliere', () => {
+  const seconds = () => room.view(room.players[0], false).games.find(g => g.id === 'bugiardo').settings.find(s => s.key === 'VOTE_SECONDS').value;
+  room = new Room('TEST', () => now, seeded(7));
+  const host = room.join('Ada');
+  room.addBots(host, 6);
+  assert.equal(seconds(), 30);
+  room.addBots(host, 1);
+  assert.equal(seconds(), 45);
+  room.choose(host, ['bugiardo']);
+  room.start(host);
+  assert.equal(room.game.settings.VOTE_SECONDS, 45);
 });

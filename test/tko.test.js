@@ -3,7 +3,7 @@ import { beforeEach, test } from 'node:test';
 import { doodle, DOODLES, SLOGANS } from '../src/games/tko/content.js';
 import { GameError } from '../src/errors.js';
 import { LOOK_MS, PODIUM_MS, POINTS, REVEAL_MS, SUSPENSE_MS, VERDICT_MS } from '../src/games/tko/game.js';
-import { Room } from '../src/room.js';
+import { MAX_PLAYERS, Room } from '../src/room.js';
 import { isBlank } from '../src/sheet.js';
 import { seeded } from './seeded.js';
 
@@ -67,9 +67,9 @@ test('limiti della lobby', () => {
   refused(() => room.join('g0'));
   refused(() => room.join('  '));
   refused(() => room.join('nome troppo lungo'));
-  room.addBots(host(), 19);
+  room.addBots(host(), 500);
+  assert.equal(room.players.length, MAX_PLAYERS);
   refused(() => room.join('Tardi'));
-  refused(() => room.addBots(host(), 1));
   start(host());
   assert.equal(room.game.phase, 'DRAW');
 });
@@ -444,7 +444,7 @@ function toFinals() {
   }
 }
 
-test('la finale: due semifinali incrociate, poi 800 punti a chi ha composto la campionessa', () => {
+test('la finale: due semifinali incrociate, poi 600 punti a chi ha composto la campionessa', () => {
   toFinals();
   const { results, semifinals } = view();
   assert.equal(results.length, 2);

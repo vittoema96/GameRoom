@@ -244,3 +244,28 @@ test('la fonte del sondaggio si vede già mentre si sceglie, la risposta no', ()
   assert.ok(shown.includes(q.about) && shown.includes(q.source));
   assert.ok(!shown.includes('"answer"'));
 });
+
+test('scelgono tutti lo stesso numero di volte, con ogni durata e da 3 a 20 giocatori', () => {
+  for (const length of ['short', 'medium', 'long']) {
+    for (let n = 3; n <= 20; n++) {
+      room = new Room('TEST', () => now, seeded(n));
+      people = Array.from({ length: n }, (_, k) => room.join(`G${k}`));
+      room.choose(people[0], ['piuomeno']);
+      room.setLength(people[0], length);
+      begin();
+      const { ROUNDS } = room.game.settings;
+      const count = Object.fromEntries(people.map(p => [p.id, 0]));
+      for (let turn = 1; phase() !== 'FINAL'; turn++) {
+        if (phase() === 'PICK') {
+          count[room.game.picker]++;
+          assert.deepEqual([view(people[0]).lap, view(people[0]).laps], [Math.ceil(room.game.turn / n), ROUNDS]);
+          // Ogni tanto qualcuno lascia scadere il tempo: il suo turno è passato lo stesso.
+          if (room.game.turn % 4) pick(50);
+        }
+        assert.ok(turn < 1000);
+        room.debugSkip();
+      }
+      assert.ok(Object.values(count).every(c => c === ROUNDS), `${length} ${n}`);
+    }
+  }
+});

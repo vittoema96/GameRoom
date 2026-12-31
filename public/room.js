@@ -1,8 +1,10 @@
 import { company, icon } from '/art.js';
 import { h } from '/dom.js';
 import { ask, setMenu } from '/menu.js';
+import { setMusic } from '/music.js';
 import { Link } from '/net.js';
 import { buzz, play } from '/sound.js';
+import { theme } from '/theme.js';
 
 /**
  * Il telefono dentro la stanza: connessione, vista corrente, schermata a video e pezzi comuni a tutti i giochi.
@@ -10,7 +12,7 @@ import { buzz, play } from '/sound.js';
  */
 
 /** Deve coincidere con PROTOCOL in src/room.js: chi ha aperta la pagina vecchia deve ricaricarla. */
-const PROTOCOL = 25;
+const PROTOCOL = 27;
 const DRAFT_MS = 700;
 const RETRY_MS = 1000;
 const UPDATING_MS = 5000;
@@ -22,19 +24,25 @@ export let view = null;
 /** La schermata a video: { el, update, expire, close }. expired è vero quando il suo tempo è scaduto. */
 export let screen = null;
 let deadline = 0;
+/** Le schermate del gioco in corso, o undefined fuori dai giochi. */
+let playing;
 let link = null;
 let handlers = null;
+/** Vero da quando si sceglie di uscire. */
+let leaving = false;
 
 /**
  * Entra nella stanza; da qui in poi ogni novità arriva da sola. describe(view) dice quale schermata serve:
  * { key, build, announce, skin, game }, dove key cambia quando va ricostruita, skin è l'identità grafica (vedi style.css) e game
- * dà le regole al menu. onGone(messaggio) se non si è più in stanza.
+ * dà le regole al menu e la musichetta. onGone(messaggio) se non si è più in stanza.
  */
 export function enter(session, { describe, onGone }) {
   link?.end();
   handlers = { describe, onGone };
   app.replaceChildren(waiting(session.room));
-  link = new Link(session, { onState: apply, onOnline: setOnline, onGone: exit });
+  leaving = false;
+  // A chi esce di sua volontà non serve sentirsi dire che non è più in stanza.
+  link = new Link(session, { onState: apply, onOnline: setOnline, onGone: message => exit(leaving ? undefined : message) });
 }
 
 /** Finché non arriva la prima vista. Di solito è un attimo e non si vede; se il server non risponde si può uscire. */
@@ -55,10 +63,12 @@ export function exit(message) {
 function clear() {
   view = null;
   screen?.close?.();
+  screen?.next?.close();
   screen = null;
   delete app.dataset.phase;
   delete app.dataset.game;
   setMenu(null);
+  setMusic(null);
   dress();
 }
 
@@ -171,11 +181,16 @@ function show(next) {
   view = next;
   deadline = performance.now() + (next.remainingMs ?? 0);
   const { key, build, announce, skin, game } = handlers.describe(next);
+  playing = game;
   dress(skin);
   if (screen?.key !== key) {
     const moved = screen !== null;
     screen?.close?.();
+    screen?.next?.close();
     screen = { key, expired: false, ...build() };
+    // Dopo ogni rivelazione, in ogni gioco. slot è dove metterlo, se non in fondo.
+    screen.next = 'beat' in next ? nextBar() : null;
+    if (screen.next) (screen.slot ?? screen.el).append(screen.next.el);
     app.replaceChildren(screen.el);
     document.getElementById('toast').classList.remove('show');
     window.scrollTo(0, 0);
@@ -186,6 +201,7 @@ function show(next) {
   app.dataset.phase = next.phase;
   app.dataset.game = next.game ?? '';
   screen.update?.();
+  screen.next?.update();
   menu(game);
   if (news) toast(news);
   tickClock();
@@ -282,8 +298,15 @@ export function clock() {
   return h('div.clock', {}, h('b.seconds', { role: 'timer' }), h('div.ropes', { 'aria-hidden': 'true' }, h('i'), h('i'), h('i')));
 }
 
-/** Vibrazione a fine tempo, dove il telefono la supporta: secondi rimasti e durata degli impulsi. */
-const BUZZES = [[30, [80]], [10, [120, 80, 120]], [3, [150]], [2, [150]], [1, [150]], [0, [500]]];
+/** Quando i secondi diventano rossi. */
+const HURRY_MS = 10_000;
+/** Nelle pause col "Pronto" nessuno sta giocando, quindi niente fretta: contano solo gli ultimi 3 secondi. */
+const CALM_MS = 3000;
+const calm = () => ['INTRO', 'BREAK'].includes(view.phase);
+/** Avvisi di fine tempo: secondi rimasti, suono e impulsi di vibrazione, dove il telefono la supporta. */
+const ALERTS = [
+  [10, 'warn', [120, 80, 120]], [5, 'warn', [120, 80, 120]], [3, 'tick', [150]], [2, 'tick', [150]], [1, 'tick', [150]], [0, 'end', [500]],
+];
 let lastLeft = 0;
 
 function warn(left) {
@@ -291,13 +314,29 @@ function warn(left) {
   lastLeft = left;
   // Chi ha già confermato non va disturbato, a meno che la schermata non accetti altro lavoro.
   if (view.paused || (me().done && !screen.neverDone)) return;
-  const hit = BUZZES.find(([at]) => before > at && left <= at && before - left < 2);
-  // Una fase breve sarebbe tutta un avviso: solo il conto alla rovescia.
-  if (hit && (view.totalMs > 30_000 || hit[0] <= 3)) buzz(hit[1]);
-  if (hit && hit[0] <= 3) play(hit[0] ? 'tick' : 'end');
+  const alert = ALERTS.find(([at]) => before > at && left <= at && before - left < 2);
+  if (!alert || (calm() && !(alert[0] >= 1 && alert[0] <= CALM_MS / 1000))) return;
+  const [, sound, pulses] = alert;
+  play(sound);
+  buzz(pulses);
+}
+
+/** Il finale comincia un attimo prima, perché il controllo passa ogni 200 ms e deve partire dalla prima nota. */
+const FINALE_MS = HURRY_MS + 300;
+
+/** La musica giusta per questo momento. Quando il tempo stringe, per chiunque, tutti sentono il finale del gioco. */
+function soundtrack() {
+  if (!view) return;
+  if (!playing) { setMusic(theme); return; }
+  const { music, finale, quiet, tense } = playing;
+  if (quiet?.includes(view.phase)) { setMusic(null); return; }
+  const timed = view.totalMs && !view.paused && !screen.still?.() && (tense?.includes(view.phase) || app.querySelector('.clock'));
+  if (finale && timed && !calm() && deadline - performance.now() <= FINALE_MS) setMusic(finale, deadline);
+  else setMusic(music);
 }
 
 function tickClock() {
+  soundtrack();
   const el = app.querySelector('.clock');
   if (!el || !view?.totalMs) return;
   const still = screen.still?.();
@@ -309,7 +348,7 @@ function tickClock() {
   const left = view.paused ? view.remainingMs : Math.max(0, deadline - performance.now());
   el.querySelector('.seconds').textContent = Math.ceil(left / 1000);
   el.style.setProperty('--left', Math.min(1, left / view.totalMs));
-  el.classList.toggle('hurry', left < 10000);
+  el.classList.toggle('hurry', left <= (calm() ? CALM_MS : HURRY_MS));
   el.classList.toggle('paused', view.paused);
   warn(left / 1000);
   const expired = left <= 0;
@@ -375,14 +414,42 @@ export function readyBar(timed = true) {
         li.setAttribute('aria-label', `${p.name}: ${!p.connected ? 'senza connessione' : p.done ? 'pronto' : 'non ancora pronto'}`);
       });
       const { done } = me();
-      const missing = view.players.filter(p => p.connected && !p.done);
       button.disabled = !!screen?.expired;
       button.setAttribute('aria-pressed', String(done));
       label.textContent = screen?.expired ? 'Si parte!' : done ? 'Sei pronto ✓' : 'Pronto';
-      status.textContent = !done ? `Si ${phase === 'INTRO' ? 'parte' : 'riparte'} appena siete tutti pronti`
-        : missing.length <= 2 ? `Aspettiamo ${missing.map(p => p.name).join(', ')}`
-        : `Ne mancano ${missing.length}`;
+      status.textContent = !done ? `Si ${phase === 'INTRO' ? 'parte' : 'riparte'} appena siete tutti pronti` : awaited();
     },
+  };
+}
+
+/** Chi manca, tra chi è in linea: coi nomi se sono al massimo due. */
+function awaited() {
+  const missing = view.players.filter(p => p.connected && !p.done);
+  return missing.length <= 2 ? `Aspettiamo ${new Intl.ListFormat('it').format(missing.map(p => p.name))}` : `Ne mancano ${missing.length}`;
+}
+
+/**
+ * «Avanti», che compare finita la rivelazione: quando l'hanno toccato tutti si passa oltre, e chi non lo tocca vede tutto fino in
+ * fondo. La mette show(), i giochi non fanno niente.
+ */
+function nextBar() {
+  let beat = null;
+  let timer = 0;
+  const button = h('button.big', { type: 'button', onclick: () => act('next', { beat }, { quiet: true }) });
+  const el = h('footer.next', { hidden: true, 'aria-live': 'polite' }, button);
+  return {
+    el,
+    update() {
+      const { done } = me();
+      button.disabled = done;
+      button.textContent = done ? awaited() : 'Avanti';
+      if (view.beat === beat) return;
+      ({ beat } = view);
+      clearTimeout(timer);
+      el.hidden = true;
+      if (Number.isInteger(view.nextMs)) timer = setTimeout(() => { el.hidden = false; }, view.nextMs);
+    },
+    close: () => clearTimeout(timer),
   };
 }
 
@@ -417,10 +484,10 @@ export function ranking(rows, detail = () => null) {
 export const cutShort = () => (view.stopped ? h('p.hint', {}, view.stopped === 'host' ? "L'host ha chiuso il gioco prima della fine." : 'Siete rimasti in troppo pochi: il gioco finisce qui.') : null);
 
 /**
- * L'ultima schermata di un gioco: chi ha più punti, la classifica, poi il resto. nickname(tanti) è il soprannome che il gioco dà a
- * chi vince.
+ * L'ultima schermata di un gioco: chi ha più punti, la classifica, poi il resto. nickname(tanti) del gioco è il soprannome di chi
+ * vince.
  */
-export function finalScreen(nickname, ...more) {
+export function finalScreen(...more) {
   const { standings } = view;
   const [{ points }] = standings;
   const winners = standings.filter(r => r.points === points);
@@ -429,7 +496,7 @@ export function finalScreen(nickname, ...more) {
     el: h('section.final', {}, points ? [
       h('p.title', {}, winners.length > 1 ? 'Vincono a pari punti' : 'Vince la partita'),
       h('div.podium', {}, winners.map(w => tint(h('h1', {}, w.name), w.name))),
-      h('p.nickname', {}, nickname(winners.length > 1)),
+      h('p.nickname', {}, playing.nickname(winners.length > 1)),
     ] : h('p.title', {}, 'Nessuno ha fatto punti'), cutShort(), ranking(standings), more, end.el),
     update: end.update,
   };
@@ -437,19 +504,21 @@ export function finalScreen(nickname, ...more) {
 
 /** Fine di un gioco, sempre in fondo allo schermo: l'host passa al prossimo della scaletta, o riporta tutti in lobby. */
 export function endBar() {
-  const { following, total } = view;
   const from = view.position;
   const toLobby = () => act('lobby');
-  const closing = total ? 'Classifica totale' : 'Torna alla lobby';
-  const go = h('button.big', { type: 'button', onclick: following ? () => act('nextGame', { from }) : toLobby },
-    following ? `Prossimo gioco: ${following}` : closing);
-  const stop = following ? h('button.link', { type: 'button', onclick: toLobby }, total ? 'Chiudi qui e vai alla classifica totale' : closing) : null;
+  const go = h('button.big', { type: 'button', onclick: () => (view.following ? act('nextGame', { from }) : toLobby()) });
+  const stop = h('button.link', { type: 'button', onclick: toLobby });
   const wait = h('p.hint');
   return {
     el: h('footer.end', {}, go, wait, stop),
     update() {
+      // Se qualcuno esce si può restare in troppo pochi per il prossimo: le scritte seguono.
+      const { following, total } = view;
+      const closing = total ? 'Classifica totale' : 'Torna alla lobby';
+      go.textContent = following ? `Prossimo gioco: ${following}` : closing;
+      stop.textContent = total ? 'Chiudi qui e vai alla classifica totale' : closing;
       go.hidden = !isHost();
-      if (stop) stop.hidden = !isHost();
+      stop.hidden = !isHost() || !following;
       wait.hidden = isHost();
       wait.textContent = following ? `Poi si gioca a ${following}: aspettiamo ${hostName()}.` : `Aspettiamo ${hostName()} per ${total ? 'la classifica totale' : 'tornare in lobby'}.`;
     },
@@ -457,7 +526,10 @@ export function endBar() {
 }
 
 export async function leave() {
+  const mine = link;
+  leaving = true;
   // Senza rete si esce lo stesso: il server se ne accorge dal silenzio.
   await Promise.race([act('leave', {}, { quiet: true }), new Promise(r => setTimeout(r, 1500))]);
-  exit();
+  // Di solito è il server a chiudere per primo; intanto si può essere già rientrati, con un'altra connessione.
+  if (link === mine) exit();
 }

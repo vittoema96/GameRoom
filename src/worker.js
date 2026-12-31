@@ -45,7 +45,7 @@ export default {
     if (api !== 'api') return new Response('Non trovato', { status: 404 });
 
     const route = `${request.method} ${action}`;
-    // In locale arriva tutto dallo stesso computer, anche venti telefoni di prova.
+    // In locale arriva tutto dallo stesso computer, anche tanti telefoni di prova.
     if (env.DEBUG !== '1' && !allowed(route, request.headers.get('CF-Connecting-IP'))) {
       return reply(refuse('Troppe richieste: riprova tra un minuto', 429));
     }

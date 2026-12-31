@@ -92,7 +92,7 @@ header .ropes { grid-column: 1 / -1; margin: 8px -50px 0 0; }
 .ropes i { height: 4px; border-radius: 2px; background: var(--red); transform: scaleX(var(--left, 1)); transform-origin: left; transition: transform .2s linear; }
 .ropes i:nth-child(2) { background: var(--paper); }
 .ropes i:nth-child(3) { background: var(--blue); }
-.hurry .seconds { animation: hurry 1s infinite; }
+.hurry .seconds { color: #b8101a; animation: hurry 1s infinite; }
 .paused .seconds { opacity: .4; }
 @keyframes hurry { 50% { transform: scale(1.18); } }
 
@@ -128,6 +128,11 @@ span.who { display: inline-block; max-width: 100%; padding: 1px 9px; border-radi
 .ready .ropes { grid-area: 1 / 1; }
 .ready .hint { padding: 6px 0; font-size: 14px; }
 .ready [aria-pressed=true] { color: var(--ink); background: var(--paper); }
+/* «Avanti», dopo una rivelazione: il posto è lo stesso di «Pronto». */
+.next { position: sticky; bottom: 0; z-index: 2; margin: auto -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); padding: 8px 16px max(12px, env(safe-area-inset-bottom)); background: var(--mat); box-shadow: 0 -10px 12px -6px var(--mat); animation: fade .3s both; }
+/* Finché non serve lascia il suo posto: comparendo non sposta niente e non copre l'ultima riga. */
+.next[hidden] { display: block !important; visibility: hidden; animation: none; }
+.next .big:disabled { color: var(--ink); background: var(--paper); font-size: 17px; overflow-wrap: anywhere; }
 
 /* ---------- punti appena fatti e posto: sempre subito sotto l'esito */
 
@@ -184,6 +189,14 @@ span.who { display: inline-block; max-width: 100%; padding: 1px 9px; border-radi
 .overall { text-align: center; }
 .overall .title { margin-top: 6px; font: 400 20px/1 var(--display); }
 .overall h1 { max-width: 100%; padding: 8px 20px 12px; font-size: 34px; border-radius: 14px; transform: rotate(-3deg); overflow-wrap: anywhere; }
+
+.overall .ranking small > * { display: block; }
+.overall .ranking small > b { font-size: 14px; }
+.overall .ranking li, .overall .podium { transition: opacity .2s; }
+/* Un posto ancora da scoprire: il riquadro c'è già, così la pagina non salta. */
+.overall li.unknown { opacity: .45; box-shadow: none; }
+.overall li.unknown > div, .overall li.unknown > b, .podium.unknown { visibility: hidden; }
+.overall li:not(.unknown) > div, .podium:not(.unknown) h1 { animation: pop .35s both; }
 
 /* ---------- maglietta e compagnia della Game Room */
 

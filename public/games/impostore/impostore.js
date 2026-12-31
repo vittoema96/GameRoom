@@ -1,6 +1,7 @@
 import { h } from '/dom.js';
 import { act, me, view, who } from '/room.js';
 import { cover } from './cover.js';
+import { finale, music } from './music.js';
 import { game, turnTop, wordField } from './shared.js';
 
 /** Le schermate di Impostore. Le regole stanno in src/games/impostore. */
@@ -41,6 +42,8 @@ function turnScreen() {
 
 export const impostore = game({
   cover,
+  music,
+  finale,
   terms,
   how: [
     ['bulb', "Tutti sanno la parola segreta. L'impostore ha solo un indizio"],

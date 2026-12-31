@@ -4,17 +4,23 @@ import { dye, Pad, picture } from '/drawing.js';
 import { act, clock, confirmBar, cutShort, draftSaver, endBar, header, me, progress, ranking, readyBar, roster, score, screen, tint, toast, view, who } from '/room.js';
 import { play } from '/sound.js';
 import { cover } from './cover.js';
+import { finale, music } from './music.js';
 import { shirt } from './shirt.js';
 
 /** Le schermate di T-KO. Le regole stanno in src/games/tko. */
 export const tko = {
   cover,
+  music,
+  finale,
   how: [
     ['pen', 'Disegna quello che ti pare'],
     ['speech', 'Scrivi slogan assurdi'],
     ['tee', 'Fai una maglietta con i pezzi degli altri'],
     ['crown', 'Votate: chi vince resta sul ring e affronta la prossima'],
   ],
+
+  /** Nella classifica totale: qui la fine del gioco è delle magliette. */
+  nickname: () => 'Stilista da KO',
 
   screens: {
     DRAW: drawScreen, SLOGANS: sloganScreen, MATCH: matchScreen, LOOK: voteScreen, VOTE: voteScreen, RESULT: resultScreen,
@@ -339,6 +345,7 @@ function resultScreen() {
   live = true;
   return {
     el: ring,
+    slot: ring.children[1],
     still: () => 'VS',
     close: () => timers.forEach(clearTimeout),
   };
@@ -396,7 +403,7 @@ function podiumScreen() {
 function finalScreen() {
   const { champion, results, standings } = view;
   const end = endBar();
-  const top = champion ? [h('p.title', {}, 'La campionessa'), h('div.winners.double', {}, card(champion, 'Vince la finale!', '800 punti a chi l\'ha composta')), roundWinners(results)]
+  const top = champion ? [h('p.title', {}, 'La campionessa'), h('div.winners.double', {}, card(champion, 'Vince la finale!', '600 punti a chi l\'ha composta')), roundWinners(results)]
     // Con un round solo le vincitrici si scoprono adesso.
     : view.stopped ? roundWinners(results) : [h('p.title', {}, 'E i vincitori sono…'), winners(results[0])];
   return {

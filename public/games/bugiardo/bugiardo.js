@@ -2,15 +2,20 @@ import { h } from '/dom.js';
 import { act, confirmBar, draftSaver, finalScreen, header, me, number, progress, roster, score, screen, toast, view, who } from '/room.js';
 import { buzz, play } from '/sound.js';
 import { cover } from './cover.js';
+import { finale, music } from './music.js';
 
 /** Le schermate di Bugiardo. Le regole stanno in src/games/bugiardo. */
 export const bugiardo = {
   cover,
+  music,
+  finale,
   how: [
     ['pen', 'Completa una frase vera con una bugia'],
     ['speech', 'Trova la verità tra le bugie degli altri'],
     ['crown', 'Fai punti se la trovi e se qualcuno ti crede'],
   ],
+
+  nickname: many => (many ? 'I più bugiardi' : 'Il più bugiardo'),
 
   screens: { WRITE: writeScreen, VOTE: voteScreen, REVEAL: revealScreen, FINAL: factsScreen },
 
@@ -190,7 +195,7 @@ function revealScreen() {
     const together = current.length > 1;
     board.forEach((row, k) => { if (!current.includes(k) && row.voters && !last) showVerdict(k); });
     rows.forEach(({ el }, k) => el.classList.toggle('lit', current.includes(k)));
-    if (!together) card.fill(board[current[0]].text);
+    card.fill(together ? '' : board[current[0]].text);
     note.replaceChildren(h('p', {}, last ? 'E la verità è…' : together ? 'In ognuna è cascata una persona sola' : 'Vero o falso?'));
     [aimed] = current;
     focus(past < 1000 ? 'smooth' : 'auto');
@@ -220,8 +225,7 @@ function revealScreen() {
 // ------------------------------------------------------------------ classifica
 
 function factsScreen() {
-  return finalScreen(many => (many ? 'I più bugiardi' : 'Il più bugiardo'),
-    h('details.facts', {}, h('summary', {}, 'Tutto vero: ecco le fonti'), h('ul', {}, view.facts.map(({ text, answer, about, url }) => {
+  return finalScreen(h('details.facts', {}, h('summary', {}, 'Tutto vero: ecco le fonti'), h('ul', {}, view.facts.map(({ text, answer, about, url }) => {
       const [before, after] = text.split('___');
       return h('li', {}, h('p', {}, before, h('b', {}, answer), after), h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, about));
     }))));

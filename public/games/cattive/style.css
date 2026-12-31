@@ -1,0 +1,129 @@
+/* Carte Cattive */
+
+@font-face { font-family: Grenze; src: url(/vendor/grenze-gotisch.woff2) format('woff2'); font-display: block; }
+
+[data-skin=cattive] {
+  --mat: #46081a;
+  --mat-deep: #3a0514;
+  --ink: #fbeccd;
+  --paper: #6b1229;
+  --red: #ff5a45;
+  --blue: #ffbf47;
+  /* Le carte: inchiostro scuro su crema. */
+  --card: #fbeccd;
+  --card-ink: #33040f;
+  --display: Grenze, Georgia, serif;
+  --pattern: repeating-conic-gradient(from 45deg, var(--mat) 0 25%, var(--mat-deep) 0 50%) 0 0 / 46px 46px, var(--mat);
+}
+/* È un carattere stretto e basso: ai titoli serve qualche punto in più. */
+[data-skin=cattive] h1 { font-size: 30px; }
+[data-skin=cattive] h2 { font-size: 24px; }
+[data-skin=cattive] .big, [data-skin=cattive] .second { font-size: 25px; }
+[data-skin=cattive] .logo { font-size: min(19vw, 82px); line-height: .85; color: var(--red); text-shadow: .035em .045em 0 var(--card-ink); }
+[data-game=cattive] .hurry .seconds { padding: 2px 6px 4px; margin: -4px 0; text-align: center; background: var(--ink); border-radius: 10px; }
+
+/* ---------- la carta con le corna */
+
+.devil { display: block; overflow: visible; }
+.devil :is(.front, .back, .horn, .tip, .mouth, .warning circle) { stroke: #20020a; stroke-width: 5; stroke-linejoin: round; }
+.devil .front { fill: var(--card); }
+.devil .back { fill: #a51d36; }
+.devil .horn, .devil .tip, .devil .warning circle { fill: #ff5a45; }
+.devil .tail { fill: none; stroke: #ff5a45; stroke-width: 8; stroke-linecap: round; }
+.devil .line { fill: none; stroke: #20020a; stroke-width: 6; stroke-linecap: round; }
+.devil .ink { fill: #20020a; }
+.devil .mouth { fill: #8d1128; }
+.devil .fang { fill: #fff; }
+.devil text { font: 900 38px Archivo, sans-serif; fill: #20020a; text-anchor: middle; }
+.devil .body { transform-origin: 110px 172px; animation: cat-sway 3.2s infinite ease-in-out alternate; }
+.devil .open { animation: cat-open 3.2s infinite step-end; }
+.devil .wink { opacity: 0; animation: cat-wink 3.2s infinite step-end; }
+.devil .tail, .devil .tip { transform-origin: 158px 150px; animation: cat-tail 1.1s infinite ease-in-out alternate; }
+@keyframes cat-sway { from { transform: rotate(-7deg); } to { transform: rotate(-1deg); } }
+@keyframes cat-open { 0%, 100% { opacity: 1; } 55%, 80% { opacity: 0; } 81% { opacity: 1; } }
+@keyframes cat-wink { 0%, 100% { opacity: 0; } 55%, 80% { opacity: 1; } 81% { opacity: 0; } }
+@keyframes cat-tail { from { transform: rotate(-5deg); } to { transform: rotate(7deg); } }
+
+/* ---------- la frase, scura, e le carte, crema */
+
+.cat-phrase { padding: 13px 16px 15px; border-radius: 14px; color: var(--card); background: #1d0208; box-shadow: inset 0 0 0 2px rgb(251 236 205 / .28); text-align: left; }
+.cat-text { font-size: 20px; font-weight: 700; line-height: 1.4; }
+.cat-gap { padding: 0 7px 1px; border-radius: 6px; color: var(--card-ink); background: var(--card); overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.cat-gap.empty { display: inline-block; width: 92px; height: 1.15em; vertical-align: -.2em; border: 2px dashed var(--card); background: none; }
+.cat-top { position: sticky; top: 0; z-index: 2; display: grid; gap: 8px; margin: calc(-1 * max(12px, env(safe-area-inset-top))) -16px 0; padding: max(12px, env(safe-area-inset-top)) 16px 4px; background: var(--mat); }
+.cat-top .hint { padding: 2px 0; font-size: 15px; text-align: center; }
+
+.cat-hand { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cat-hand .hint { grid-column: 1 / -1; padding: 0; text-align: center; }
+.cat-card { min-height: 78px; padding: 10px 12px; border-radius: 12px; color: var(--card-ink); background: var(--card); font-size: 16px; font-weight: 700; line-height: 1.2; text-align: left; overflow-wrap: break-word; }
+button.cat-card { transition: transform .12s, box-shadow .12s; }
+.cat-hand .cat-card { display: flex; align-items: flex-start; }
+.cat-card[aria-pressed=true] { box-shadow: 0 0 0 4px var(--red); transform: translateY(-3px) rotate(-1deg); }
+.cat-card.cat-white { grid-column: 1 / -1; min-height: 50px; align-items: center; justify-content: space-between; gap: 10px; color: var(--ink); background: none; border: 2px dashed var(--ink); }
+.cat-white[aria-pressed=true] { transform: none; }
+.cat-white small { font-size: 13px; font-weight: 600; text-align: right; }
+.cat-card.cat-new { box-shadow: 0 0 0 4px var(--blue); animation: cat-slam .35s cubic-bezier(.2, 1.4, .4, 1); }
+.cat-write > div { display: flex; justify-content: space-between; align-items: baseline; }
+.cat-write small { font-weight: 700; font-variant-numeric: tabular-nums; }
+.cat-write input { color: var(--card-ink); background: var(--card); }
+.cat-write input::placeholder { color: rgb(51 4 15 / .7); }
+.cat-pick footer { position: sticky; bottom: 0; z-index: 2; margin: auto -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); padding: 8px 16px max(12px, env(safe-area-inset-bottom)); background: var(--mat); }
+
+/* ---------- lettura: niente altro sullo schermo */
+
+.cat-stage { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.cat-stage .cat-phrase { padding: 26px 22px 30px; border-radius: 20px; animation: cat-slam .35s cubic-bezier(.2, 1.3, .4, 1); }
+.cat-stage .cat-text { font-size: min(8.2vw, 34px); line-height: 1.32; }
+.cat-stage.many .cat-phrase { padding: 16px 18px 18px; }
+.cat-stage.many .cat-phrase + .cat-phrase { animation-delay: .15s; animation-fill-mode: backwards; }
+.cat-stage.many .cat-text { font-size: min(5.9vw, 25px); }
+.cat-dots { display: flex; justify-content: center; gap: 7px; padding-bottom: 6px; }
+.cat-dots i { width: 9px; height: 9px; border: 2px solid var(--ink); border-radius: 50%; }
+.cat-dots .on { background: var(--ink); }
+.cat-show .next { display: none !important; }
+@keyframes cat-slam { from { transform: scale(1.25) rotate(3deg); opacity: 0; } }
+
+/* ---------- voto */
+
+.cat-options { display: grid; gap: 8px; padding-bottom: 8px; }
+.cat-options .cat-card { min-height: 54px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 16px; font-size: 17px; }
+.cat-options .cat-card[aria-pressed=true] { transform: none; }
+.cat-options span { min-width: 0; }
+.cat-options small { flex: none; font-size: 13px; }
+.cat-card.cat-own { color: var(--ink); background: none; border: 2px dashed var(--ink); }
+
+/* ---------- risultato */
+
+.cat-lead { min-height: 34px; padding-top: 4px; font-size: 18px; font-weight: 700; text-align: center; text-wrap: balance; }
+.cat-lead.told { animation: cat-in .3s; }
+.cat-lead .who + .who, .cat-lead .cat-rando + .who { margin-left: 4px; }
+.cat-rando { display: inline-block; padding: 0 9px 1px; border-radius: 8px; color: var(--ink); background: #1d0208; box-shadow: inset 0 0 0 1.5px var(--red); font-weight: 700; }
+.cat-winner { display: grid; gap: 8px; }
+.cat-winner .cat-phrase { animation: cat-slam .35s cubic-bezier(.2, 1.3, .4, 1); }
+.cat-winner .cat-card { min-height: 0; animation: cat-slam .35s cubic-bezier(.2, 1.3, .4, 1); }
+.cat-winner:not(.small) .cat-text { font-size: min(7.2vw, 30px); }
+.cat-after { display: grid; gap: 8px; }
+.cat-flip { width: 100%; }
+.cat-board { list-style: none; padding: 0 0 8px; display: grid; gap: 6px; }
+.cat-board li { padding: 8px 14px 9px; border: 3px solid transparent; border-radius: 12px; color: var(--card-ink); background: var(--card); }
+.cat-board .best { border-color: var(--red); }
+.cat-board .cat-mine { border-style: dashed; border-color: var(--card-ink); }
+.cat-board .best.cat-mine { border-color: var(--red); }
+.cat-board p { font-weight: 700; line-height: 1.25; }
+.cat-board li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; font-size: 14px; font-weight: 600; }
+.cat-board b { margin-left: auto; font: 400 21px/1 var(--display); }
+.cat-shame { position: fixed; inset: 0; z-index: 7; display: grid; align-content: center; gap: 12px; padding: 24px; text-align: center; text-wrap: balance; font-size: 19px; font-weight: 700; color: #20020a; background: var(--red); animation: cat-in .2s; }
+.cat-shame b { font: 400 min(21vw, 92px)/.85 var(--display); animation: cat-slam .4s cubic-bezier(.2, 1.3, .4, 1); }
+@keyframes cat-in { from { opacity: 0; } }
+
+.cat-story > div + div { margin-top: 12px; }
+.cat-story .cat-text { margin-bottom: 5px; font-size: 16px; }
+
+@media (max-height: 700px) {
+  .cat-phrase { padding: 9px 14px 11px; }
+  .cat-text { font-size: 17px; line-height: 1.35; }
+  .cat-hand { gap: 6px; }
+  .cat-card { min-height: 64px; padding: 8px 10px; font-size: 15px; }
+  .cat-card.cat-white { min-height: 44px; }
+  .cat-options .cat-card { min-height: 48px; font-size: 16px; }
+}

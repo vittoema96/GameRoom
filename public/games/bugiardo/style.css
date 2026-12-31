@@ -78,6 +78,8 @@
 .bug-note { min-height: 36px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 12px; font-weight: 700; text-align: center; }
 .bug-board { list-style: none; padding: 0 0 16px; display: grid; gap: 8px; }
 .bug-row { scroll-margin-bottom: 16px; padding: 10px 16px; border: 3px solid transparent; border-radius: 12px; background: var(--paper); opacity: .6; transition: opacity .25s, transform .25s, background .25s; }
+/* Con la verità in fondo c'è «Avanti». */
+.bug-reveal:has(.bug-card.true) .bug-row { scroll-margin-bottom: 92px; }
 .bug-row > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; }
 .bug-row > div:first-child span { min-width: 0; font-size: 17px; font-weight: 700; line-height: 1.2; text-transform: uppercase; overflow-wrap: anywhere; }
 .bug-row small { flex: none; font-size: 13px; font-weight: 700; }

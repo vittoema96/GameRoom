@@ -21,6 +21,8 @@ const ICONS = {
   plus: '<path d="M12 4v16M4 12h16"/>',
   sound: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9c1.5 2 1.5 4 0 6M18.5 6.5c3 3.5 3 7.5 0 11"/>',
   mute: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>',
+  music: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  noMusic: '<path d="M9 18V6l11-2v12M3 3l18 18"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
   speech: '<path d="M4 5h16v11h-9l-5 4v-4H4z"/>',
   crown: '<path d="M4 18h16l1-11-5 4-4-7-4 7-5-4z"/>',
   up: '<path d="M12 20V5M5 12l7-7 7 7"/>',
@@ -34,6 +36,8 @@ const ICONS = {
   menu: '<path d="M4 6.5h16M4 12h16M4 17.5h16"/>',
   buzz: '<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4 8v8M20 8v8"/>',
   door: '<path d="M13 4H5v16h8M10 12h11M17 8l4 4-4 4"/>',
+  timer: '<circle cx="12" cy="14" r="7.5"/><path d="M12 14V10M9.5 2.5h5M12 2.5v4"/>',
+  hidden: '<path d="M3 12c5-8 13-8 18 0-5 8-13 8-18 0zM4 20L20 4"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
 };
 

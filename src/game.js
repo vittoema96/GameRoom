@@ -1,5 +1,5 @@
 import { GameError } from './errors.js';
-import { string } from './input.js';
+import { integer, string } from './input.js';
 
 /** Margine dopo lo zero, per ricevere l'ultima bozza dai telefoni. */
 const GRACE_MS = 1000;
@@ -16,8 +16,8 @@ const PAUSES = ['INTRO', 'BREAK'];
  * comune, ci si cita per id. Quello che riguarda un giocatore sta in p.game, che la stanza svuota tra un gioco e l'altro.
  */
 export class Game {
-  /** Dati del gioco: nome, descrizione, quanti si può essere, impostazioni. */
-  static INFO = { name: '', tagline: '', minPlayers: 2, maxPlayers: 20 };
+  /** Dati del gioco: nome, descrizione, quanti si deve essere almeno, impostazioni. */
+  static INFO = { name: '', tagline: '', minPlayers: 2 };
   static SETTINGS = {};
   /** Fasi in ordine, senza INTRO e BREAK e con FINAL per ultima. Quelle con un nome si raggiungono con debugJump. */
   static PHASES = [['FINAL', 'Finale']];
@@ -49,6 +49,9 @@ export class Game {
     this.next = null;
     this.phaseMs = 0;
     this.endsAt = 0;
+    /** Dopo quanto la rivelazione in corso è finita e si può toccare «Avanti», o null dove non c'è. beat cambia a ogni fase. */
+    this.revealMs = null;
+    this.beat = 0;
     this.paused = false;
     this.pausedRemaining = 0;
     /** Perché il gioco è finito prima del tempo: 'host' se l'ha chiuso lui, 'few' se si è rimasti in troppo pochi. */
@@ -84,15 +87,23 @@ export class Game {
 
   // ---------------------------------------------------------------- fasi
 
-  enter(phase, ms) {
+  /**
+   * Con revealMs, finita la rivelazione, compare «Avanti»: quando l'hanno toccato tutti si passa oltre. Chi non lo tocca vede tutto
+   * fino in fondo.
+   */
+  enter(phase, ms, revealMs = null) {
     const { now } = this.#room;
     this.phase = phase;
     this.phaseMs = ms;
+    this.revealMs = revealMs;
+    this.beat++;
     this.endsAt = now + ms;
     this.pausedRemaining = ms;
     this.#drafts.clear();
     for (const p of this.players) {
-      Object.assign(p.game, { done: false, botAt: now + Math.min(1000 + this.rnd.int(3000), Math.trunc(ms / 2)) }, this.freshPhase());
+      const wait = Math.min(1000 + this.rnd.int(3000), Math.trunc(ms / 2));
+      // I bot non fanno aspettare chi ha già visto la rivelazione.
+      Object.assign(p.game, { done: false, botAt: now + (revealMs === null ? wait : 0) }, this.freshPhase());
     }
     this.event(`Fase ${phase}`);
   }
@@ -154,7 +165,8 @@ export class Game {
 
   /** Chi è disconnesso non blocca gli altri; se non resta nessun umano collegato decide solo il timer. */
   advanceIfAllDone() {
-    if (this.paused || (!PAUSES.includes(this.phase) && !this.constructor.TOGETHER.includes(this.phase))) return;
+    const together = PAUSES.includes(this.phase) || this.constructor.TOGETHER.includes(this.phase) || this.revealMs !== null;
+    if (this.paused || !together) return;
     const online = this.players.filter(p => p.connected);
     if (online.some(p => !p.bot) && online.every(p => p.game.done)) this.proceed();
   }
@@ -165,8 +177,18 @@ export class Game {
     this.setDone(p, done);
   }
 
+  /** Quanto manca perché compaia «Avanti», o null se in questa fase non c'è. */
+  get nextMs() { return this.revealMs === null ? null : Math.max(0, this.revealMs - (this.phaseMs - this.remaining)); }
+
+  /** Ha visto abbastanza. beat evita che un tocco in ritardo valga per la rivelazione dopo. */
+  #seenEnough(p, beat) {
+    if (beat !== this.beat || this.nextMs !== 0) throw new GameError('Troppo tardi: la fase è cambiata');
+    this.setDone(p, true);
+  }
+
   act(p, body) {
     if (body.type === 'ready') this.ready(p, string(body.next), body.done === true);
+    else if (body.type === 'next') this.#seenEnough(p, integer(body.beat));
     else if (this.play(p, body) === false) throw new GameError('Azione sconosciuta', 400);
   }
 
@@ -225,6 +247,7 @@ export class Game {
     if (PAUSES.includes(this.phase)) v.next = this.next;
     if (this.over) Object.assign(v, { standings: this.ranking(), stopped: this.stopped });
     if (this.timed) Object.assign(v, { remainingMs: this.remaining, totalMs: this.phaseMs });
+    if (this.constructor.SHOWS.includes(this.phase)) Object.assign(v, { nextMs: this.nextMs, beat: this.beat });
     // Durante la presentazione il gioco non è ancora preparato.
     return this.phase === 'INTRO' ? v : Object.assign(v, this.phaseView(me, withDrafts));
   }
@@ -252,7 +275,7 @@ export class Game {
   freshPhase() { return {}; }
   /** Ciò che può vedere un giocatore. withDrafts chiede anche il lavoro in corso, per chi si ricollega. */
   phaseView() { return {}; }
-  /** Stato di un giocatore visto dagli altri. */
+  /** Stato di un giocatore visto dagli altri. Come secondo argomento riceve chi guarda, che nelle viste di prova non c'è. */
   playerView(p) { return { done: p.game.done }; }
   /** Un pezzo come lo scaricano i telefoni: senza ciò che non devono ancora sapere. */
   pieceView(piece) { return piece; }

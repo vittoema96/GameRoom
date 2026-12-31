@@ -85,9 +85,9 @@
 .sti-needle { position: absolute; z-index: 4; bottom: -9px; width: 4px; height: calc(100% + 13px); margin-left: -2px; border-radius: 2px; background: var(--paper); }
 .sti-needle::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 18px; height: 14px; margin-left: -9px; background: inherit; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .sti-ends { display: flex; justify-content: space-between; margin-top: 16px; font-size: 12px; font-weight: 600; opacity: .8; font-variant-numeric: tabular-nums; }
-.fresh .sti-pin { animation: sti-fall .7s both cubic-bezier(.3, 1.5, .5, 1); }
-.fresh .sti-pin:nth-child(3n) { animation-delay: .15s; }
-.fresh .sti-pin:nth-child(3n + 1) { animation-delay: .3s; }
+.sti-fresh .sti-pin { animation: sti-fall .7s both cubic-bezier(.3, 1.5, .5, 1); }
+.sti-fresh .sti-pin:nth-child(3n) { animation-delay: .15s; }
+.sti-fresh .sti-pin:nth-child(3n + 1) { animation-delay: .3s; }
 .landed .sti-count { color: var(--mint); animation: sti-pop .4s cubic-bezier(.2, 1.8, .4, 1); }
 .landed .sti-needle { z-index: 0; background: var(--mint); }
 .landed .sti-pin.best { z-index: 3; animation: sti-win .5s 3 ease-in-out; box-shadow: 0 0 0 3px var(--mint); }
@@ -99,11 +99,11 @@
 .sti-list > li:not(.sti-missing, .sti-link, .sti-legend) { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 5px 12px; border: 3px solid transparent; border-radius: 12px; background: var(--paper); transition: background .25s, opacity .25s; }
 .sti-list > li > b { margin-left: auto; font: 400 19px/1 var(--display); font-variant-numeric: tabular-nums; }
 .sti-list.ranked > li { gap: 6px; }
-.ranked > li > b.long { font-size: 13px; }
+.sti-list.ranked > li > b.long { font-size: 13px; }
 .sti-list > li.sti-own { border-color: var(--ink); }
 .sti-list .who { min-width: 0; overflow-wrap: anywhere; }
 .sti-list i { flex: none; width: 24px; font: 400 17px/1 var(--display); }
-.ranked > li { animation: sti-pop .3s cubic-bezier(.2, 1.4, .4, 1); }
+.sti-list.ranked > li { animation: sti-pop .3s cubic-bezier(.2, 1.4, .4, 1); }
 .sti-list > li.best { background: var(--mint); }
 .sti-points { flex: none; width: 60px; display: grid; justify-items: end; text-align: right; }
 .sti-points strong { font: 400 17px/1.1 var(--display); }

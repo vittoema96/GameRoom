@@ -15,16 +15,18 @@ export const REVEAL_MS = 600;
 const REVEAL_MAX_MS = 7000;
 export const SUSPENSE_MS = 2000;
 export const VERDICT_MS = 6000;
+/** Dopo il verdetto si leggono almeno per un attimo gli autori, poi si può toccare «Avanti». */
+export const CREDITS_MS = 1500;
 /** Tra i due round i vincitori si scoprono con calma: il tempo per dirsi pronti parte dopo. */
 export const PODIUM_MS = 7000;
 
 /**
  * Punti di una maglietta in un round per chi compone, disegna e scrive: tutti se in ogni incontro la votano tutti, altrimenti
  * in proporzione ai voti che prende in media. Così non conta quanti incontri fa, e in tanti non valgono più che in pochi. Poi
- * quelli di ogni titolo di fine round e della campionessa della finale. Chi compone arriva a 5600; il resto fino a MAX_POINTS
+ * quelli di ogni titolo di fine round e della campionessa della finale. Chi compone arriva a 5200; il resto fino a MAX_POINTS
  * viene dai suoi disegni e slogan sulle magliette degli altri.
  */
-export const POINTS = { maker: 1600, artist: 800, writer: 800, title: 400, champion: 800 };
+export const POINTS = { maker: 1700, artist: 850, writer: 850, title: 300, champion: 600 };
 /** Con un round solo mancano il secondo e la finale: tutto vale di più, così la partita intera pesa uguale. */
 const SINGLE_ROUND = 2;
 /** Fino a qui si è in pochi, e il torneo è breve. */
@@ -45,7 +47,7 @@ const freshScore = () => ({ wins: 0, votes: 0, matches: 0, shares: 0 });
  * author null se l'ha fatto il gioco; i fogli in corso stanno in drafts.
  */
 export class Tko extends Game {
-  static INFO = { name: 'T-KO', tagline: 'Il torneo tra magliette', minPlayers: 3, maxPlayers: 20 };
+  static INFO = { name: 'T-KO', tagline: 'Il torneo tra magliette', minPlayers: 3 };
 
   static SETTINGS = {
     ROUNDS: setting('Partita', 'Numero di round', '', 1, 2, 1, 2),
@@ -400,7 +402,8 @@ export class Tko extends Game {
       + (this.coinFlip ? ` (monetina: ${this.#label(winner)})` : ''));
     this.ballots = shuffle(this.players.filter(p => !p.left && p.game.vote !== null), this.rnd)
       .map(p => ({ name: p.name, side: p.game.vote }));
-    this.enter('RESULT', this.#revealMs * this.ballots.length + SUSPENSE_MS + VERDICT_MS);
+    const verdict = this.#revealMs * this.ballots.length + SUSPENSE_MS;
+    this.enter('RESULT', verdict + VERDICT_MS, verdict + CREDITS_MS);
   }
 
   /** In tanti i nomi escono più in fretta, per non allungare ogni incontro. */

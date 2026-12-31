@@ -9,7 +9,7 @@ const ONE_WORD = /^[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*$/u;
 
 /** Impostore: a ogni turno si scrive una parola che tutti vedono. */
 export class Impostore extends ImpostorGame {
-  static INFO = { name: 'Impostore', tagline: 'Tutti sanno la parola. Quasi tutti', minPlayers: 3, maxPlayers: 20 };
+  static INFO = { name: 'Impostore', tagline: 'Tutti sanno la parola. Quasi tutti', minPlayers: 3 };
   static WORDS = WORDS;
 
   constructor(room, settings) {

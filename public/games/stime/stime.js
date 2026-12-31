@@ -3,16 +3,21 @@ import { HOLDS, LAND_MS } from '/needle.js';
 import { act, confirmBar, draftSaver, finalScreen, header, me, number, roster, score, screen, tint, toast, view, who } from '/room.js';
 import { buzz, play } from '/sound.js';
 import { cover } from './cover.js';
+import { finale, music } from './music.js';
 import { place, reveal } from './reveal.js';
 
 /** Le schermate di Stime. Le regole stanno in src/games/stime. */
 export const stime = {
   cover,
+  music,
+  finale,
   how: [
     ['bulb', 'Esce una domanda che ha per risposta un numero'],
     ['pen', 'Tutti sparano la loro stima, in segreto'],
     ['crown', 'Più ti avvicini più punti fai, e conta anche battere gli altri'],
   ],
+
+  nickname: () => 'Occhio di falco',
 
   screens: { GUESS: guessScreen, RESULT: resultScreen, FINAL: answersScreen },
 
@@ -168,7 +173,7 @@ function resultScreen() {
     note.replaceChildren(score(gain, { none: mine ? 'Niente punti' : 'Non hai risposto' }));
     list.classList.add('ranked');
     list.replaceChildren(h('li.sti-legend', { hidden: !results.length }, 'Punti: posto + vicinanza'), ...results.map(r => {
-      const el = row(r, h('i', {}, `${r.place + 1}º`), h('span.sti-points', {}, h('strong', {}, `+${number(r.order + r.close)}`), h('small', {}, `${r.order} + ${r.close}`)));
+      const el = row(r, h('i', {}, `${r.place + 1}º`), h('span.sti-points', {}, h('strong', {}, `+${number(r.order + r.close)}`), h('small', {}, `${number(r.order)} + ${number(r.close)}`)));
       if (r.place === 0) el.classList.add('best');
       return el;
     }), ...(missing.length ? [h('li.sti-missing', {}, 'Senza stima: ', missing.map(who))] : []),
@@ -195,7 +200,7 @@ function resultScreen() {
   // La lancetta si ferma col timer e non coi fotogrammi, che in secondo piano non arrivano.
   const left = still ? 0 : LAND_MS - past();
   if (left > 0) {
-    if (past() < 600) meter.classList.add('fresh');
+    if (past() < 600) meter.classList.add('sti-fresh');
     frame = requestAnimationFrame(step);
   }
   const stop = setTimeout(() => {
@@ -215,7 +220,6 @@ function resultScreen() {
 // ------------------------------------------------------------------ classifica
 
 function answersScreen() {
-  return finalScreen(() => 'Occhio di falco',
-    h('details.facts', {}, h('summary', {}, 'Tutte le risposte, con le fonti'), h('ul', {}, view.questions.map(q => h('li', {}, h('p', {}, q.text, ' ', h('b', {}, `${number(q.answer)} ${q.unit}`)),
+  return finalScreen(h('details.facts', {}, h('summary', {}, 'Tutte le risposte, con le fonti'), h('ul', {}, view.questions.map(q => h('li', {}, h('p', {}, q.text, ' ', h('b', {}, `${number(q.answer)} ${q.unit}`)),
       h('a', { href: q.url, target: '_blank', rel: 'noopener noreferrer' }, q.about))))));
 }

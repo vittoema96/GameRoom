@@ -23,10 +23,10 @@ export const orderPoints = (place, players, stake) => (players > 1 ? tens((stake
 
 /** Stime. Ogni domanda: GUESS (tutti scrivono un numero in segreto) e RESULT. */
 export class Stime extends Game {
-  static INFO = { name: 'Stime', tagline: 'Spara un numero', minPlayers: 3, maxPlayers: 20 };
+  static INFO = { name: 'Stime', tagline: 'Spara un numero', minPlayers: 3 };
 
   static SETTINGS = {
-    ROUNDS: setting('Partita', 'Domande', '', 1, 10, 3, 20),
+    ROUNDS: setting('Partita', 'Domande', '', 1, 14, 3, 25),
     GUESS_SECONDS: setting('Tempi', 'Per scrivere la stima', 's', 5, 40, 10, 120),
     RESULT_SECONDS: setting('Tempi', 'Per guardare il risultato', 's', 1, 12, 6, 30),
   };
@@ -35,7 +35,7 @@ export class Stime extends Game {
   static TOGETHER = ['GUESS'];
   static SHOWS = ['RESULT'];
 
-  static lengths() { return { short: { ROUNDS: 5 }, medium: { ROUNDS: 10 }, long: { ROUNDS: 15 } }; }
+  static lengths() { return { short: { ROUNDS: 8 }, medium: { ROUNDS: 14 }, long: { ROUNDS: 22 } }; }
 
   static estimateMs(s) {
     return s.ROUNDS * (1000 * (s.GUESS_SECONDS + s.RESULT_SECONDS) + COUNT_MS);
@@ -88,7 +88,7 @@ export class Stime extends Game {
   advance() {
     if (this.phase === 'GUESS') {
       this.#score();
-      this.enter('RESULT', COUNT_MS + this.settings.RESULT_SECONDS * 1000);
+      this.enter('RESULT', COUNT_MS + this.settings.RESULT_SECONDS * 1000, COUNT_MS);
     } else if (this.round < this.settings.ROUNDS) this.#nextRound();
     else this.finish();
   }
@@ -147,7 +147,7 @@ export class Stime extends Game {
       return v;
     }
     const results = this.results.map(({ id, ...row }) => ({ ...row, name: this.nameOf(id), mine: id === me.id }));
-    const missing = this.players.filter(({ id }) => !(id in this.guesses)).map(({ id }) => this.nameOf(id));
+    const missing = this.players.filter(({ id, left }) => !left && !(id in this.guesses)).map(({ id }) => this.nameOf(id));
     return Object.assign(v, { answer, url, results, missing, ranking: this.ranking() });
   }
 

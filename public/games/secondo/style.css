@@ -1,0 +1,83 @@
+/* Al Secondo */
+
+@font-face { font-family: Racing; src: url(/vendor/racing-sans-one.woff2) format('woff2'); font-display: block; }
+
+[data-skin=secondo] {
+  --mat: #c3f04a;
+  --mat-deep: #b1e02f;
+  --ink: #14261d;
+  --paper: #f9ffe9;
+  --red: #d4222c;
+  --blue: #1a5f8a;
+  --display: 'Racing', 'Arial Black', sans-serif;
+  --pattern: repeating-linear-gradient(100deg, transparent 0 34px, var(--mat-deep) 34px 44px), var(--mat);
+}
+[data-skin=secondo] .logo { font-size: min(17vw, 76px); }
+
+/* ---------- la copertina */
+
+.stopwatch { display: block; overflow: visible; }
+.stopwatch :is(.case, .face, .red, .neck, .line) { stroke: var(--ink); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.stopwatch .case { fill: var(--paper); }
+.stopwatch :is(.face, .neck) { fill: var(--ink); }
+.stopwatch .red { fill: var(--red); }
+.stopwatch .line { fill: none; }
+.stopwatch .marks { stroke: var(--mat); stroke-width: 4; }
+.stopwatch text { font: 400 36px var(--display); fill: var(--mat); text-anchor: middle; opacity: 0; animation: sec-count 5s infinite step-end; }
+.stopwatch .n1 { animation-delay: .7s; }
+.stopwatch .n2 { animation: sec-vanish 5s 1.4s infinite; }
+.stopwatch .what { font-size: 52px; fill: var(--paper); animation: sec-what 5s infinite; }
+.stopwatch .press { animation: sec-press 5s infinite; }
+@keyframes sec-count { 0% { opacity: 1; } 14%, 100% { opacity: 0; } }
+@keyframes sec-vanish { 0%, 10% { opacity: 1; filter: none; } 24%, 100% { opacity: 0; filter: blur(5px); } }
+@keyframes sec-what { 0%, 54% { opacity: 0; transform: none; } 62%, 92% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes sec-press { 0%, 88%, 96%, 100% { transform: none; } 92% { transform: translateY(9px); } }
+
+/* ---------- il cronometro */
+
+.sec-target { display: grid; justify-items: center; font-weight: 700; text-align: center; }
+.sec-target strong { font: 400 min(30vw, 128px)/.95 var(--display); }
+.sec-watch { flex: none; display: grid; place-items: center; min-height: 96px; border-radius: 20px; background: var(--ink); color: var(--mat); }
+.sec-digits { display: flex; justify-content: center; font: 400 min(17vw, 72px)/1 var(--display); }
+.sec-digits i { width: .62em; text-align: center; font-style: normal; }
+.sec-digits .comma { width: .3em; }
+.sec-watch.gone .sec-digits { opacity: 0; filter: blur(10px); transform: scale(1.15); transition: opacity .6s, filter .6s, transform .6s; }
+.sec-watch.gone.late .sec-digits { transition: none; }
+.sec-watch.back { animation: sec-pop .3s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes sec-pop { from { transform: scale(.88); } }
+.sec-note { min-height: 24px; font-size: 17px; font-weight: 700; text-align: center; }
+.sec-pad { flex: 1; display: grid; place-items: center; }
+.sec-pad:has([hidden]) { display: none; }
+.sec-stop { width: min(68vw, 280px, 42dvh); aspect-ratio: 1; margin: 6px 0 20px; border: 7px solid var(--ink); border-radius: 50%; color: #fff; background: var(--red); box-shadow: 0 13px 0 var(--ink); font: 400 min(17vw, 64px)/1 var(--display); touch-action: none; -webkit-touch-callout: none; }
+.sec-stop:active:not(:disabled) { transform: translateY(10px); box-shadow: 0 3px 0 var(--ink); }
+/* Il rosso sbiadito sul verde diventa marrone: finché non si può premere il pulsante è solo un incavo. */
+.sec-stop:disabled { background: var(--mat-deep); color: color-mix(in srgb, var(--ink) 55%, var(--mat-deep)); }
+.sec-after { display: grid; gap: 10px; justify-items: center; }
+
+/* ---------- risultato */
+
+.sec-watch.pinned { position: sticky; top: 8px; z-index: 2; }
+.sec-watch.pinned ~ .sec-list > li { scroll-margin-bottom: 24px; }
+
+.sec-outcome { min-height: 40px; display: grid; place-items: center; font-weight: 700; text-align: center; }
+.sec-watch.passed { color: var(--paper); }
+.sec-watch.landed { color: var(--mat); animation: sec-pop .3s cubic-bezier(.2, 1.6, .4, 1); }
+.sec-list { list-style: none; padding: 0 0 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.sec-list > li:not(.sec-line, .sec-legend, .sec-missing) { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 4px 12px; border: 3px solid transparent; border-radius: 12px; background: var(--paper); }
+.sec-list:not(.ranked) > li { opacity: 0; }
+.sec-list:not(.ranked) > li.in { opacity: 1; animation: sec-pop .3s cubic-bezier(.2, 1.6, .4, 1); }
+.sec-list > li.sec-own { border-color: var(--ink); }
+.sec-list > li.best { background: var(--ink); color: var(--paper); }
+.sec-list .who { min-width: 0; }
+.sec-list i { flex: none; width: 26px; font: 400 18px/1 var(--display); }
+.sec-line { display: flex; align-items: center; gap: 10px; color: var(--red); font: 400 22px/1.2 var(--display); }
+.sec-line::before, .sec-line::after { content: ''; flex: 1; height: 5px; border-radius: 3px; background: currentColor; }
+.sec-time { flex: none; margin-left: auto; display: grid; justify-items: end; }
+.sec-time b { font: 400 20px/1.1 var(--display); }
+.sec-time small, .sec-points small { font-size: 12px; font-weight: 600; line-height: 1.2; }
+.sec-points { flex: none; width: 64px; display: grid; justify-items: end; }
+.sec-points strong { font: 400 19px/1.1 var(--display); }
+.sec-legend { padding: 0 12px; font-size: 12px; font-weight: 600; text-align: right; }
+.sec-missing { font-weight: 600; }
+.facts .sec-round { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.sec-round b { min-width: 44px; font: 400 20px/1 var(--display); }

@@ -75,7 +75,8 @@ test('quanti impostori e quanti giri dipende da quanti si è, e l\'host può cam
   check(3, 1, 2);
   check(6, 1, 2);
   check(7, 2, 1);
-  check(12, 3, 1);
+  check(12, 2, 1);
+  check(13, 3, 1);
   check(17, 4, 1);
   check(20, 4, 1);
   setup('impostore');
@@ -131,7 +132,7 @@ test('trovato l\'impostore vincono gli innocenti, e lui può indovinare la parol
   assert.equal(phase(), 'RESULT');
   const v = view(impostor);
   assert.deepEqual([v.winner, v.won, v.guesses[0].right, v.gain], ['innocents', false, true, 600]);
-  for (const p of good()) assert.equal(points()[p.id], 1200);
+  for (const p of good()) assert.equal(points()[p.id], 1400);
 });
 
 test('con più parole ognuna vale meno', () => {
@@ -145,10 +146,37 @@ test('con più parole ognuna vale meno', () => {
   assert.equal(view(impostor).guessPoints, 300);
   room.act(impostor, { type: 'guess', text: room.game.secret.word, done: true });
   assert.equal(view(impostor).gain, 300);
-  for (const p of good()) assert.equal(points()[p.id], 600);
+  for (const p of good()) assert.equal(points()[p.id], 700);
+});
+
+test('con due impostori un voto giusto vale la metà, perché si vota più volte', () => {
+  room.addBots(people[0], 3);
+  room.changeSetting(people[0], 'impostore', 'ROUNDS', 3);
+  begin();
+  assert.equal(room.game.impostors.length, 2);
+  room.debugJump('VOTE');
+  const [target] = room.game.impostors;
+  const voters = room.game.order.filter(id => id !== target);
+  for (const id of voters) room.game.votes[id] = target;
+  const one = voters.find(id => !room.game.isImpostor(id));
+  room.debugSkip();
+  assert.equal(room.game.points[one], 200);
+});
+
+test('in pochi agli impostori bastano due innocenti eliminati', () => {
+  begin();
+  see();
+  for (let k = 0; k < 2; k++) {
+    sayAll();
+    allAccuse(good().find(p => alive().includes(p)));
+    pass(9200);
+  }
+  assert.equal(phase(), 'RESULT');
+  assert.equal(view(bad()[0]).winner, 'impostors');
 });
 
 test('gli impostori vincono quando sono tanti quanti gli innocenti', () => {
+  room.changeSetting(people[0], 'impostore', 'MISTAKES', 3);
   begin();
   see();
   for (let k = 0; k < 3; k++) {
@@ -160,7 +188,7 @@ test('gli impostori vincono quando sono tanti quanti gli innocenti', () => {
   }
   assert.equal(phase(), 'RESULT');
   assert.equal(view(bad()[0]).winner, 'impostors');
-  assert.equal(points()[bad()[0].id], 2000);
+  assert.equal(points()[bad()[0].id], 1500);
 });
 
 test('in tanti gli impostori vincono al terzo innocente eliminato', () => {
@@ -377,4 +405,18 @@ test('il totale dei punti è lo stesso con qualunque durata', () => {
     begin();
     assert.ok(Math.abs(room.game.worth(1000) * rounds - 3000) <= 5 * rounds);
   }
+});
+
+test('gli errori possibili tengono conto della parità: in tre ne basta uno', () => {
+  setup('impostore', ['Ada', 'Leo', 'Vi']);
+  begin();
+  assert.equal(view(people[0]).mistakesLeft, 1);
+  see();
+  sayAll();
+  allAccuse(good()[0]);
+  assert.equal(phase(), 'VERDICT');
+  assert.equal(view(people[0]).mistakesLeft, 0);
+  pass(10_000);
+  assert.equal(phase(), 'RESULT');
+  assert.equal(view(people[0]).winner, 'impostors');
 });

@@ -10,9 +10,20 @@ let on = true;
 try { on = localStorage.getItem(STORE) !== '0'; } catch { /* memoria bloccata: accesi */ }
 let audio = null;
 let volume = null;
+/** La musica passa di qui, per abbassarla mentre succede qualcosa. */
+let background = null;
+let musical = false;
+const listeners = [];
 
+/**
+ * I telefoni tengono accesi i suoni solo se servono a qualcuno e la pagina si vede: altrimenti la musica continuerebbe col
+ * telefono in tasca.
+ */
 function wake() {
-  if (!on) return;
+  if ((!on && !musical) || document.hidden) {
+    audio?.suspend().catch(() => {});
+    return;
+  }
   const Audio = window.AudioContext ?? window.webkitAudioContext;
   if (!Audio) return;
   if (!audio) {
@@ -20,10 +31,36 @@ function wake() {
     volume = audio.createGain();
     volume.gain.value = 0.35;
     volume.connect(audio.destination);
+    background = audio.createGain();
+    background.connect(volume);
   }
   if (audio.state !== 'running') audio.resume().catch(() => {});
 }
-document.addEventListener('pointerup', wake);
+document.addEventListener('pointerup', () => {
+  wake();
+  for (const run of listeners) run();
+});
+document.addEventListener('visibilitychange', () => { if (audio) wake(); });
+
+/** Per la musica, vedi music.js: se serve, e dove suonarla. È null finché non si tocca lo schermo la prima volta. */
+export function bus(needed) {
+  musical = needed;
+  if (audio) wake();
+  return audio && { context: audio, music: background };
+}
+
+/** run a ogni tocco: è il momento in cui il browser lascia partire l'audio. */
+export const onSound = run => listeners.push(run);
+
+/** Quanto resta bassa la musica, in secondi, sotto ai suoni che contano. */
+const DUCK = { roll: 1.3, hit: 0.8, right: 0.9, wrong: 0.9, end: 0.6, fanfare: 1.8 };
+
+function duck(seconds) {
+  const now = audio.currentTime;
+  background.gain.cancelScheduledValues(now);
+  background.gain.setTargetAtTime(0.25, now, 0.03);
+  background.gain.setTargetAtTime(1, now + seconds, 0.25);
+}
 
 /** Una nota: frequenza d'inizio e fine, quando parte e quanto dura in secondi. */
 function note(from, to, at, length, { type = 'triangle', gain = 1 } = {}) {
@@ -43,7 +80,8 @@ function note(from, to, at, length, { type = 'triangle', gain = 1 } = {}) {
 const tune = (tones, step, length, options) => tones.forEach((f, k) => note(f, f, k * step, k === tones.length - 1 ? length * 2 : length, options));
 
 const SOUNDS = {
-  /** Ultimi secondi. */
+  /** Il tempo stringe, poi gli ultimi secondi. */
+  warn: () => tune([660, 880], 0.13, 0.12, { type: 'square', gain: 0.3 }),
   tick: () => note(880, 880, 0, 0.09, { type: 'square', gain: 0.3 }),
   end: () => note(330, 220, 0, 0.45, { type: 'square', gain: 0.35 }),
   /** Comincia una fase. */
@@ -61,7 +99,9 @@ const SOUNDS = {
 
 export function play(name) {
   // Fermo in secondo piano le note si accumulerebbero e partirebbero tutte insieme al ritorno.
-  if (on && audio?.state === 'running' && !document.hidden) SOUNDS[name]();
+  if (!on || audio?.state !== 'running' || document.hidden) return;
+  if (DUCK[name]) duck(DUCK[name]);
+  SOUNDS[name]();
 }
 
 // ------------------------------------------------------------------ vibrazione
@@ -84,11 +124,15 @@ function remember(store, value) {
 
 const buttons = new Set();
 
+function repaint() {
+  for (const b of buttons) if (b.isConnected) b.paint(); else buttons.delete(b);
+}
+
 /** Un interruttore: name(acceso) dà icona e testo. Se ce n'è più d'uno a schermo cambiano insieme. */
-function toggle(isOn, name, flip) {
+export function toggle(isOn, name, flip) {
   const button = h('button.toggle', { type: 'button', role: 'switch', onclick: () => {
     flip();
-    for (const b of buttons) if (b.isConnected) b.paint(); else buttons.delete(b);
+    repaint();
   } });
   button.paint = () => {
     const [sign, text] = name(isOn());
@@ -103,8 +147,8 @@ function toggle(isOn, name, flip) {
 export const soundToggle = () => toggle(() => on, value => [value ? 'sound' : 'mute', 'Suoni'], async () => {
   on = !on;
   remember(STORE, on);
-  if (!on) { audio?.suspend().catch(() => {}); return; }
   wake();
+  if (!on) return;
   await audio?.resume().catch(() => {});
   play('right');
 });

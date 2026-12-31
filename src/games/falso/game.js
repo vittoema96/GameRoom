@@ -9,7 +9,7 @@ const MAX_NUMBERS = 6000;
 
 /** Falso d'Autore: come Impostore, ma a ogni turno si aggiunge un dettaglio a un quadro solo, di tutti. */
 export class Falso extends ImpostorGame {
-  static INFO = { name: "Falso d'Autore", tagline: 'Un quadro, tanti pittori, un falsario', minPlayers: 3, maxPlayers: 20 };
+  static INFO = { name: "Falso d'Autore", tagline: 'Un quadro, tanti pittori, un falsario', minPlayers: 3 };
   static WORDS = WORDS;
 
   constructor(room, settings) {

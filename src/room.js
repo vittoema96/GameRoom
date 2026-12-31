@@ -7,7 +7,7 @@ import { defaults, LENGTHS } from './settings.js';
  * Versione delle viste, delle azioni e dello stato salvato, da aumentare insieme a quella di public/room.js quando
  * cambiano. Chi ha la pagina vecchia aperta viene avvisato, e le partite salvate con un'altra versione si chiudono.
  */
-export const PROTOCOL = 25;
+export const PROTOCOL = 27;
 
 export const MAX_PLAYERS = 20;
 export const MAX_NAME = 14;
@@ -19,9 +19,8 @@ const HOST_MIGRATION_MS = 20_000;
 /** In lobby si esce spesso dal browser, per esempio per mandare l'invito: si aspetta di più. */
 const LOBBY_HOST_MS = 120_000;
 const LOBBY_KICK_MS = 10 * 60_000;
-/** Quanti colori ha un giocatore: i primi sono i più diversi tra loro. Le tinte stanno in public/room.js. */
-const COLORS = 20;
-const FIRST_COLORS = 10;
+/** I colori si danno a gruppi di dieci, dai più diversi tra loro: finito un gruppo si passa al successivo. Le tinte stanno in public/room.js. */
+const COLOR_GROUP = 10;
 const LOG_SIZE = 200;
 
 const BOT_NAMES = [
@@ -51,7 +50,7 @@ export class Room {
     this.host = null;
     /** Nome di chiunque sia passato di qui: i crediti restano anche se uno esce. */
     this.names = {};
-    /** Il colore di ognuno, da 0 a COLORS - 1: tra chi è in stanza non ce ne sono due uguali. */
+    /** Il colore di ognuno, da 0 in su: tra chi è in stanza non ce ne sono due uguali. */
     this.colors = {};
     /** Id dei giochi scelti dall'host, in ordine: all'inizio nessuno. */
     this.playlist = [];
@@ -68,7 +67,7 @@ export class Room {
     this.game = null;
     /** Punti dei giochi già finiti in questa serata: { game, points }, con i punti per id del giocatore. */
     this.played = [];
-    /** Classifica totale, mostrata dopo l'ultimo gioco: { games, rows }. */
+    /** Classifica totale, mostrata dopo l'ultimo gioco: { at, games, rows }. won sono i giochi vinti da ognuno, anche a pari merito. */
     this.finale = null;
     /** Quello che ogni gioco ricorda da una partita all'altra, per id del gioco. */
     this.memories = {};
@@ -152,10 +151,10 @@ export class Room {
   /** A caso tra quelli liberi, cominciando dai più diversi. */
   #freeColor() {
     const taken = new Set(this.players.map(p => this.colors[p.id]));
-    const free = [...Array(COLORS).keys()].filter(c => !taken.has(c));
-    const first = free.filter(c => c < FIRST_COLORS);
-    const pool = first.length ? first : free;
-    return pool[this.#rnd.int(pool.length)];
+    for (let first = 0; ; first += COLOR_GROUP) {
+      const free = Array.from({ length: COLOR_GROUP }, (_, k) => first + k).filter(c => !taken.has(c));
+      if (free.length) return free[this.#rnd.int(free.length)];
+    }
   }
 
   auth(token) {
@@ -175,7 +174,8 @@ export class Room {
 
   addBots(by, count) {
     this.requireHost(by);
-    for (let k = 0; k < Math.min(MAX_PLAYERS, count); k++) {
+    const free = MAX_PLAYERS - this.players.length;
+    for (let k = 0; k < Math.min(free, count); k++) {
       this.#add(BOT_NAMES.find(n => !this.players.some(p => sameName(p.name, n))) ?? `Bot ${this.nextId}`, true);
     }
   }
@@ -188,10 +188,11 @@ export class Room {
   }
 
   leave(p) {
-    if (!this.game || this.game.over) {
+    if (!this.game && !this.finale) {
       this.#drop(p);
       return;
     }
+    // Il posto resta fino al gioco dopo, o alla lobby: chi è uscito per sbaglio rientra con lo stesso nome.
     p.left = true;
     p.connected = false;
     this.#tell(`${p.name} ha lasciato la partita`);
@@ -199,6 +200,7 @@ export class Room {
       this.host = null;
       this.#migrateHost();
     }
+    if (!this.game || this.game.over) return;
     if (this.#staying < this.game.constructor.INFO.minPlayers) this.game.stop('few');
     else this.game.advanceIfAllDone();
   }
@@ -314,8 +316,11 @@ export class Room {
     this.event('Impostazioni iniziali');
   }
 
-  /** Con quanti giocatori si fanno i conti: quelli che ci sono, o il minimo del gioco. */
-  #count(id) { return Math.max(this.#games[id].INFO.minPlayers, this.players.length); }
+  /** Quanti sono in linea adesso, bot compresi. */
+  get #online() { return this.players.filter(p => p.connected).length; }
+
+  /** Con quanti giocatori si fanno i conti: quelli in linea, o il minimo del gioco. */
+  #count(id) { return Math.max(this.#games[id].INFO.minPlayers, this.#online); }
 
   /** I valori di partenza di un gioco: dipendono dalla durata e da quanti si è, quindi cambiano quando entra qualcuno. */
   #initial(id, length = this.length) {
@@ -357,9 +362,8 @@ export class Room {
   #problem(ids, n) {
     if (!ids.length) return this.voting ? 'Votate almeno un gioco' : 'Scegli almeno un gioco';
     for (const id of ids) {
-      const { name, minPlayers, maxPlayers } = this.#games[id].INFO;
+      const { name, minPlayers } = this.#games[id].INFO;
       if (n < minPlayers) return `${name}: si gioca almeno in ${minPlayers}, bot compresi`;
-      if (n > maxPlayers) return `${name}: si gioca al massimo in ${maxPlayers}`;
     }
     return null;
   }
@@ -430,9 +434,10 @@ export class Room {
   #totals() {
     const rows = this.players.map(({ id, name }) => {
       const each = this.played.map(({ points }) => points[id] ?? 0);
-      return { id, name, points: each.reduce((a, b) => a + b, 0), each };
+      const won = this.played.filter(({ points }) => points[id] && points[id] === Math.max(...Object.values(points))).map(({ game }) => game);
+      return { id, name, points: each.reduce((a, b) => a + b, 0), each, won };
     });
-    return { games: this.played.map(p => this.#games[p.game].INFO.name), rows: rows.sort((a, b) => b.points - a.points) };
+    return { at: this.now, games: this.played.map(p => this.#games[p.game].INFO.name), rows: rows.sort((a, b) => b.points - a.points) };
   }
 
   /** L'host chiude la serata prima della fine della scaletta, o lascia la classifica totale. */
@@ -547,14 +552,18 @@ export class Room {
       host: this.host,
       // Per nome, perché crediti e classifiche citano anche chi è uscito.
       colors: Object.fromEntries(Object.entries(this.names).map(([id, name]) => [name, this.colors[id]])),
-      players: this.players.filter(p => !p.left).map(p => this.#playerView(p)),
+      players: this.players.filter(p => !p.left).map(p => this.#playerView(p, me)),
       position: this.position,
       playlist: this.playlist.map(id => ({ id, name: this.#games[id].INFO.name })),
       game: game ? this.playing : null,
       notice: this.notice,
     };
     if (game?.phase === 'INTRO') v.intro = { name: game.constructor.INFO.name, tagline: game.constructor.INFO.tagline };
-    if (this.finale) return Object.assign(v, { phase: 'TOTAL', ...this.finale });
+    if (this.finale) {
+      const { at, ...finale } = this.finale;
+      // Chi rientra a metà della rivelazione riprende da dove sono gli altri.
+      return Object.assign(v, { phase: 'TOTAL', sinceMs: this.now - at, ...finale });
+    }
     // Chiudendo adesso si vedrebbe la classifica totale?
     if (game?.over) {
       v.total = this.played.length + (this.#standings() ? 1 : 0) > 1;
@@ -576,13 +585,15 @@ export class Room {
         const settings = this.#settings(id);
         const initial = this.#initial(id);
         const unsized = this.#unsized(id);
-        const estimate = values => G.estimateMs(values, this.#count(id));
+        // Prima di pubblicare, o finché si è troppo pochi, una durata sarebbe inventata.
+        const known = this.published && this.#online >= G.INFO.minPlayers;
+        const estimate = values => (known ? G.estimateMs(values, this.#online) : null);
         return {
           id,
           ...G.INFO,
           voters: this.voting ? this.#votersOf(id) : [],
           estimateMs: estimate(settings),
-          /** Quanto durerebbe toccando ogni durata, e se l'host ha cambiato a mano quanto si gioca. */
+          /** null finché non si sa in quanti si è. Quanto durerebbe toccando ogni durata, e se l'host ha cambiato a mano quanto si gioca. */
           lengths: Object.fromEntries(LENGTHS.map(length => [length, estimate({ ...this.#initial(id, length), ...unsized })])),
           resized: Object.keys(unsized).length < Object.keys(this.changes[id] ?? {}).length,
           settings: me.id === this.host ? Object.entries(G.SETTINGS).map(([key, s]) => ({ key, ...s, initial: initial[key], value: settings[key] })) : undefined,
@@ -591,8 +602,8 @@ export class Room {
     };
   }
 
-  #playerView(p) {
-    return { id: p.id, name: p.name, bot: p.bot, connected: p.connected, ...this.game?.playerView(p) };
+  #playerView(p, me) {
+    return { id: p.id, name: p.name, bot: p.bot, connected: p.connected, ...this.game?.playerView(p, me) };
   }
 
   /** Un pezzo da mostrare sui telefoni, o undefined. */

@@ -15,9 +15,12 @@ export const PICK_RANGE = 30;
 /** Punti di una partita indovinando sempre «molto»: si dividono tra i turni degli altri, così in tanti non pesano di più. */
 export const BET_POOL = MAX_POINTS - PICK_POOL;
 
+/** Quando la lancetta si è fermata, dall'inizio del risultato: vedi LAND_MS e HEAD_START_MS nelle pagine. */
+export const REVEAL_MS = 7000;
+
 const MAX_ROUNDS = 5;
 /** Quante domande si fanno in tutto, circa, con ogni durata: in pochi si fanno più turni a testa, in tanti uno. */
-const TURNS = { short: 6, medium: 12, long: 20 };
+const TURNS = { short: 6, medium: 10, long: 18 };
 
 /** Quanto valgono la percentuale esatta e una scommessa giusta, normale o «molto», con count giocatori e rounds turni a testa. */
 export function stakesFor(count, rounds) {
@@ -49,7 +52,7 @@ export function possible(bet, pick, much) {
  * o più bassa), RESULT. Si va avanti da soli finché ognuno ha scelto ROUNDS volte.
  */
 export class PiuOMeno extends Game {
-  static INFO = { name: 'Più o Meno', tagline: 'Indovina la percentuale', minPlayers: 3, maxPlayers: 20 };
+  static INFO = { name: 'Più o Meno', tagline: 'Indovina la percentuale', minPlayers: 3 };
 
   static SETTINGS = {
     ROUNDS: setting('Partita', 'Turni a testa', '', 1, 2, 1, MAX_ROUNDS),
@@ -151,7 +154,7 @@ export class PiuOMeno extends Game {
         break;
       case 'GUESS':
         this.#score();
-        this.enter('RESULT', this.settings.RESULT_SECONDS * 1000);
+        this.enter('RESULT', this.settings.RESULT_SECONDS * 1000, REVEAL_MS);
         break;
       case 'RESULT':
         this.#nextTurn();
@@ -234,6 +237,8 @@ export class PiuOMeno extends Game {
     const v = {
       turn: this.turn, turns: this.order.length, picker: this.picker, pickerName: this.nameOf(this.picker), topic, question: text, about, source,
       much: this.settings.MUCH,
+      /** Il giro in corso: in ognuno scelgono tutti una volta. */
+      lap: this.order.slice(0, this.turn).filter(id => id === this.picker).length, laps: this.settings.ROUNDS,
     };
     if (this.phase === 'PICK') {
       v.skipped = this.skipped;

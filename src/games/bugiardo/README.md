@@ -6,12 +6,12 @@ risposte di tutti.
 | Fase | Durata | Note |
 |---|---|---|
 | Bugie | 60 s | Massimo 30 caratteri. Finisce prima se hanno confermato tutti |
-| Scelta | 30 s | Tutte le risposte mescolate. Si può cambiare idea finché non hanno scelto tutti |
+| Scelta | 30 s, 45 da 8 persone in su | Tutte le risposte mescolate. Si può cambiare idea finché non hanno scelto tutti |
 | Rivelazione | 6 s per bugia, 12 s per la verità | La lista resta tutta a vista. Si illumina una bugia creduta alla volta (se sono più di 6, prima tutte insieme quelle scelte da una persona sola), poi la verità con la fonte e gli autori delle altre |
 
 Le frasi sono 4 in una partita corta, 7 in una media e 11 in una lunga; a mano da 3 a 15. L'host cambia numero e durate in lobby.
 
-- Con 7 frasi, 500 punti a chi trova la verità, 250 a chi ha scritto una bugia per ogni persona che ci casca, fino a 2 persone (`MAX_FOOLED`).
+- Con 7 frasi, 600 punti a chi trova la verità, 250 a chi ha scritto una bugia per ogni persona che ci casca, fino a 2 persone (`MAX_FOOLED`).
   Con più frasi ognuna vale meno (`stakesFor`): una partita intera arriva sempre al massimo a circa 7000 punti.
 - Chi scrive la verità viene avvisato e ne scrive un'altra; poi gioca come tutti. Vale come verità anche una risposta quasi
   uguale, come «ragno» per «un ragno morto»: il confronto è in `answers.js`.

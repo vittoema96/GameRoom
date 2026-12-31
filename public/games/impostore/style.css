@@ -122,3 +122,6 @@
   .imp-secret strong { font-size: 27px; }
   .imp-peek { min-height: 44px; }
 }
+
+/* Sul fondo rosso i secondi rossi non si leggerebbero: stanno su un tondino chiaro. */
+[data-game=impostore] .hurry .seconds { padding: 4px 6px; margin: -4px 0; text-align: center; background: var(--ink); border-radius: 10px; }

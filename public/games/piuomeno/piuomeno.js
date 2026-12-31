@@ -4,21 +4,28 @@ import { clamp, HOLDS, LAND_MS, needle } from '/needle.js';
 import { act, draftSaver, finalScreen, header, number, progress, roster, score, screen, toast, view, who } from '/room.js';
 import { buzz, play } from '/sound.js';
 import { cover } from './cover.js';
+import { finale, music } from './music.js';
 
 /** Le schermate di Più o Meno. Le regole stanno in src/games/piuomeno. */
 export const piuomeno = {
   cover,
+  music,
+  finale,
+  // Il tempo lo vede solo chi deve rispondere, ma la musica è la stessa per tutti.
+  tense: ['PICK', 'GUESS'],
   how: [
     ['sliders', 'A turno uno spara una percentuale'],
     ['plus', 'Gli altri dicono: di più o di meno?'],
     ['crown', 'Più ci vai vicino, più punti fai'],
   ],
 
+  nickname: () => 'Istituto di sondaggi vivente',
+
   screens: {
     PICK: () => (mine() ? pickScreen() : waitScreen()),
     GUESS: () => (mine() ? watchScreen() : betScreen()),
     RESULT: resultScreen,
-    FINAL: () => finalScreen(() => 'Istituto di sondaggi vivente'),
+    FINAL: () => finalScreen(),
   },
 
   key: v => [v.phase, v.turn].join('/'),
@@ -38,6 +45,8 @@ const picker = () => view.players.find(p => p.id === view.picker) ?? { id: view.
 const LABELS = { [-2]: 'Molto di meno', [-1]: 'Di meno', 1: 'Di più', 2: 'Molto di più' };
 
 const turnLabel = () => `Turno ${view.turn} di ${view.turns}`;
+/** Con più turni a testa: a che giro si è. In ogni giro scelgono tutti una volta. */
+const lapLabel = () => (view.laps > 1 ? h('p.hint', {}, `Giro ${view.lap} di ${view.laps}: scelgono tutti una volta`) : null);
 const question = () => h('div.pom-question', {}, h('small', {}, view.topic), h('p', {}, view.question),
   h('small.pom-source', {}, `${view.source}. ${view.about}`));
 
@@ -131,7 +140,7 @@ function waitScreen() {
     el: h('section.pom-wait', {}, header(turnLabel(), false),
       view.skipped ? h('p.hint', {}, `${view.skipped} non ha scelto in tempo: turno saltato.`) : null,
       question(),
-      h('div.pom-who', {}, h('h2', {}, 'Sta scegliendo'), who(p.name), h('p', {}, 'Tu aspetta: tra poco dirai se è di più o di meno.'))),
+      h('div.pom-who', {}, h('h2', {}, 'Sta scegliendo'), who(p.name), h('p', {}, 'Tu aspetta: tra poco dirai se è di più o di meno.')), lapLabel()),
   };
 }
 
@@ -247,7 +256,7 @@ function resultScreen() {
   };
   step();
   return {
-    el: h('section.pom-result', {}, header('La risposta vera è…', false), question(), counter,
+    el: h('section.pom-result', {}, header(turnLabel(), false), question(), h('p.pom-lead', {}, 'La risposta vera è…'), counter,
       gauge.el, doubt, outcome),
     close: () => cancelAnimationFrame(frame),
   };

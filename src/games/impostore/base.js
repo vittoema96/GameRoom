@@ -9,18 +9,26 @@ import { isSecret } from './match.js';
 export const MAX_GUESS = 40;
 /** I punti qui sotto valgono con queste parole a partita: con più parole ognuna vale meno, così il totale resta simile. */
 const USUAL_ROUNDS = 3;
-/** A ogni innocente se vincono loro, e per ogni voto dato a un impostore. */
+/** A ogni innocente se vincono loro, e a chi vota un impostore, diviso per quanti sono: con più impostori si vota più volte. */
 export const INNOCENT_POINTS = 1000;
-export const VOTE_POINTS = 200;
+export const VOTE_POINTS = 400;
 /** A ogni impostore se vincono loro, e a chi una volta scoperto indovina la parola. */
-export const IMPOSTOR_POINTS = 2000;
+export const IMPOSTOR_POINTS = 1500;
 export const GUESS_POINTS = 600;
 
-/** Da qui si è in tanti, e una parola sola dura molto. */
-const CROWD = 12;
+/** Quando si può toccare «Avanti»: nel verdetto dopo aver visto chi era (vedi SUSPENSE_MS nelle pagine), nel risultato quasi subito. */
+export const VERDICT_MS = 4500;
+export const RESULT_MS = 2000;
+
+/** Fino a FEW giocatori una parola è breve e se ne fanno di più. Da MANY i turni si accorciano, da CROWD si fanno meno parole. */
+const FEW = 4;
+/** Fino a qui l'impostore è uno solo: per dargli qualche speranza gli bastano due innocenti eliminati. */
+const SOLO = 6;
+const MANY = 8;
+const CROWD = 13;
 /** Impostori e giri iniziali: più si è, più impostori e meno giri. */
-const impostorsFor = n => (n >= 17 ? 4 : n >= 12 ? 3 : n >= 7 ? 2 : 1);
-const lapsFor = n => (n >= 7 ? 1 : 2);
+const impostorsFor = n => (n >= 17 ? 4 : n >= CROWD ? 3 : n > SOLO ? 2 : 1);
+const lapsFor = n => (n > SOLO ? 1 : 2);
 
 /**
  * Le regole comuni a Impostore e Falso d'Autore. Tutti sanno la parola segreta tranne gli impostori, che hanno un indizio.
@@ -52,13 +60,13 @@ export class ImpostorGame extends Game {
   static RESULT_SECONDS = 15;
 
   static lengths(n) {
-    const words = n >= CROWD ? [1, 1, 2] : [1, 2, 3];
+    const words = n >= CROWD ? [1, 1, 2] : n <= FEW ? [1, 2, 4] : [1, 2, 3];
     return { short: { ROUNDS: words[0] }, medium: { ROUNDS: words[1] }, long: { ROUNDS: words[2] } };
   }
 
   /** In tanti si aspetta a lungo il proprio turno, e quando arriva ci si è già pensato. */
   static usual(n) {
-    return { IMPOSTORS: impostorsFor(n), LAPS: lapsFor(n), ...(n >= CROWD ? { TURN_SECONDS: 20 } : {}) };
+    return { IMPOSTORS: impostorsFor(n), LAPS: lapsFor(n), MISTAKES: n <= SOLO ? 2 : 3, ...(n >= MANY ? { TURN_SECONDS: 20 } : {}) };
   }
 
   /**
@@ -113,6 +121,14 @@ export class ImpostorGame extends Game {
   }
 
   isImpostor(id) { return this.impostors.includes(id); }
+
+  /** Quanti innocenti si possono ancora far uscire prima di perdere: in pochi si perde prima, perché gli impostori vincono anche alla pari. */
+  mistakesLeft() {
+    const ids = this.alive();
+    const hidden = ids.filter(id => this.isImpostor(id)).length;
+    const mistakes = this.out.filter(id => !this.isImpostor(id)).length;
+    return Math.max(0, Math.min(this.settings.MISTAKES - mistakes, ids.length - 2 * hidden));
+  }
 
   // ---------------------------------------------------------------- azioni
 
@@ -250,7 +266,7 @@ export class ImpostorGame extends Game {
       .sort((a, b) => b.voters.length - a.voters.length);
     if (!this.runoff) {
       for (const { id, voters } of tally) {
-        if (this.isImpostor(id)) for (const v of voters) if (!this.isImpostor(v)) this.#gain(v, VOTE_POINTS);
+        if (this.isImpostor(id)) for (const v of voters) if (!this.isImpostor(v)) this.#gain(v, VOTE_POINTS / this.impostors.length);
       }
     }
     const top = tally.filter(t => t.voters.length === tally[0]?.voters.length).map(t => t.id);
@@ -263,7 +279,7 @@ export class ImpostorGame extends Game {
     this.verdict = { id, impostor: this.isImpostor(id), coin: top.length > 1, tally };
     this.out.push(id);
     this.event(`${this.nameOf(id)} è fuori${this.verdict.impostor ? ': era un impostore' : ''}`);
-    this.enter('VERDICT', this.constructor.VERDICT_SECONDS * 1000);
+    this.enter('VERDICT', this.constructor.VERDICT_SECONDS * 1000, VERDICT_MS);
   }
 
   #carryOn() {
@@ -283,7 +299,7 @@ export class ImpostorGame extends Game {
       if (this.guessed(id)) this.#gain(id, GUESS_POINTS);
     }
     this.closeBoard();
-    this.enter('RESULT', this.constructor.RESULT_SECONDS * 1000);
+    this.enter('RESULT', this.constructor.RESULT_SECONDS * 1000, RESULT_MS);
     return true;
   }
 
@@ -353,7 +369,7 @@ export class ImpostorGame extends Game {
       /** Quanti impostori c'erano e quanti ne restano: lo sanno tutti. */
       impostors: this.impostors.length,
       hidden: this.impostors.filter(id => !this.out.includes(id)).length,
-      mistakesLeft: this.settings.MISTAKES - this.out.filter(id => !this.isImpostor(id)).length,
+      mistakesLeft: this.mistakesLeft(),
       // Chi ha un indizio al posto della parola sa di essere un impostore. Degli altri non sa niente.
       role: { impostor, text: impostor ? this.secret.hint : this.secret.word },
       out: this.out.map(id => ({ name: this.nameOf(id), impostor: this.isImpostor(id) })),

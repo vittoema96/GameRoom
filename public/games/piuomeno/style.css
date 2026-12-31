@@ -109,6 +109,7 @@ body:has(.pom-mine) { background: var(--red); }
 .pom-hand { position: absolute; z-index: 1; inset-block: -13px; width: 10px; margin-left: -5px; border: 2px solid var(--ink); border-radius: 5px; background: #ffd92e; }
 .landed .pom-hand { animation: pom-land .45s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes pom-land { from { transform: scale(2.2, 1.5); } }
+.pom-lead { margin-bottom: calc(-1 * var(--gap)); font-weight: 700; text-align: center; }
 .pom-spin:not(.landed) { opacity: .55; }
 .pom-spin.landed { animation: pom-land .45s cubic-bezier(.2, 1.6, .4, 1); }
 .pom-result .pom-meter { margin: 6px 0 2px; }

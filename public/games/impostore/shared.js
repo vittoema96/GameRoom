@@ -219,10 +219,15 @@ function resultScreen(terms, evidence) {
  * Un gioco di questa famiglia. turn è la schermata del turno; evidence() dà quello che si è visto finora, { el, of(nome),
  * focus(nome) }: of è cosa mostrare sotto ogni sospettato, focus mette in risalto il suo lavoro. nickname e extra vanno nella schermata finale.
  */
-export function game({ cover, how, terms, turn, evidence, nickname, extra, banner }) {
+export function game({ cover, music, finale, how, terms, turn, evidence, nickname, extra, banner }) {
   return {
     cover,
+    music,
+    finale,
+    // Il tempo lo vede solo chi ha qualcosa da fare, ma la musica è la stessa per tutti.
+    tense: ['TURN', 'VOTE', 'GUESS'],
     how,
+    nickname: () => nickname,
     screens: {
       ROLE: () => roleScreen(terms),
       TURN: turn,
@@ -230,7 +235,7 @@ export function game({ cover, how, terms, turn, evidence, nickname, extra, banne
       VERDICT: () => verdictScreen(terms),
       GUESS: () => guessScreen(terms),
       RESULT: () => resultScreen(terms, evidence),
-      FINAL: () => finalScreen(() => nickname, extra?.() ?? null),
+      FINAL: () => finalScreen(extra?.() ?? null),
     },
     key: v => [v.phase, v.round, v.phase === 'TURN' ? v.turn : v.ballot].join('/'),
     announce: v => ({

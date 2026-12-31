@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { GameError } from '../src/errors.js';
 import { Game } from '../src/game.js';
-import { Room } from '../src/room.js';
+import { MAX_PLAYERS, Room } from '../src/room.js';
 import { setting } from '../src/settings.js';
 import { seeded } from './seeded.js';
 
 /** Il gioco più piccolo possibile: tutti premono, poi si vede quanti hanno premuto. */
 class Press extends Game {
-  static INFO = { name: 'Premi', tagline: 'Premi il pulsante', minPlayers: 2, maxPlayers: 4 };
+  static INFO = { name: 'Premi', tagline: 'Premi il pulsante', minPlayers: 2 };
   static SETTINGS = { SECONDS: setting('Tempi', 'Per premere', 's', 5, 10, 5, 60) };
   static PHASES = [['PRESS', 'Premi'], ['FINAL', 'Finale']];
   static TOGETHER = ['PRESS'];
@@ -123,8 +123,9 @@ test('ogni gioco controlla in quanti si può giocare', () => {
   room.leave(people.pop());
   assert.match(view().problem, /Trio.*3/);
   refused(() => room.start(people[0]));
-  room.addBots(people[0], 3);
-  assert.match(view().problem, /Premi.*4/);
+  room.addBots(people[0], 40);
+  assert.equal(view().problem, null);
+  assert.equal(new Set(room.players.map(p => room.colors[p.id])).size, MAX_PLAYERS, 'nessun colore ripetuto');
 });
 
 test('chi esce durante un gioco non passa al successivo, e se si è in pochi si torna in lobby', () => {
@@ -192,6 +193,10 @@ test('dopo almeno due giochi a punti si vede la classifica totale', () => {
   assert.equal(view().phase, 'TOTAL');
   assert.deepEqual(view().games, ['Punti', 'Punti']);
   assert.deepEqual(view().rows.map(r => [r.name, r.points, r.each]), [['Leo', 4030, [30, 4000]], ['Vi', 3020, [20, 3000]], ['Ada', 2040, [40, 2000]]]);
+  assert.deepEqual(view().rows.map(r => r.won), [['b'], [], ['a']], 'chi ha vinto quale gioco');
+  assert.equal(view().sinceMs, 0);
+  now += 3000;
+  assert.equal(view().sinceMs, 3000, 'chi rientra riprende la rivelazione da dove sono gli altri');
   refused(() => room.start(ada));
   refused(() => room.choose(ada, ['a']));
   refused(() => room.lobby(leo));
@@ -398,4 +403,18 @@ test("quando esce l'host, l'avviso dice chi è uscito e chi prende il ruolo", ()
   start(people[0]);
   room.leave(people[0]);
   assert.equal(room.view(people[1], false).notice.text, "Ada ha lasciato la partita. Ora l'host è Leo");
+});
+
+test('chi esce a gioco finito può rientrare finché non comincia il prossimo', () => {
+  room.choose(people[0], ['press', 'trio']);
+  start(people[0]);
+  pressAll();
+  assert.equal(view().following, 'Trio');
+  room.leave(people[2]);
+  assert.equal(view().following, null, 'in due il prossimo non si può fare');
+  assert.equal(view().players.length, 2);
+  people[2] = room.join('Vi');
+  assert.equal(view().following, 'Trio');
+  next(people[0], 0);
+  assert.equal(view().players.length, 3);
 });

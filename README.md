@@ -7,7 +7,8 @@ votato e a pari merito si giocano tutti. Sopra il pulsante di avvio c'è scritto
 
 Ogni gioco si apre con il suo menu, che dice in breve come si gioca. Alla fine l'host avvia il successivo, o riporta tutti
 in lobby. Ogni gioco mostra la sua classifica; se se ne fanno almeno due, alla fine c'è quella totale, che somma i
-punti di tutti i giochi così come sono.
+punti di tutti i giochi così come sono: i nomi escono dall'ultimo al primo, coi soprannomi vinti nei singoli giochi.
+Dopo ogni rivelazione c'è «Avanti»: quando l'hanno toccato tutti si va oltre senza aspettare la fine del tempo.
 
 | Gioco | Giocatori | Regole |
 |---|---|---|
@@ -17,6 +18,8 @@ punti di tutti i giochi così come sono.
 | Impostore | da 3 a 20, bot compresi | [src/games/impostore](src/games/impostore/README.md) |
 | Falso d'Autore, l'Impostore disegnato | da 3 a 20, bot compresi | [src/games/falso](src/games/falso/README.md) |
 | Stime | da 3 a 20, bot compresi | [src/games/stime](src/games/stime/README.md) |
+| Al Secondo, il cronometro nascosto | da 3 a 20, bot compresi | [src/games/secondo](src/games/secondo/README.md) |
+| Carte Cattive, non per persone sensibili | da 3 a 20, bot compresi | [src/games/cattive](src/games/cattive/README.md) |
 
 Tutto in JavaScript, ospitato gratis su Cloudflare: gli amici aprono un link, anche in 4G, e il computer resta spento.
 
@@ -54,12 +57,14 @@ aggiornato lì.
 - Dopo 8 secondi di silenzio il giocatore risulta scollegato (nome barrato) e gli altri non lo aspettano più. Il suo
   posto resta, e a fine fase vale l'ultima bozza arrivata.
 - Se il telefono si spegne o si cambia, si rientra da un altro con lo stesso codice e lo stesso nome. A partita iniziata solo
-  dopo un minuto di assenza, e lo vedono tutti: così nessuno prende il posto di un altro. Chi è uscito dal menu rientra subito.
+  dopo un minuto di assenza, e lo vedono tutti: così nessuno prende il posto di un altro. Chi è uscito dal menu rientra subito,
+  anche sulla classifica finale, finché non comincia il gioco dopo.
 - L'host sceglie quanto si gioca, Corta, Media o Lunga, e vale per tutti i giochi. Le durate mostrate sono quelle massime: se
-  tutti confermano prima si va più svelti. Cambiano le domande, i turni e i round, non i secondi. Sono calcolate su quanti si è in
-  stanza. Le impostazioni di un gioco si possono ancora ritoccare a mano; scegliendo una durata tornano le sue quantità.
+  tutti confermano prima si va più svelti. Cambiano le domande, i turni e i round, non i secondi. Sono calcolate su quanti sono
+  in linea in quel momento, bot compresi, e si vedono solo a stanza pubblicata, quando si è almeno in 3. Le impostazioni di un gioco si possono ancora ritoccare a mano; scegliendo una durata tornano le sue quantità.
 - Se manca l'host per 20 secondi, il ruolo passa a un altro. In lobby si aspettano 2 minuti, perché per mandare l'invito si
   esce dal browser; chi manca da 10 minuti lascia il posto. Se esce l'host e non c'è nessuno in linea, il ruolo va al primo che torna.
+- Si è al massimo in 20 (`MAX_PLAYERS` in `src/room.js`), bot compresi, in ogni gioco.
 - Se in un gioco si resta in meno di 3, bot compresi, il gioco si chiude con la classifica fatta fin lì. Chi ha solo perso la rete
   conta ancora.
 - Senza più nessuno collegato, la partita si ferma dopo 30 secondi e la stanza si chiude dopo circa 2 ore.
@@ -89,10 +94,12 @@ pagina durante il gioco e la sua scheda in lobby.
 
 Struttura, posizioni e testi invece sono uguali in tutti i giochi, e stanno in `public/room.js`:
 
-- il **menu** in alto a destra: suoni, vibrazione, regole, uscita e, per l'host, «Chiudi il gioco»;
+- il **menu** in alto a destra: suoni, musica, vibrazione, regole, uscita e, per l'host, «Chiudi il gioco»;
 - `roster()` e `progress()`: chi manca, coi nomi e con «Hanno risposto 3 su 5», in ogni fase in cui si aspettano gli altri;
 - `score(punti)`: i punti appena fatti e il posto in classifica, subito sotto l'esito;
-- `finalScreen(soprannome, …)`: «Vince la partita», la classifica e poi il resto. T-KO mostra prima le magliette vincitrici;
+- **«Avanti»**: compare da solo finita ogni rivelazione, se il gioco dice quanto dura (`revealMs` in `enter`). Quando l'hanno toccato tutti
+  quelli in linea si passa oltre; chi non lo tocca vede tutto fino in fondo. In T-KO sta sul ring, al posto del VS (`slot`);
+- `finalScreen(…)`: «Vince la partita», il soprannome del gioco (`nickname`), la classifica e poi il resto. T-KO mostra prima le magliette vincitrici;
 - `header(titolo, timed)`: il tempo si vede solo se chi guarda ha qualcosa da fare prima che scada, mai mentre aspetta gli altri o
   guarda risposte e classifiche;
 - `endBar()`: il pulsante dell'host, sempre in fondo allo schermo.
@@ -105,6 +112,14 @@ Orologio e caso sono iniettati, quindi i test simulano partite intere in pochi m
 I suoni (`public/sound.js`) sono generati sul momento e accesi finché qualcuno non li spegne dal menu: un gioco li usa con
 `play('right')`, solo per quello che succede mentre si guarda, non per chi rientra a metà.
 
+Anche le musichette non sono file audio ma spartiti: `public/theme.js` per la Game Room e `music.js` nella cartella di ogni gioco.
+`score.js` li legge e li suona, `music.js` fa sentire quella giusta e la abbassa sotto ai suoni importanti. È accesa
+su tutti i telefoni finché non la si spegne dal menu, e per non sovrapporsi a caso tutti prendono il punto del giro dall'ora.
+
+Negli ultimi 10 secondi il timer diventa rosso, e a 10, 5, 3, 2 e 1 avvisa con suono e vibrazione chi non ha ancora finito.
+Intanto parte il `finale` del gioco, uno spartito di 10 secondi esatti che si chiude allo scadere. Lo sentono tutti, anche dove il tempo lo
+vede solo qualcuno: quelle fasi stanno in `tense`. Nelle pause col «Pronto» la musica resta quella di sempre e si avvisa solo a 3, 2 e 1. Un gioco che non deve far capire quanto manca, come Al Secondo, non ha `finale`.
+
 Quando cambiano viste, azioni o stato salvato va aumentato `PROTOCOL`, sia in `src/room.js` sia in `public/room.js`.
 
 ## Aggiungere un gioco
@@ -112,14 +127,15 @@ Quando cambiano viste, azioni o stato salvato va aumentato `PROTOCOL`, sia in `s
 1. **Regole:** `src/games/<gioco>/game.js`, una classe che estende `Game`. Servono `INFO`, `SETTINGS`, `PHASES`,
    `lengths` (quanto si gioca in una partita corta, media e lunga), `estimateMs`, `start`, `advance`, `play` (le azioni dei telefoni), `autofill` (la mossa dei bot) e `phaseView` (cosa vede
    ognuno). Il più piccolo esempio completo è `Press`, in `test/room.test.js`.
-   Per una pausa tra due fasi c'è `waitForReady(prossima, ms)`: la fase diventa `BREAK`.
+   Per una pausa tra due fasi c'è `waitForReady(prossima, ms)`: la fase diventa `BREAK`. Per mostrare un risultato c'è
+   `enter('RESULT', ms, revealMs)`, con la fase in `SHOWS`: dopo `revealMs` compare «Avanti».
    Se il gioco dà punti, `standings()` li restituisce a fine partita. La classifica totale li somma senza ritoccarli: in ogni
    gioco una persona ne può fare al massimo circa 7000 (`MAX_POINTS` in `src/points.js`), contando tutti i round, in pochi come in
    tanti. Se l'host aggiunge round, ognuno vale meno. `this.memory` resta da una partita all'altra.
 2. **Schermate:** `public/games/<gioco>/<gioco>.js`, un oggetto con `screens` (una funzione per fase), `key`, `announce` e
-   `summary`, più `cover` (la copertina animata, un SVG) e `how` (le regole in 3 o 4
+   `summary`, più `cover` (la copertina animata, un SVG), `music` (lo spartito, vedi `public/score.js`; con `quiet: ['PLAY']` in quelle fasi tace) e `how` (le regole in 3 o 4
    righe). La fase `INTRO`, cioè il menu del gioco, la mostra già `app.js`. Le pause usano `readyBar()`;
-   l'ultima schermata è `finalScreen(soprannome, …)`. Un gioco si può chiudere in ogni momento: se ha punti guadagnati e non ancora dati
+   l'ultima schermata è `finalScreen(…)`, e `nickname(tanti)` è il soprannome di chi vince, che torna nella classifica totale. Un gioco si può chiudere in ogni momento: se ha punti guadagnati e non ancora dati
    li assegna `settle()`.
 3. **Elenchi:** una riga in `src/games/index.js`, una in `public/games/index.js` e lo stile in `public/index.html`, che comincia con le variabili di `[data-skin=<gioco>]`. Il CSS
    è unico per tutta l'app: le classi del gioco hanno un prefisso, oppure stanno sotto `[data-game=<gioco>]`.
@@ -134,7 +150,7 @@ a mezzanotte UTC, senza addebiti.
 
 Contro gli abusi ci sono tre protezioni:
 
-- **Limite di richieste per indirizzo IP**, in `src/limits.js`: stanze create, ingressi, connessioni e disegni. Sono larghi, perché venti amici sullo stesso Wi-Fi hanno un indirizzo solo. Con `npm run dev` e `npm run wifi` sono
+- **Limite di richieste per indirizzo IP**, in `src/limits.js`: stanze create, ingressi, connessioni e disegni. Sono larghi, perché tanti amici sullo stesso Wi-Fi hanno un indirizzo solo. Con `npm run dev` e `npm run wifi` sono
   spenti. Ogni copia del server che Cloudflare tiene accesa conta per conto suo, quindi è un freno e non un tetto esatto.
 - **Connessioni inattive:** si chiude chi non si presenta entro 10 secondi o tace per 30, e solo chi è in stanza la tiene
   accesa.

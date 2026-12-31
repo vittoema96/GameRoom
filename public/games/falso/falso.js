@@ -3,6 +3,7 @@ import { h } from '/dom.js';
 import { act, draftSaver, me, screen, toast, view, who } from '/room.js';
 import { game, turnTop } from '../impostore/shared.js';
 import { cover } from './cover.js';
+import { finale, music } from './music.js';
 import { Brush, ink, painting } from './painting.js';
 
 /** Le schermate di Falso d'Autore. Le regole stanno in src/games/falso e src/games/impostore/base.js. */
@@ -72,6 +73,8 @@ function gallery() {
 
 export const falso = game({
   cover,
+  music,
+  finale,
   terms,
   how: [
     ['bulb', 'Tutti sanno cosa dipingere. Il falsario ha solo un indizio'],
