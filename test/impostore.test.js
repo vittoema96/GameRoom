@@ -436,3 +436,12 @@ test('la durata massima basta anche se si sbaglia fino in fondo e ogni voto fini
     assert.ok(now - began <= max * 1.05, `${n} giocatori: ${now - began} su ${max}`);
   }
 });
+
+test('più si è, più innocenti si possono eliminare prima di perdere', () => {
+  const mistakes = n => {
+    setup('impostore', Array.from({ length: n }, (_, k) => `G${k}`));
+    begin();
+    return room.game.settings.MISTAKES;
+  };
+  assert.deepEqual([3, 6, 7, 12, 13, 16, 17, 20].map(mistakes), [2, 2, 3, 3, 4, 4, 5, 5]);
+});

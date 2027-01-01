@@ -25,7 +25,7 @@ L'host cambia numeri e durate in lobby: le parole vanno da 1 a 10, i giri da 1 a
 
 - **Impostori:** 1 fino a 6 giocatori, 2 da 7, 3 da 13, 4 da 17. Sono sempre meno degli innocenti e non si conoscono.
 - **Vincono gli innocenti** quando hanno trovato tutti gli impostori.
-- **Vincono gli impostori** quando sono tanti quanti gli innocenti, o quando sono stati eliminati troppi innocenti: 2 fino a 6 giocatori, 3 da 7.
+- **Vincono gli impostori** quando sono tanti quanti gli innocenti, o quando sono stati eliminati troppi innocenti: 2 fino a 6 giocatori, 3 da 7, 4 da 13, 5 da 17.
 - **Punti,** con 2 parole a partita: 1000 a ogni innocente se vincono loro, 1500 a ogni impostore se vincono loro, 600 all'impostore
   scoperto che indovina la parola. Ogni voto dato a un impostore ne vale 400 diviso per quanti sono gli impostori, spareggi esclusi.
   Con meno parole ognuna vale di più, così il totale della partita resta simile.

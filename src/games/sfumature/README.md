@@ -26,9 +26,9 @@ parole sono troppe si tengono le prime.
   scala. Non è la tavolozza del gioco originale. Non si pescano i colori delle colonne ai bordi, dove le tinte si confondono.
 - **Vicinanza:** non si contano le caselle ma quanto due colori si somigliano (distanza in OKLab). Così il rosso in alto e il rosa in fondo sono
   vicini come si vede, e tra due quasi neri non c'è differenza. Da `TOO_FAR` in poi è zero; una casella di fianco vale circa l'80%.
-- **Punti di chi cerca:** 4600 in tutta la partita divisi tra le puntine, metà per la vicinanza e metà per quanti se ne battono. In due conta solo la vicinanza.
+- **Punti di chi cerca:** 6800 in tutta la partita divisi tra le puntine, metà per la vicinanza (al quadrato: a metà strada vale un quarto) e metà per quanti se ne battono. In due conta solo la vicinanza.
 - **Punti di chi dà l'indizio:** 2400 in tutta la partita, per la vicinanza media di chi ha puntato.
-- Con la casella sempre esatta si arriva a circa 7000 punti, in pochi come in tanti. Gli indizi pesano sulla media di tutti, quindi lo scarto tra
-  i giocatori è un po' più basso che negli altri giochi: da rivedere con partite vere.
+- Con la casella sempre esatta si arriverebbe a circa 9200 punti, in pochi come in tanti, ma non ci riesce nessuno: in una simulazione il massimo è sui 7000,
+  come negli altri giochi, e la media sui 4200.
 - **Limiti:** ogni schermo mostra i colori un po' a modo suo, soprattutto con True Tone o la luce notturna, e chi è daltonico è svantaggiato.
 - I bot descrivono il colore più simile a uno dell'elenco in `cues.js`, e puntano a caso nei dintorni.

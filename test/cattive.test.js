@@ -165,12 +165,12 @@ test('si vota una carta, mai la propria, e si può cambiare', () => {
 
 test('i punti vanno dalla più votata all\'ultima votata, a distanze uguali', () => {
   const stakes = stakesFor(8);
-  assert.deepEqual(stakes, { first: 880, last: 150 });
-  assert.deepEqual(pointsFor([5, 3, 1, 0], stakes), [880, 520, 150, 0]);
-  assert.deepEqual(pointsFor([2, 2, 1], stakes), [880, 880, 150]);
-  assert.deepEqual(pointsFor([1, 1, 0], stakes), [880, 880, 0]);
+  assert.deepEqual(stakes, { first: 700, last: 300 });
+  assert.deepEqual(pointsFor([5, 3, 1, 0], stakes), [700, 500, 300, 0]);
+  assert.deepEqual(pointsFor([2, 2, 1], stakes), [700, 700, 300]);
+  assert.deepEqual(pointsFor([1, 1, 0], stakes), [700, 700, 0]);
   assert.deepEqual(pointsFor([0, 0], stakes), [0, 0]);
-  for (const rounds of [3, 5, 8, 12, 15]) assert.ok(Math.abs(stakesFor(rounds).first * rounds - 7000) <= 80, String(rounds));
+  for (const rounds of [3, 5, 8, 12, 15]) assert.ok(Math.abs(stakesFor(rounds).first * rounds - 5600) <= 80, String(rounds));
 });
 
 test('vince la carta più votata', () => {
@@ -179,11 +179,11 @@ test('vince la carta più votata', () => {
   const [ada, leo, vi] = people;
   voteAll([leo, ada, ada, ada]);
   assert.equal(phase(), 'RESULT');
-  assert.deepEqual(points(), [880, 150, 0, 0]);
+  assert.deepEqual(points(), [700, 300, 0, 0]);
   const v = view(vi);
   assert.deepEqual(v.winners.map(k => v.board[k].name), ['Ada']);
   assert.equal(v.board.find(c => c.rando).name, RANDO);
-  assert.deepEqual([v.shame, v.gain, view(ada).gain], [false, 0, 880]);
+  assert.deepEqual([v.shame, v.gain, view(ada).gain], [false, 0, 700]);
 });
 
 test('se il banco vince da solo nessuno fa punti', () => {
@@ -201,7 +201,7 @@ test('a pari merito col banco vince il giocatore', () => {
   begin();
   toVote();
   voteAll([null, null, people[0], people[0]]);
-  assert.deepEqual(points(), [880, 0, 0, 0]);
+  assert.deepEqual(points(), [700, 0, 0, 0]);
   const v = view(people[0]);
   assert.equal(v.shame, false);
   assert.deepEqual(v.winners.map(k => v.board[k].name), ['Ada']);

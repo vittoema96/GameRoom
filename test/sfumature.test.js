@@ -112,8 +112,8 @@ test('un colore intero: due puntine, un indizio in mezzo, e i punti', () => {
   const v = view(a);
   assert.equal(v.cell, cell);
   const { gains } = v.results.find(r => r.mine);
-  assert.deepEqual(gains, [770, 770]);
-  assert.equal(points(a), 1540);
+  assert.deepEqual(gains, [1130, 1130]);
+  assert.equal(points(a), 2260);
   const far = closeness((cell + 240) % CELLS, cell);
   assert.ok(Math.abs(v.giverGain - 2400 * (5 + far) / 6) <= 10);
   assert.equal(points(author()), v.giverGain);
@@ -167,7 +167,7 @@ test('con un indizio solo si punta una volta', () => {
   people.forEach(p => write(p));
   guessers().forEach(p => pin(p, room.game.current.cell));
   assert.equal(phase(), 'RESULT');
-  assert.equal(points(guessers()[0]), 1530);
+  assert.equal(points(guessers()[0]), 2270);
   assert.equal(points(author()), 2400);
 });
 
@@ -201,7 +201,7 @@ test('tocchi in ritardo e caselle inventate sono rifiutati', () => {
   refused(() => write(a));
 });
 
-test('il massimo di una partita è circa 7000 punti, in pochi e in tanti, con ogni durata', () => {
+test('con la casella sempre esatta una partita vale circa 9200 punti, in pochi e in tanti, con ogni durata', () => {
   for (const count of [2, 4, 11, 20]) {
     for (const [ROUNDS, CUES] of [[1, 1], [1, 2], [2, 1], [2, 2], [4, 2]]) {
       const r = new Room('TEST', () => now, seeded(3));
@@ -218,7 +218,9 @@ test('il massimo di una partita è circa 7000 punti, in pochi e in tanti, con og
         if (game.phase === 'WRITE') game.debugAutofill();
         else r.debugSkip();
       }
-      for (const { points: total } of r.game.standings()) assert.ok(Math.abs(total - 7000) <= 250, `${count} ${ROUNDS} ${CUES}: ${total}`);
+      // Ogni puntina e ogni indizio si arrotondano alla decina: si può sbagliare di 5 punti l'uno.
+      const rounding = 5 * ROUNDS * (CUES * (count - 1) + 1);
+      for (const { points: total } of r.game.standings()) assert.ok(Math.abs(total - 9200) <= rounding, `${count} ${ROUNDS} ${CUES}: ${total}`);
     }
   }
 });

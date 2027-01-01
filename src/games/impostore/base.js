@@ -28,6 +28,8 @@ const FEW = 5;
 /** Fino a qui l'impostore è uno solo: per dargli qualche speranza gli bastano due innocenti eliminati. */
 const SOLO = 6;
 const MANY = 8;
+/** Quanti innocenti eliminati fanno vincere gli impostori: più si è, più voti servono per trovarli tutti. */
+const mistakesFor = n => (n >= 17 ? 5 : n >= 13 ? 4 : n > SOLO ? 3 : 2);
 /** Più si è, più impostori. */
 const impostorsFor = n => (n >= 17 ? 4 : n >= 13 ? 3 : n > SOLO ? 2 : 1);
 
@@ -70,7 +72,7 @@ export class ImpostorGame extends Game {
     };
   }
 
-  static usual(n) { return { IMPOSTORS: impostorsFor(n), MISTAKES: n <= SOLO ? 2 : 3 }; }
+  static usual(n) { return { IMPOSTORS: impostorsFor(n), MISTAKES: mistakesFor(n) }; }
 
   static QUICK = { TURN_SECONDS: 7, VOTE_SECONDS: 15, GUESS_SECONDS: 8 };
 

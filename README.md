@@ -28,6 +28,7 @@ Dopo ogni rivelazione c'è «Avanti»: quando l'hanno toccato tutti si va oltre 
 | Una Stella, le recensioni assurde | da 1 a 20, bot compresi | [src/games/stella](src/games/stella/README.md) |
 | Sfumature, i colori a parole | da 2 a 20, bot compresi | [src/games/sfumature](src/games/sfumature/README.md) |
 | Cinquina, la parola di cinque lettere | da 1 a 20, bot compresi | [src/games/cinquina](src/games/cinquina/README.md) |
+| Mente Alveare, la risposta della maggioranza | da 3 a 20, bot compresi | [src/games/alveare](src/games/alveare/README.md) |
 | O la va o la spacca, la ruota finale | da 1 a 20, bot compresi | [src/games/ruota](src/games/ruota/README.md) |
 
 Un PC o una TV possono fare da **schermo comune**: dal sito, su uno schermo largo, «Schermo comune» in alto (o l'indirizzo con `/?schermo`) crea la stanza o si collega

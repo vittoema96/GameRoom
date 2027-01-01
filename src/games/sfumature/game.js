@@ -2,7 +2,7 @@ import { apart, CELLS, closeness, COLUMNS } from '../../../public/games/sfumatur
 import { GameError } from '../../errors.js';
 import { Game } from '../../game.js';
 import { integer, tidy } from '../../input.js';
-import { MAX_POINTS, tens } from '../../points.js';
+import { tens } from '../../points.js';
 import { shuffle } from '../../random.js';
 import { setting } from '../../settings.js';
 import { BOT_CUES, checkCue, MAX_HINT, MAX_WORD, salvage } from './cues.js';
@@ -10,9 +10,12 @@ import { BOT_CUES, checkCue, MAX_HINT, MAX_WORD, salvage } from './cues.js';
 /** Tra quanti colori sceglie ognuno, e quanto devono essere diversi tra loro. */
 const OPTIONS = 4;
 const SPREAD = 0.7;
-/** Quanto pesano in una partita intera gli indizi dati; il resto sono le puntine. */
+/**
+ * Quanto pesano in una partita intera gli indizi dati e le puntine. Insieme superano i 7000 punti degli altri giochi (MAX_POINTS), ma
+ * nessuno fa sempre centro: con 7000 in tutto i giocatori finivano troppo vicini, e il gioco contava la metà degli altri.
+ */
 const GIVING = 2400;
-const GUESSING = MAX_POINTS - GIVING;
+const GUESSING = 6800;
 /** Quanto dura la rivelazione, prima del tempo per guardare il risultato. */
 export const COUNT_MS = 4500;
 /** Da quanti giocatori una partita lunga ha più colori ma un indizio solo. */
@@ -230,9 +233,9 @@ export class Sfumature extends Game {
     const shots = [...Array(this.settings.CUES).keys()];
     const rows = this.players.filter(p => p.id in this.pins).map(({ id }) => ({ id, pins: shots.map(k => this.pins[id][k]) }));
     const rivals = Math.max(rows.length, this.#guessers.length) - 1;
-    /** Metà per la vicinanza e metà per quanti se ne battono; se a cercare è uno solo conta la vicinanza. */
+    /** Metà per la vicinanza, al quadrato per premiare chi è vicino davvero, e metà per quanti se ne battono. Se a cercare è uno solo conta la vicinanza. */
     const gain = (pin, k) => {
-      const near = pin === null ? 0 : closeness(pin, cell);
+      const near = pin === null ? 0 : closeness(pin, cell) ** 2;
       if (!near || !rivals) return tens(this.#stake * near);
       const ahead = rows.filter(row => row.pins[k] !== null && apart(row.pins[k], cell) < apart(pin, cell)).length;
       return tens((this.#stake * (near + (rivals - ahead) / rivals)) / 2);

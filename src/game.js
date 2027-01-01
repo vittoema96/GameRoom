@@ -96,6 +96,8 @@ export class Game {
 
   get players() { return this.#room.players; }
   get rnd() { return this.#room.rnd; }
+  /** L'id dell'host, o null. */
+  get host() { return this.#room.host; }
   /** Un oggetto di dati semplici che resta da una partita all'altra di questo gioco, finché vive la stanza. */
   get memory() { return this.#room.memory; }
   /** I punti fatti da ognuno nei giochi già finiti della serata, per id. */
@@ -153,6 +155,14 @@ export class Game {
   open() {
     this.next = 'START';
     this.enter('INTRO', INTRO_MS);
+  }
+
+  /** Alla fase in corso restano almeno ms. Quanto ne è già passato non cambia, quindi una rivelazione non ricomincia. */
+  extend(ms) {
+    const more = Math.max(0, ms - this.remaining);
+    this.endsAt += more;
+    this.pausedRemaining += more;
+    this.phaseMs += more;
   }
 
   /** Chiude la fase in corso e passa oltre. */

@@ -1,3 +1,4 @@
+import { Alveare } from './alveare/game.js';
 import { Bugiardo } from './bugiardo/game.js';
 import { Cattive } from './cattive/game.js';
 import { Cinquina } from './cinquina/game.js';
@@ -17,4 +18,4 @@ import { Tko } from './tko/game.js';
  * public/games/index.js, con lo stesso nome. La ruota, con closing in INFO, non si sceglie come gli altri: l'host la accende, e chiude
  * la serata.
  */
-export const GAMES = { tko: Tko, piuomeno: PiuOMeno, bugiardo: Bugiardo, impostore: Impostore, falso: Falso, stime: Stime, secondo: Secondo, cattive: Cattive, sperduti: Sperduti, stella: Stella, sfumature: Sfumature, cinquina: Cinquina, ruota: Ruota };
+export const GAMES = { tko: Tko, piuomeno: PiuOMeno, bugiardo: Bugiardo, impostore: Impostore, falso: Falso, stime: Stime, secondo: Secondo, cattive: Cattive, sperduti: Sperduti, stella: Stella, sfumature: Sfumature, cinquina: Cinquina, alveare: Alveare, ruota: Ruota };

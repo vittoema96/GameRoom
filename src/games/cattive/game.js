@@ -1,7 +1,7 @@
 import { GameError } from '../../errors.js';
 import { Game } from '../../game.js';
 import { integer, tidy } from '../../input.js';
-import { MAX_POINTS, tens } from '../../points.js';
+import { tens } from '../../points.js';
 import { shuffle } from '../../random.js';
 import { setting } from '../../settings.js';
 import { CARDS, SENTENCES } from './deck.js';
@@ -16,8 +16,14 @@ export const MAX_SCREENS = 11;
 /** Quanto dura la rivelazione della carta vincente e di chi l'ha giocata, prima del tempo per guardare il resto. */
 export const REVEAL_MS = 5000;
 
+/**
+ * Punti di una partita intera alla carta più votata e all'ultima tra quelle votate. Il massimo è sotto i 7000 degli altri giochi
+ * (MAX_POINTS) perché qui vince sempre uno solo: con 7000 contava più degli altri.
+ */
+const FIRST_POOL = 5600;
+const LAST_POOL = 2400;
 /** Punti di un turno, in una partita di rounds turni: first alla carta più votata, last all'ultima tra quelle votate. */
-export const stakesFor = rounds => ({ first: tens(MAX_POINTS / rounds), last: tens((MAX_POINTS * 6) / 35 / rounds) });
+export const stakesFor = rounds => ({ first: tens(FIRST_POOL / rounds), last: tens(LAST_POOL / rounds) });
 
 /** Punti per ogni numero di voti, da una lista di voti: a pari voti lo stesso posto, in mezzo distanze uguali, zero senza voti. */
 export function pointsFor(votes, { first, last }) {
