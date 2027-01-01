@@ -40,6 +40,9 @@ const ICONS = {
   timer: '<circle cx="12" cy="14" r="7.5"/><path d="M12 14V10M9.5 2.5h5M12 2.5v4"/>',
   hidden: '<path d="M3 12c5-8 13-8 18 0-5 8-13 8-18 0zM4 20L20 4"/>',
   tomato: '<path d="M12 8c-5-3-9 0-9 5a9 8 0 0018 0c0-5-4-8-9-5z"/><path d="M12 8l-4-3M12 8l4-3M12 8V3"/>',
+  tv: '<rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  expand: '<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>',
+  shrink: '<path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
 };
 

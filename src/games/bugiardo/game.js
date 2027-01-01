@@ -31,7 +31,7 @@ const CROWD_VOTE_SECONDS = 45;
  * REVEAL, una volta per ogni bugia che ha ingannato qualcuno (o per un gruppo, se sono tante) e per ultima la verità. Quello che è già svelato resta a vista.
  */
 export class Bugiardo extends Game {
-  static INFO = { name: 'Bugiardo', tagline: 'La verità è la più assurda', minPlayers: 3 };
+  static INFO = { name: 'Bugiardo', tagline: 'La verità è la più assurda', minPlayers: 2 };
   static POOL = FACTS;
 
   static SETTINGS = {
@@ -45,7 +45,6 @@ export class Bugiardo extends Game {
   static PHASES = [['WRITE', 'Bugie'], ['VOTE', 'Scelta'], ['REVEAL', 'Rivelazione'], ['FINAL', 'Classifica']];
   static TOGETHER = ['WRITE', 'VOTE'];
   static SHOWS = ['REVEAL'];
-  static THROWS = ['WRITE', 'VOTE'];
 
   static lengths() { return { short: { ROUNDS: 4 }, medium: { ROUNDS: 6 }, long: { ROUNDS: 9 } }; }
 
@@ -254,6 +253,15 @@ export class Bugiardo extends Game {
       return v;
     }
     return Object.assign(v, this.#revealed(me));
+  }
+
+  screenPhase() {
+    if (this.phase === 'FINAL') return {};
+    const { topic, text, about, spoiler } = this.fact;
+    const v = { round: this.round, rounds: this.settings.ROUNDS, topic, text, about: spoiler ? null : about };
+    if (this.phase === 'VOTE') v.options = this.options.map(o => o.text);
+    // Di nessuno in particolare: niente «la tua bugia» e niente punti personali.
+    return this.phase === 'REVEAL' ? Object.assign(v, this.#revealed({ id: '' })) : v;
   }
 
   /** Tutte le risposte, nell'ordine in cui si sono scelte: di quelle ancora da svelare si vede solo il testo. */

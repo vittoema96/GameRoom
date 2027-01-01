@@ -81,7 +81,7 @@ export class Link {
     this.#heard = Date.now();
     const ws = new WebSocket(`${location.origin.replace('http', 'ws')}/api/socket/${this.#session.room}`);
     this.#ws = ws;
-    ws.onopen = () => this.#send({ t: 'hello', token: this.#session.token, seen: history() });
+    ws.onopen = () => this.#send({ t: 'hello', token: this.#session.token, seen: this.#session.screen ? undefined : history() });
     ws.onmessage = e => this.#receive(JSON.parse(e.data));
     ws.onclose = () => this.#lost();
   }
@@ -109,7 +109,8 @@ export class Link {
     if (Date.now() - this.#heard > LOST_MS) {
       this.#lost();
     } else if (this.#ws.readyState === WebSocket.OPEN) {
-      this.#send({ t: 'ping' });
+      // A uno schermo comune risponde Cloudflare senza svegliare la stanza, che altrimenti resterebbe accesa per lui: vedi LOOK in src/worker.js.
+      this.#send({ t: this.#session.screen ? 'look' : 'ping' });
     }
   }
 

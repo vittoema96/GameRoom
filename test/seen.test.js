@@ -24,7 +24,7 @@ function begin({ room, people }, game) {
 }
 
 test('i giochi a domande dichiarano le loro, e ogni domanda ha un codice suo', () => {
-  assert.deepEqual(Object.keys(POOLS).sort(), ['bugiardo', 'cattive', 'falso', 'impostore', 'piuomeno', 'sperduti', 'stella', 'stime']);
+  assert.deepEqual(Object.keys(POOLS).sort(), ['bugiardo', 'cattive', 'cinquina', 'falso', 'impostore', 'piuomeno', 'stella', 'stime']);
   for (const [game, list] of Object.entries(POOLS)) assert.equal(new Set(codesOf(list)).size, list.length, game);
 });
 

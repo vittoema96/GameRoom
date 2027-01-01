@@ -13,7 +13,7 @@ export const COUNT_MS = 7000;
 
 /** Una Stella. Ogni recensione: GUESS (di che cosa parla? Quattro risposte uguali per tutti) e RESULT. */
 export class Stella extends Game {
-  static INFO = { name: 'Una Stella', tagline: 'Di che cosa si lamentano?', minPlayers: 3 };
+  static INFO = { name: 'Una Stella', tagline: 'Di che cosa si lamentano?', minPlayers: 1 };
   static POOL = REVIEWS;
 
   static SETTINGS = {
@@ -25,7 +25,6 @@ export class Stella extends Game {
   static PHASES = [['GUESS', 'Scelta'], ['RESULT', 'Risultato'], ['FINAL', 'Classifica']];
   static TOGETHER = ['GUESS'];
   static SHOWS = ['RESULT'];
-  static THROWS = ['GUESS'];
 
   static lengths() { return { short: { ROUNDS: 5 }, medium: { ROUNDS: 8 }, long: { ROUNDS: 12 } }; }
 
@@ -117,14 +116,14 @@ export class Stella extends Game {
       return { reviews: this.asked.map(k => REVIEWS[k]).map(({ text, answer, about, url }) => ({ text, answer, about, url })) };
     }
     const { text, stars, about, url } = this.review;
-    const v = { round: this.round, rounds: this.settings.ROUNDS, text, options: this.options, myVote: this.votes[me.id] ?? null };
+    const v = { round: this.round, rounds: this.settings.ROUNDS, text, stars, options: this.options, myVote: this.votes[me.id] ?? null };
     if (this.phase === 'GUESS') return v;
     const right = this.#right;
     const voters = this.options.map((_, k) => this.players.filter(({ id }) => this.votes[id] === k).map(({ id }) => this.nameOf(id)));
     // Le sbagliate cadono dalla meno votata, quella giusta resta per ultima.
     const order = [...voters.keys()].filter(k => k !== right).sort((a, b) => voters[a].length - voters[b].length);
     const missing = this.players.filter(({ id, left }) => !left && !(id in this.votes)).map(({ id }) => this.nameOf(id));
-    return Object.assign(v, { right, order, voters, missing, stars, about, url, gain: v.myVote === right ? this.#stake : 0, ranking: this.ranking() });
+    return Object.assign(v, { right, order, voters, missing, about, url, gain: v.myVote === right ? this.#stake : 0, ranking: this.ranking() });
   }
 
   debugView() {

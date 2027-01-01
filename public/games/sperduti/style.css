@@ -92,6 +92,9 @@
 .spe-star { width: 40px; margin-left: -5px; animation: spe-star .4s cubic-bezier(.2, 1.8, .4, 1) both; }
 .spe-star svg { display: block; }
 .spe-star path { fill: #d9291c; stroke: #3b1d14; stroke-width: 3; stroke-linejoin: round; }
+.spe-far { position: absolute; left: 50%; top: 4px; padding: 3px 8px; border-radius: 8px; font-size: 14px; font-weight: 800; white-space: nowrap; color: var(--paper); background: var(--ink); opacity: 0; transform: translateX(-50%); transition: opacity .3s; }
+.spe-close .spe-far { opacity: 1; transition-delay: .9s; }
+.spe-look { position: absolute; right: 8px; bottom: 8px; box-shadow: 0 0 0 2px var(--ink); }
 .spe-note { min-height: 36px; }
 .spe-list { list-style: none; padding: 0 0 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .spe-row { display: flex; align-items: center; gap: 7px; min-height: 42px; padding: 4px 12px; border: 3px solid transparent; border-radius: 12px; background: var(--paper); animation: spe-pop .3s cubic-bezier(.2, 1.4, .4, 1); }

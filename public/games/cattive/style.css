@@ -67,7 +67,7 @@ button.cat-card { transition: transform .12s, box-shadow .12s; }
 .cat-write small { font-weight: 700; font-variant-numeric: tabular-nums; }
 .cat-write input { color: var(--card-ink); background: var(--card); }
 .cat-write input::placeholder { color: rgb(51 4 15 / .7); }
-.cat-pick footer { position: sticky; bottom: 0; z-index: 2; margin: auto -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); padding: 8px 16px max(12px, env(safe-area-inset-bottom)); background: var(--mat); }
+.cat-pick footer { position: sticky; bottom: var(--throwing, 0px); z-index: 2; margin: auto -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); padding: 8px 16px max(12px, env(safe-area-inset-bottom)); background: var(--mat); }
 
 /* ---------- lettura: niente altro sullo schermo */
 

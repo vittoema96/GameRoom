@@ -1,6 +1,6 @@
 import { GameError } from './errors.js';
 import { integer, string } from './input.js';
-import { BOT_MS, GAP_MS, ITEMS, MAX_THROWS, quietMs, SAFE_MS } from './throws.js';
+import { BOT_MS, ITEMS, MAX_THROWS, RECHARGE_MS, SAFE_MS } from './throws.js';
 
 /** Margine dopo lo zero, per ricevere l'ultima bozza dai telefoni. */
 const GRACE_MS = 1000;
@@ -31,8 +31,8 @@ export class Game {
   static TOGETHER = [];
   /** Fasi in cui non si manda niente: allo zero si passa subito oltre. */
   static SHOWS = [];
-  /** Fasi in cui chi ha finito può lanciare pomodori e reazioni a chi non ha finito: vedi throws.js. */
-  static THROWS = [];
+  /** Fasi in cui uno schermo comune non mostra né quanto manca né chi ha finito, perché aiuterebbe chi sta ancora giocando. */
+  static BLIND = [];
 
   /**
    * Quanto si gioca con ogni durata, in count: { short, medium, long }, ognuna con gli stessi valori di SETTINGS. Cambia la
@@ -137,14 +137,14 @@ export class Game {
     this.phaseMs = ms;
     this.revealMs = revealMs;
     this.beat++;
-    this.botThrowAt = now + BOT_MS;
+    this.botThrowAt = now + BOT_MS[0] + this.rnd.int(BOT_MS[1] - BOT_MS[0]);
     this.endsAt = now + ms;
     this.pausedRemaining = ms;
     this.#drafts.clear();
     for (const p of this.players) {
       const wait = Math.min(1000 + this.rnd.int(3000), Math.trunc(ms / 2));
       // I bot non fanno aspettare chi ha già visto la rivelazione.
-      Object.assign(p.game, { done: false, botAt: now + (revealMs === null ? wait : 0), thrown: 0, thrownAt: null, hitAt: null }, this.freshPhase());
+      Object.assign(p.game, { done: false, botAt: now + (revealMs === null ? wait : 0) }, this.freshPhase());
     }
     this.event(`Fase ${phase}`);
   }
@@ -239,53 +239,49 @@ export class Game {
 
   // ---------------------------------------------------------------- pomodori e reazioni
 
-  /** Quanto manca prima che smettano i lanci, o 0 se adesso non si lancia. */
-  get #throwingMs() {
-    if (!this.#room.throws || !this.constructor.THROWS.includes(this.phase)) return 0;
-    return Math.max(0, this.remaining - quietMs(this.phaseMs));
-  }
+  /** Millesimi da adesso a un istante, o 0 se è passato o non c'è mai stato. */
+  #until(at) { return Math.max(0, (at ?? 0) - this.#room.now); }
 
-  /** Millesimi che restano di un'attesa cominciata a since, o 0. */
-  #left(since, ms) { return since === null ? 0 : Math.max(0, since + ms - this.#room.now); }
+  /** I colpi che p ha da parte. Di ognuno basta sapere quando li avrà di nuovo tutti. */
+  #shots(p) { return MAX_THROWS - Math.ceil(this.#until(p.game.fullAt) / RECHARGE_MS); }
 
-  /** A chi può lanciare p: chi è in linea e ha ancora da fare. */
-  #targets(p) { return this.players.filter(t => t !== p && t.connected && !t.game.done); }
+  /** A chi può lanciare p: chiunque altro sia in linea, che abbia finito o no. */
+  #targets(p) { return this.players.filter(t => t !== p && t.connected); }
+
+  /** Vero se adesso p non deve poter contare i secondi: il telefono non gli mostra i colpi che si ricaricano. */
+  counting() { return false; }
 
   throwAt(p, to, what) {
     if (!ITEMS.includes(what)) throw new GameError('Oggetto sconosciuto', 400);
-    if (!this.#throwingMs) throw new GameError('Troppo tardi per lanciare');
-    if (!p.game.done) throw new GameError('Prima finisci la tua parte');
-    if (p.game.thrown >= MAX_THROWS) throw new GameError('Hai finito i lanci');
-    if (this.#left(p.game.thrownAt, GAP_MS)) throw new GameError('Aspetta un attimo prima di lanciare ancora');
+    if (!this.#room.throws) throw new GameError('In questa stanza i lanci sono spenti');
+    if (this.#shots(p) < 1) throw new GameError('Aspetta che si ricarichi');
     const target = this.#targets(p).find(t => t.id === to);
-    if (!target) throw new GameError('Troppo tardi: ha già finito');
-    if (this.#left(target.game.hitAt, SAFE_MS)) throw new GameError(`${target.name} ne ha appena preso uno`);
+    if (!target) throw new GameError('Non è più in linea');
+    if (this.#until(target.game.safeAt)) throw new GameError(`${target.name} ne ha appena preso uno`);
     const { now } = this.#room;
-    p.game.thrown++;
-    p.game.thrownAt = now;
-    target.game.hitAt = now;
+    p.game.fullAt = Math.max(now, p.game.fullAt ?? 0) + RECHARGE_MS;
+    target.game.safeAt = now + SAFE_MS;
     this.#room.hit(target, p.name, what);
     this.changed();
   }
 
-  /** Un bot che ha finito tira una cosa a caso a una persona. */
+  /** Un bot tira una cosa a caso a una persona. */
   #botThrow() {
-    if (this.botThrowAt === null || this.#room.now < this.botThrowAt || !this.#throwingMs) return;
-    const bot = this.players.find(p => p.bot && p.game.done);
-    const people = bot ? this.#targets(bot).filter(t => !t.bot && !this.#left(t.game.hitAt, SAFE_MS)) : [];
+    if (this.botThrowAt === null || this.#room.now < this.botThrowAt || !this.#room.throws) return;
+    const bot = this.players.find(p => p.bot && this.#shots(p));
+    const people = bot ? this.#targets(bot).filter(t => !t.bot && !this.#until(t.game.safeAt)) : [];
     if (!people.length) return;
     this.botThrowAt = null;
     this.throwAt(bot, people[this.rnd.int(people.length)].id, ITEMS[this.rnd.int(ITEMS.length)]);
   }
 
-  /** Per chi può lanciare: quanti ne ha, quanto deve aspettare, tra quanto si smette e a chi, con quanto manca prima che si possa colpire. */
+  /** Tra quanto avrà tutti i colpi, ogni quanto ne torna uno, e a chi può lanciare con quanto manca prima che si possa colpire. */
   #throwsView(me) {
-    const { done, thrown, thrownAt } = me.game;
-    const endsMs = this.#throwingMs;
-    if (!done || !endsMs) return null;
+    // Da soli non c'è nessuno da disturbare.
+    if (!this.#room.throws || this.players.length < 2) return null;
     return {
-      left: MAX_THROWS - thrown, waitMs: this.#left(thrownAt, GAP_MS), endsMs,
-      targets: this.#targets(me).map(t => ({ id: t.id, name: t.name, safeMs: this.#left(t.game.hitAt, SAFE_MS) })),
+      max: MAX_THROWS, everyMs: RECHARGE_MS, fullMs: this.#until(me.game.fullAt), counting: this.counting(me),
+      targets: this.#targets(me).map(t => ({ id: t.id, name: t.name, safeMs: this.#until(t.game.safeAt) })),
     };
   }
 
@@ -354,6 +350,24 @@ export class Game {
     return this.phase === 'INTRO' ? v : Object.assign(v, this.phaseView(me, withDrafts));
   }
 
+  /**
+   * Ciò che mostra uno schermo comune, che vedono tutti: niente che anche uno solo non debba sapere. Finché un gioco non aggiunge la sua
+   * parte con screenPhase, si vedono nome della fase, tempo e chi manca.
+   */
+  screenView() {
+    const { PHASES, TOGETHER, SHOWS, BLIND } = this.constructor;
+    const v = { phase: this.phase, paused: this.paused, beat: this.beat };
+    if (PAUSES.includes(this.phase)) v.next = this.next;
+    if (this.over) return Object.assign(v, { standings: this.ranking(), stopped: this.stopped }, this.screenPhase());
+    v.blind = BLIND.includes(this.phase);
+    v.shows = SHOWS.includes(this.phase);
+    v.together = TOGETHER.includes(this.phase);
+    // Una fase senza nome fa parte di quella prima.
+    v.label = PHASES.slice(0, PHASES.findIndex(([phase]) => phase === this.phase) + 1).findLast(([, label]) => label)?.[1] ?? null;
+    if (!v.blind) Object.assign(v, { remainingMs: this.remaining, totalMs: this.phaseMs });
+    return this.phase === 'INTRO' ? v : Object.assign(v, this.screenPhase());
+  }
+
   /** La classifica dei giocatori con i nomi, dal primo all'ultimo, o null. */
   ranking() {
     return this.standings()?.map(({ id, points }) => ({ id, name: this.nameOf(id), points })).sort((a, b) => b.points - a.points) ?? null;
@@ -377,6 +391,8 @@ export class Game {
   freshPhase() { return {}; }
   /** Ciò che può vedere un giocatore. withDrafts chiede anche il lavoro in corso, per chi si ricollega. */
   phaseView() { return {}; }
+  /** Quello che uno schermo comune mostra di questa fase, in più: lo vedono tutti, quindi senza segreti e senza risposte ancora in corso. */
+  screenPhase() { return {}; }
   /** Stato di un giocatore visto dagli altri. Come secondo argomento riceve chi guarda, che nelle viste di prova non c'è. */
   playerView(p) { return { done: p.game.done }; }
   /** Vero se il giocatore può sapere qual è la domanda in corso. */

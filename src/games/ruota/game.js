@@ -4,9 +4,12 @@ import { integer } from '../../input.js';
 import { tens } from '../../points.js';
 import { sliceAt, SLICES, SLOTS, TURN } from './wheel.js';
 
-/** Quanto si può puntare al massimo: circa quanto spostano la classifica due giochi. */
-export const MAX_BET = 2000;
 export const MIN_BET = 50;
+/**
+ * Quanto si può puntare al massimo, uguale per tutti: un quarto dei punti di chi è in testa, arrotondato a 50. Così conta allo stesso
+ * modo dopo un gioco o dopo sei, e chi è indietro può rischiare in proporzione di più.
+ */
+export const limitFor = most => Math.max(MIN_BET, Math.round(most / 4 / MIN_BET) * MIN_BET);
 
 const BET_MS = 40_000;
 const PLACE_MS = 30_000;
@@ -28,12 +31,11 @@ export function gain(bet, value, before) {
  * scoprono le puntate e chi gioca mette il segnalino, mentre chi salta guarda. SPIN: un giro solo per tutti.
  */
 export class Ruota extends Game {
-  static INFO = { name: 'O la va o la spacca', tagline: 'Un giro di ruota per ribaltare la serata', minPlayers: 3, closing: true };
+  static INFO = { name: 'O la va o la spacca', tagline: 'Un giro di ruota per ribaltare la serata', minPlayers: 1, closing: true };
 
   static PHASES = [['BET', 'Puntate'], ['PLACE', 'Segnalini'], ['SPIN', 'Ruota'], ['FINAL', 'Fine']];
   static TOGETHER = ['BET', 'PLACE'];
   static SHOWS = ['SPIN'];
-  static THROWS = ['BET', 'PLACE'];
 
   static estimateMs(s, n, quick) { return quick ? 10_000 + 8000 + REVEAL_MS + 5000 : BET_MS + PLACE_MS + REVEAL_MS + LOOK_MS; }
 
@@ -53,7 +55,8 @@ export class Ruota extends Game {
   }
 
   get bettors() { return this.players.filter(p => this.bets[p.id]); }
-  capOf(id) { return Math.min(MAX_BET, this.before[id]); }
+  /** Il massimo per uno: mai più dei punti che ha. */
+  capOf(id) { return Math.min(limitFor(Math.max(...Object.values(this.before))), this.before[id]); }
 
   // ---------------------------------------------------------------- azioni
 

@@ -1,12 +1,11 @@
-import { distance, REVEAL_MS, wrap } from '../../../public/games/sperduti/geo.js';
+import { distance, REVEAL_MS, revealMs, wrap, ZOOM_MS } from '../../../public/games/sperduti/geo.js';
 import { GameError } from '../../errors.js';
 import { Game } from '../../game.js';
 import { integer } from '../../input.js';
 import { MAX_POINTS, tens } from '../../points.js';
 import { setting } from '../../settings.js';
 import { orderPoints } from '../stime/game.js';
-import { PLACES } from './places.js';
-import { plan, search } from './spots.js';
+import { plan, search, spare } from './spots.js';
 
 /** Punti in palio a posto per l'ordine, e altrettanti per la distanza, in una partita di rounds posti. */
 export const stakeFor = rounds => tens(MAX_POINTS / 2 / rounds);
@@ -14,16 +13,14 @@ export const stakeFor = rounds => tens(MAX_POINTS / 2 / rounds);
 /** Punti per la distanza: il 95% a 100 km, il 78% a 500, il 37% a 2000, l'8% a 5000. */
 export const closePoints = (km, stake) => tens(stake * Math.exp(-km / 2000));
 
-/** Dopo tante ricerche andate male, in tutta la partita, si gioca con i posti di riserva. */
+/** Dopo tante richieste andate male, in tutta la partita, si usano quelle di riserva senza più chiedere. */
 const MAX_FAILED = 4;
-/** Dopo tante foto non adatte di fila si passa al posto dopo. */
-const MAX_POOR = 20;
+/** Dopo tante foto non adatte di fila se ne usa una di riserva. */
+const MAX_POOR = 40;
 
 /** Sperduti. Ogni posto: GUESS (tutti si guardano intorno e puntano sulla mappa) e RESULT. */
 export class Sperduti extends Game {
-  static INFO = { name: 'Sperduti', tagline: 'Indovina dove sei finito', minPlayers: 3 };
-  /** I posti di riserva, per quando Google non risponde. Di solito si pescano a caso: vedi spots.js. */
-  static POOL = PLACES;
+  static INFO = { name: 'Sperduti', tagline: 'Indovina dove sei finito', minPlayers: 1 };
 
   static SETTINGS = {
     ROUNDS: setting('Partita', 'Posti', '', 1, 5, 1, 15),
@@ -34,23 +31,22 @@ export class Sperduti extends Game {
   static PHASES = [['GUESS', 'Posto'], ['RESULT', 'Risultato'], ['FINAL', 'Classifica']];
   static TOGETHER = ['GUESS'];
   static SHOWS = ['RESULT'];
-  static THROWS = ['GUESS'];
 
   static lengths() { return { short: { ROUNDS: 3 }, medium: { ROUNDS: 5 }, long: { ROUNDS: 8 } }; }
 
   static QUICK = { GUESS_SECONDS: 40, RESULT_SECONDS: 4 };
 
   static estimateMs(s) {
-    return s.ROUNDS * (1000 * (s.GUESS_SECONDS + s.RESULT_SECONDS) + REVEAL_MS);
+    return s.ROUNDS * (1000 * (s.GUESS_SECONDS + s.RESULT_SECONDS) + REVEAL_MS + ZOOM_MS);
   }
 
   constructor(room, settings) {
     super(room, settings);
     /** Si conta da 1. */
     this.round = 0;
-    /** I paesi della partita, un codice per posto. */
-    this.countries = [];
-    /** I posti trovati, nello stesso ordine: null dove si userà uno di riserva. */
+    /** Le categorie della partita, una per posto. Mai dirle mentre si cerca: sarebbero un indizio. */
+    this.kinds = [];
+    /** I posti trovati, nello stesso ordine: null dove se ne userà uno di riserva. */
     this.found = [];
     this.failed = 0;
     this.poor = 0;
@@ -92,8 +88,9 @@ export class Sperduti extends Game {
   /** Si cerca già durante la presentazione, un posto alla volta. */
   errand() {
     if (this.over || this.failed >= MAX_FAILED || this.found.length >= this.settings.ROUNDS) return null;
-    if (!this.countries.length) this.countries = plan(this.settings.ROUNDS, this.rnd);
-    return async fetch => ({ at: this.found.length, spot: await search(this.countries[this.found.length], this.rnd, fetch) });
+    if (!this.kinds.length) this.kinds = plan(this.settings.ROUNDS, this.rnd);
+    const at = this.found.length;
+    return async fetch => ({ at, spot: await search(this.kinds[at], this.rnd, fetch, this.#used()) });
   }
 
   deliver(result) {
@@ -107,17 +104,22 @@ export class Sperduti extends Game {
     }
   }
 
+  /** I nomi già usciti, da non ripetere. */
+  #used() { return [...this.spots, ...this.found].map(spot => spot?.from); }
+
   // ---------------------------------------------------------------- fasi
 
   start() {
     for (const p of this.players) this.points[p.id] = 0;
+    if (!this.kinds.length) this.kinds = plan(this.settings.ROUNDS, this.rnd);
     this.#nextRound();
   }
 
   advance() {
     if (this.phase === 'GUESS') {
       this.#score();
-      this.enter('RESULT', REVEAL_MS + this.settings.RESULT_SECONDS * 1000, REVEAL_MS);
+      const reveal = revealMs(this.results);
+      this.enter('RESULT', reveal + this.settings.RESULT_SECONDS * 1000, reveal);
     } else if (this.round < this.settings.ROUNDS) this.#nextRound();
     else this.finish();
   }
@@ -125,9 +127,7 @@ export class Sperduti extends Game {
   #nextRound() {
     this.round++;
     while (this.found.length < this.round) this.found.push(null);
-    const spot = this.found[this.round - 1];
-    if (spot) this.shown = null;
-    this.spots.push(spot ?? PLACES[this.pickFresh()]);
+    this.spots.push(this.found[this.round - 1] ?? spare(this.kinds[this.round - 1], this.rnd, this.#used()));
     this.guesses = {};
     this.results = [];
     this.enter('GUESS', this.settings.GUESS_SECONDS * 1000);
@@ -135,10 +135,12 @@ export class Sperduti extends Game {
 
   #score() {
     const stake = stakeFor(this.settings.ROUNDS);
+    // Chi gioca da solo prende dalla distanza tutti i punti del posto.
+    const closeStake = this.players.length > 1 ? stake : 2 * stake;
     const rows = this.players.filter(({ id }) => id in this.guesses).map(({ id }) => ({ id, ...this.guesses[id], km: distance(this.guesses[id], this.spot) }));
     this.results = rows.map(row => {
       const place = rows.filter(other => other.km < row.km).length;
-      return { ...row, place, order: orderPoints(place, this.players.length, stake), close: closePoints(row.km, stake) };
+      return { ...row, place, order: orderPoints(place, this.players.length, stake), close: closePoints(row.km, closeStake) };
     }).sort((a, b) => a.place - b.place);
     for (const { id, order, close } of this.results) this.points[id] += order + close;
     this.event(`Era ${this.spot.city}`);
@@ -152,8 +154,8 @@ export class Sperduti extends Game {
 
   autofill(p) {
     if (this.phase !== 'GUESS') return;
-    // Qualcuno ci va vicino, qualcuno sbaglia continente.
-    const reach = 3 + this.rnd.int(45);
+    // Uno su quattro ci va vicinissimo, gli altri possono anche sbagliare continente.
+    const reach = this.rnd.int(4) ? 3 + this.rnd.int(45) : 0.5;
     this.guesses[p.id] ??= {
       lat: Math.max(-50, Math.min(68, this.spot.lat + (reach * this.rnd.jitter(100)) / 200)), lng: wrap(this.spot.lng + (reach * this.rnd.jitter(100)) / 100),
     };
@@ -167,7 +169,7 @@ export class Sperduti extends Game {
   // ---------------------------------------------------------------- viste
 
   phaseView(me, withDrafts) {
-    if (this.phase === 'FINAL') return { spots: this.spots.map(({ id, ...spot }) => spot) };
+    if (this.phase === 'FINAL') return { spots: this.spots.map(({ id, from, ...spot }) => spot) };
     const { pano = null, lat, lng, see, city, country } = this.spot;
     // Le coordinate servono a Street View, quindi al telefono arrivano: chi sa cercarle può barare. Il nome invece no.
     const v = { round: this.round, rounds: this.settings.ROUNDS, spot: { pano, lat, lng, see } };

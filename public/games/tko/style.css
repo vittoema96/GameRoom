@@ -84,7 +84,7 @@ body:has([data-game=tko][data-phase=MATCH]) { --mat: #ff9d42; --mat-deep: #f2872
 .written li { display: flex; align-items: center; min-height: 48px; padding-left: 14px; border-radius: 10px; background: var(--paper); font: 400 18px/1.25 var(--slogan); text-transform: uppercase; }
 .written span { flex: 1; min-width: 0; padding: 8px 0; overflow-wrap: anywhere; }
 .closed .remove { visibility: hidden; }
-.match footer { position: sticky; bottom: 0; z-index: 1; margin: auto -16px 0; padding: 8px 16px max(12px, env(safe-area-inset-bottom)); background: var(--mat); }
+.match footer { position: sticky; bottom: var(--throwing, 0px); z-index: 1; margin: auto -16px 0; padding: 8px 16px max(12px, env(safe-area-inset-bottom)); background: var(--mat); }
 .match { margin-bottom: calc(-1 * max(12px, env(safe-area-inset-bottom))); }
 
 /* ---------- abbinamento */
@@ -106,7 +106,7 @@ body:has([data-game=tko][data-phase=MATCH]) { --mat: #ff9d42; --mat-deep: #f2872
 
 /* ---------- ring */
 
-#app:has(.ring) { max-width: 560px; height: 100dvh; padding: 0; }
+#app:has(.ring) { max-width: 560px; height: 100dvh; padding: 0 0 var(--throwing, 0px); }
 .ring { gap: 0 !important; }
 .corner { position: relative; flex: 1; min-height: 0; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: 0; color: #fff; overflow: hidden; container-type: size; }
 .corner:active:not(:disabled) { transform: none; }
@@ -249,3 +249,64 @@ body:has([data-game=tko][data-phase=MATCH]) { --mat: #ff9d42; --mat-deep: #f2872
 .bracket > div { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 12px; background: var(--paper); }
 .bracket b { font: 400 22px/1 var(--display); color: var(--red); }
 .bracket .shirt { max-width: 130px; margin: 0 auto; }
+
+/* ---------- lo schermo comune: misure in --u, vedi /tv.css */
+
+.tv #app:has(.ring, .tko-duel) { max-width: none; padding: 0; }
+.tv #app > .tko-duel { position: relative; display: grid; grid-template: minmax(0, 1fr) auto / 1fr 1fr; gap: 0; }
+.tv .corner { padding: calc(90 * var(--u)) calc(30 * var(--u)) calc(24 * var(--u)); background-size: calc(28 * var(--u)) calc(28 * var(--u)), auto; gap: calc(30 * var(--u)); }
+.tv .tko-duel .corner .shirt { width: min(88cqw, 102cqh); }
+.tko-tag { position: absolute; left: 50%; top: 0; z-index: 2; padding: calc(20 * var(--u)) calc(44 * var(--u)) calc(24 * var(--u)); border-radius: 0 0 calc(26 * var(--u)) calc(26 * var(--u)); font-size: calc(44 * var(--u)); color: var(--paper); background: var(--ink); transform: translateX(-50%); white-space: nowrap; }
+.tko-duel .clock { position: absolute; left: 50%; top: 42%; z-index: 2; transform: translate(-50%, -50%); }
+.tko-duel .ropes { display: none; }
+.tko-duel .seconds { width: calc(250 * var(--u)); height: calc(250 * var(--u)); display: grid; place-items: center; border: calc(14 * var(--u)) solid var(--ink); border-radius: 50%; font-size: calc(100 * var(--u)); color: var(--ink); background: var(--mat); }
+.tko-duel .hurry .seconds { color: #b8101a; }
+.tko-duel .tv-foot { grid-column: 1 / -1; margin: 0; padding: calc(26 * var(--u)) calc(56 * var(--u)); color: var(--paper); background: var(--ink); }
+.tko-duel .tv-foot .wait .who { color: var(--paper); }
+.tv .streak { left: calc(44 * var(--u)); top: calc(36 * var(--u)); gap: calc(12 * var(--u)); padding: calc(10 * var(--u)) calc(24 * var(--u)); border-radius: calc(16 * var(--u)); font-size: calc(34 * var(--u)); line-height: 1.2; }
+.tv .corner.red:has(.verdict) .streak { left: calc(44 * var(--u)); right: auto; }
+.tv .corner.blue .streak { left: auto; right: calc(44 * var(--u)); }
+.tv .streak .icon { width: calc(40 * var(--u)); height: calc(40 * var(--u)); }
+
+.tv #app > .ring { display: grid; grid-template: minmax(0, 1fr) auto / 1fr 1fr; }
+.tv .ring .band { order: 1; grid-column: 1 / -1; padding: calc(24 * var(--u)) calc(56 * var(--u)); column-gap: calc(40 * var(--u)); }
+.tv .band h1 { font-size: calc(44 * var(--u)); }
+.tv .band p { font-size: calc(34 * var(--u)); }
+.tv .band .seconds { width: calc(120 * var(--u)); height: calc(120 * var(--u)); font-size: calc(50 * var(--u)); }
+.tv .band .ropes { display: none; }
+.tv .corner:has(.verdict) .shirt { width: min(60cqw, 90cqh); }
+.tv .verdict { font-size: inherit; }
+.tv .verdict b { font-size: calc(120 * var(--u)) !important; }
+.tv .side { gap: calc(20 * var(--u)) !important; }
+.tv .side .names { display: flex !important; flex-wrap: wrap; gap: calc(8 * var(--u)) !important; margin: calc(12 * var(--u)) 0 !important; }
+.tv .side .names li { padding: calc(4 * var(--u)) calc(14 * var(--u)) !important; border-radius: calc(12 * var(--u)); font-size: calc(30 * var(--u)) !important; line-height: 1.25 !important; }
+.tv .side .names:has(li:nth-child(9)) li { padding: calc(2 * var(--u)) calc(9 * var(--u)) !important; font-size: calc(23 * var(--u)) !important; }
+.tv .label { gap: calc(12 * var(--u)) !important; padding: calc(20 * var(--u)) calc(24 * var(--u)) !important; border-radius: calc(8 * var(--u)); }
+.tv .label div { grid-template-columns: calc(38 * var(--u)) minmax(0, 1fr); column-gap: calc(14 * var(--u)); }
+.tv .label .icon { width: calc(38 * var(--u)); height: calc(38 * var(--u)); grid-row: 1 / 3 !important; }
+.tv .label dt { display: block !important; font-size: calc(22 * var(--u)); line-height: 1.2; }
+.tv .label dd { font-size: calc(28 * var(--u)) !important; line-height: 1.3; }
+.tv .label dd .who { padding: 0 calc(12 * var(--u)); border-radius: calc(9 * var(--u)); }
+.tv .stamp { width: calc(330 * var(--u)); height: calc(330 * var(--u)); margin: calc(-165 * var(--u)); }
+.tv .stamp b { max-width: calc(250 * var(--u)); font-size: calc(44 * var(--u)); }
+.tv .stamp.tko b { font-size: calc(72 * var(--u)); }
+
+.tko-halves { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: calc(50 * var(--u)); align-items: center; }
+.tko-halves.alone { grid-template-columns: 1fr; }
+.tv .tko-halves .winners { gap: calc(24 * var(--u)); }
+.tv .tko-prize article { gap: calc(14 * var(--u)); }
+.tv .tko-prize article h2 { font-size: calc(36 * var(--u)) !important; }
+.tv .tko-prize article p { margin: 0; font-size: calc(26 * var(--u)); }
+.tv .tko-prize article h1 { padding: calc(8 * var(--u)) calc(28 * var(--u)) calc(12 * var(--u)); border-width: calc(4 * var(--u)); border-radius: calc(16 * var(--u)); font-size: calc(46 * var(--u)); }
+.tv .winners:not(.double) .champion { width: calc(330 * var(--u)); }
+.tv .winners:not(.double) .label { gap: calc(6 * var(--u)) !important; padding-block: calc(14 * var(--u)) !important; }
+.tv .tko-prize .tko-halves { flex-basis: 0; }
+.tv .double .champion { width: calc(480 * var(--u)); }
+.tv .tko-halves > .ranking, .tv .tko-halves:not(.alone) > .ranking:has(li:nth-child(9)) { width: 100%; }
+.tv .tko-halves h2 { margin-bottom: calc(20 * var(--u)); font-size: calc(44 * var(--u)); }
+.tv .bracket { gap: calc(24 * var(--u)); }
+.tv .bracket > div { padding: calc(16 * var(--u)) calc(30 * var(--u)); border-radius: calc(24 * var(--u)); }
+.tv .bracket b { font-size: calc(50 * var(--u)); }
+.tv .bracket .shirt { max-width: calc(270 * var(--u)); }
+.tv .tko-halves .podiums { gap: calc(20 * var(--u)); }
+.tv .tko-halves .podiums .shirt { width: calc(240 * var(--u)); }

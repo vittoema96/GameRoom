@@ -44,7 +44,7 @@ let shown = '';
 
 /**
  * Il contenuto cambia con la vista: { code, name, game, actions }, dove actions sono le voci sotto agli interruttori,
- * { icon, text, run }. Con null il pulsante sparisce.
+ * { icon, text, run }. remote se la musica esce da uno schermo comune. Con null il pulsante sparisce.
  */
 export function setMenu(next) {
   entries = next;
@@ -55,14 +55,15 @@ export function setMenu(next) {
 }
 
 function fill() {
-  const { code, name, game, actions } = entries;
-  const key = JSON.stringify([code, name, actions.map(a => a.text)]);
+  const { code, name, game, actions, remote } = entries;
+  const key = JSON.stringify([code, name, actions.map(a => a.text), remote]);
   if (key === shown) return;
   shown = key;
   const act = ({ icon: sign, text, run }) => h('button.entry', { type: 'button', onclick: () => { panel.close(); run(); } }, icon(sign), text);
   panel.firstChild.replaceChildren(...[
     h('div.settings-head', {}, h('h2', { id: 'menu-title' }, 'Menu'), h('p', {}, 'Stanza ', h('b', {}, code))),
     soundToggle(), musicToggle(), buzzToggle(),
+    remote ? h('p.hint', {}, 'La musica esce già dallo schermo comune. Se giochi da lontano, riaccendila qui.') : null,
     game ? h('div.menu-rules', {}, h('h3', {}, `Come si gioca a ${name}`), howTo(game)) : null,
     game?.option?.(),
     ...actions.map(act),

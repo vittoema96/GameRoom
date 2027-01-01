@@ -1,12 +1,14 @@
 import { company, icon } from '/art.js';
 import { h } from '/dom.js';
 import { GAMES } from '/games/index.js';
+import { invitation } from '/invite.js';
 import { ask, howTo, showRules } from '/menu.js';
 import { musicButton, setMusic } from '/music.js';
 import { request } from '/net.js';
 import { act, enter, hostName, isHost, number, ranking, readyBar, screen, tint, toast, view, who } from '/room.js';
 import { play } from '/sound.js';
 import { theme } from '/theme.js';
+import { describeTv, joinTv, tvHome, tvSession } from '/tv.js';
 
 /**
  * Ingresso, scelta dei giochi, stanza e classifica totale, con l'identità della Game Room. Dentro un gioco le schermate e
@@ -56,6 +58,7 @@ function describe(v) {
 
 function goHome(message) {
   played = false;
+  document.body.classList.remove('tv');
   setSession(null);
   setMusic(theme);
   app.replaceChildren(homeScreen());
@@ -102,7 +105,18 @@ function homeScreen() {
   return h('form.home', { onsubmit: e => { e.preventDefault(); go('/api/join', { room: code.value }); } }, musicButton(),
     h('div.poster', {}, company(), h('h1.logo', {}, 'Game Room'), h('p.tagline', {}, invited ? `Ti hanno invitato nella stanza ${invited}` : 'Una stanza, tanti giochi')),
     h('label', { for: 'name' }, 'Il tuo nome'), name,
-    invited ? join : [create, h('p.either', {}, 'oppure'), h('label', { for: 'code' }, 'Codice della stanza'), h('div.join', {}, code, join)]);
+    invited ? join : [create, h('p.either', {}, 'oppure'), h('label', { for: 'code' }, 'Codice della stanza'), h('div.join', {}, code, join),
+      h('button.to-tv', { type: 'button', title: 'Da un PC o una TV: la partita in grande, mentre si gioca dai telefoni', onclick: openTv }, icon('tv'), 'Schermo comune')]);
+}
+
+/** Da un PC o una TV: lo schermo grande per tutti, che non è un giocatore. */
+function openTv() {
+  setMusic(theme);
+  app.replaceChildren(tvHome({ back: () => goHome(), connect: watch }));
+}
+
+function watch(screen) {
+  joinTv(screen, { describe: v => describeTv(v, totalScreen), onGone: goHome });
 }
 
 // ------------------------------------------------------------------ lobby
@@ -241,6 +255,10 @@ function totalScreen() {
   };
 }
 
+/** Un gioco per cui si è in troppo pochi si mette in scaletta lo stesso, ma in grigio: per partire bisogna che arrivi qualcuno. */
+const short = game => view.players.length < game.minPlayers;
+const least = game => `Da ${game.minPlayers} giocatori`;
+
 /** Le durate arrivano solo quando si è abbastanza: dipendono da quanti sono in linea. */
 const timed = games => games.every(g => g.estimate !== null);
 const minutes = ms => Math.max(1, Math.round(ms / 60_000));
@@ -288,7 +306,7 @@ function gamesPanel() {
   const lengthPicker = h('div.who-picks.three', { role: 'group', 'aria-labelledby': 'length-title' }, lengths.map(l => l.el));
   const paintLengths = lined => {
     lengthTitle.hidden = lengthPicker.hidden = !isHost();
-    const counted = lined.length ? [...lined, ...ending()] : view.games;
+    const counted = lined.length ? [...lined, ...ending()] : view.games.filter(g => !short(g));
     const custom = counted.some(g => g.resized);
     for (const { length, text, time, el } of lengths) {
       const each = counted.map(g => g.lengths[length]);
@@ -298,7 +316,7 @@ function gamesPanel() {
   };
 
   const throwing = h('button.toggle.throwing', { type: 'button', role: 'switch', onclick: () => act('throws', { on: !view.throws }) }, icon('tomato'),
-    h('span', {}, h('b', {}, 'Pomodori e reazioni'), h('small', {}, 'Chi ha finito può disturbare chi sta ancora giocando')), h('i', { 'aria-hidden': 'true' }));
+    h('span', {}, h('b', {}, 'Pomodori e reazioni'), h('small', {}, 'Durante i giochi ci si disturba a vicenda')), h('i', { 'aria-hidden': 'true' }));
 
   // Scelte e voti cambiano subito sul telefono: più tocchi di fila non devono aspettare il server.
   /** Il finale, se è acceso. */
@@ -383,25 +401,27 @@ function gamesPanel() {
     return [id, { row, grip, order, detail, tools }];
   }));
   const cards = new Map(view.games.map(({ id, name, tagline }) => {
+    const few = h('em.least');
     const voters = h('div.voters');
     const tools = h('div.tools');
     const el = h('li.game', { 'data-skin': id }, h('div.art', {}, GAMES[id].cover()),
-      h('div.about', {}, h('b', {}, name), h('span', {}, tagline), voters), tools,
+      h('div.about', {}, h('b', {}, name), h('span', {}, tagline), few, voters), tools,
       h('button.rules', { type: 'button', 'aria-label': `Come si gioca a ${name}`, 'aria-haspopup': 'dialog', onclick: () => showRules({ id, name }, GAMES[id]) }, icon('help'), 'Come si gioca'));
-    return [id, { el, voters, tools }];
+    return [id, { el, few, voters, tools }];
   }));
 
   const place = (list, elements) => {
     if (elements.length !== list.children.length || elements.some((el, k) => list.children[k] !== el)) list.replaceChildren(...elements);
   };
   const paintRow = (game, k) => {
-    const { grip, order, detail, tools } = rows.get(game.id);
+    const { row, grip, order, detail, tools } = rows.get(game.id);
+    row.classList.toggle('short', short(game));
     grip.hidden = ids.length < 2;
     grip.setAttribute('aria-label', `Sposta ${game.name}, ${k + 1} di ${ids.length}`);
     order.hidden = ids.length < 2;
     order.textContent = String(k + 1);
     const summary = GAMES[game.id].summary?.(valuesOf(game)) ?? game.tagline;
-    detail.textContent = timed([game]) ? `${span(estimates([game]))}\u00a0min, ${summary.toLowerCase()}` : summary;
+    detail.textContent = short(game) ? least(game) : timed([game]) ? `${span(estimates([game]))}\u00a0min, ${summary.toLowerCase()}` : summary;
     tools.replaceChildren(...[settings(game), tool(game, 'close', 'Togli', () => choose(ids.filter(id => id !== game.id)))].filter(Boolean));
   };
   /** I voti di un gioco e il pulsante per votarlo. */
@@ -413,7 +433,10 @@ function gamesPanel() {
       wanted ? [icon('check'), 'Votato'] : 'Vota'), settings(game)].filter(Boolean));
   };
   const paintCard = game => {
-    const { voters, tools } = cards.get(game.id);
+    const { el, few, voters, tools } = cards.get(game.id);
+    el.classList.toggle('short', short(game));
+    few.hidden = !short(game);
+    few.textContent = least(game);
     voters.hidden = !view.voting;
     if (view.voting) paintVotes(game, voters, tools);
     else {
@@ -467,7 +490,7 @@ function gamesPanel() {
         ids = view.playlist.map(g => g.id);
         mine = new Set([...view.games, ...(view.closing ? [view.closing] : [])].filter(g => g.voters.includes(view.me)).map(g => g.id));
       }
-      const key = JSON.stringify([view.games, view.closing, ids, view.playlist, view.host, view.length, view.voting, view.voting && view.players, [...mine]]);
+      const key = JSON.stringify([view.players.length, view.games, view.closing, ids, view.playlist, view.host, view.length, view.voting, view.voting && view.players, [...mine]]);
       if (key === shown || dragging) return;
       shown = key;
       paint();
@@ -612,33 +635,10 @@ function shareButton(url) {
   }, icon('up'), h('span', {}, navigator.share ? 'Manda il link' : 'Copia il link'));
 }
 
-const LOCAL = ['localhost', '127.0.0.1', '[::1]'];
-
-/**
- * "localhost" su un altro telefono sarebbe il telefono stesso: serve l'indirizzo di rete del computer. Se il server non lo sa
- * resta un QR di prova, che vale solo qui.
- */
-async function publicOrigin() {
-  if (!LOCAL.includes(location.hostname)) return location.origin;
-  try { return (await request('GET', '/api/lan')).url ?? location.origin; } catch { return location.origin; }
-}
-
 async function showInvite(box) {
-  const { code } = view;
-  const origin = await publicOrigin();
-  const url = `${origin}/?room=${code}`;
-  const qr = window.qrcode(0, 'M');
-  qr.addData(url);
-  qr.make();
-  const n = qr.getModuleCount();
-  const canvas = h('canvas', { width: n + 8, height: n + 8, role: 'img', 'aria-label': `Codice QR per entrare: ${url}` });
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, n + 8, n + 8);
-  ctx.fillStyle = '#17130f';
-  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) ctx.fillRect(c + 4, r + 4, 1, 1);
-  box.replaceChildren(h('div.qr', {}, canvas), h('p', {}, url.replace(/^https?:\/\//, '')), shareButton(url) ?? '',
-    LOCAL.includes(new URL(origin).hostname) ? h('p.hint', {}, 'Di prova: vale solo su questo computer') : '');
+  const { url, short, local, canvas } = await invitation(view.code);
+  box.replaceChildren(h('div.qr', {}, canvas), h('p', {}, short), shareButton(url) ?? '',
+    local ? h('p.hint', {}, 'Di prova: vale solo su questo computer') : '');
 }
 
 // ------------------------------------------------------------------ avvio
@@ -647,7 +647,9 @@ const invitedTo = params.get('room')?.toUpperCase();
 if (session && invitedTo && invitedTo !== session.room) setSession(null);
 // Su un browser troppo vecchio il messaggio c'è già: vedi check.js.
 if (!window.tooOld) {
-  if (session) connect();
+  if (tvSession()) watch(tvSession());
+  else if (params.has('schermo')) openTv();
+  else if (session) connect();
   else {
     setMusic(theme);
     app.replaceChildren(homeScreen());

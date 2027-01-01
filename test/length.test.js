@@ -49,6 +49,9 @@ test('quanto si gioca, in 5, in 7 e in 10', () => {
     assert.deepEqual(rounds('stella', n), [5, 8, 12]);
     assert.deepEqual(rounds('secondo', n), [3, 5, 8]);
     assert.deepEqual(rounds('cattive', n), [3, 5, 8]);
+    assert.deepEqual(rounds('sfumature', n), [1, 1, 2]);
+    assert.deepEqual(rounds('cinquina', n), [2, 3, 5]);
+    assert.deepEqual(LENGTHS.map(length => GAMES.sfumature.lengths(n)[length].CUES), [1, 2, n === 10 ? 1 : 2]);
     for (const id of ['impostore', 'falso']) {
       assert.deepEqual(rounds(id, n), [1, 1, 2]);
       assert.deepEqual(LENGTHS.map(length => GAMES[id].lengths(n)[length].LAPS), [1, 2, n === 10 ? 1 : 2]);

@@ -348,7 +348,7 @@ test('appena creata la stanza si può entrare, e la lobby dice cosa manca per pa
   room.act(ada, { type: 'voting', on: true });
   assert.equal(problem(), 'Votate almeno un gioco');
   room.act(leo, { type: 'ballot', games: ['trio'] });
-  assert.equal(problem(), 'Servono almeno 3 giocatori, bot compresi');
+  assert.equal(problem(), 'Servono almeno 3 giocatori, bot compresi, per Trio');
   refused(() => room.act(ada, { type: 'start' }));
   room.join('Vi');
   assert.equal(problem(), null);

@@ -5,7 +5,7 @@ Esce una recensione vera e assurda, senza dire che cosa recensisce. Tutti scelgo
 | Fase | Durata | Note |
 |---|---|---|
 | Scelta | 20 s | Si può cambiare idea; finisce prima se hanno scelto tutti |
-| Risultato | 7 s di rivelazione + 10 s | Si vede chi ha scelto cosa, le sbagliate cadono una alla volta e resta quella giusta, con stelle e fonte |
+| Risultato | 7 s di rivelazione + 10 s | Si vede chi ha scelto cosa, le sbagliate cadono una alla volta e resta quella giusta, con la fonte |
 
 Le recensioni sono 5 in una partita corta, 8 in una media e 12 in una lunga; a mano da 3 a 25. L'host cambia numero e durate in lobby.
 
@@ -16,4 +16,4 @@ Le recensioni sono 5 in una partita corta, 8 in una media e 12 in una lunga; a m
   quattro le risposte. Anche il genere grammaticale deve andare bene per tutte. Mai il nome di chi l'ha scritta, né piccole attività private.
 - Il testo non è una traduzione parola per parola: deve suonare bene in italiano, ma marche, luoghi e altri dettagli restano quelli di
   partenza. Solo il nome del soggetto si omette, o diventa [CENSURA] se senza la frase non regge.
-- Le stelle si mostrano solo se la raccolta le dice. Alcune recensioni sono scherzi di chi le ha scritte, ma sono state pubblicate davvero.
+- Le stelle si vedono subito, ma solo se la raccolta le dice: altrimenti non compare niente. Alcune recensioni sono scherzi di chi le ha scritte, ma sono state pubblicate davvero.

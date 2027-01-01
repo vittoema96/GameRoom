@@ -27,12 +27,12 @@ export function closePoints(ms, target, stake) {
   return Math.max(0, Math.min(stake - 10, tens(stake * (1 - far / (target * 1000 * TOO_FAR)))));
 }
 
-/** Punti per l'ordine: tutti al più vicino, a scalare in parti uguali fino a zero per l'ultimo dei players posti. place parte da 0. */
-export const orderPoints = (place, players, stake) => (players > 1 ? tens((stake * (players - 1 - place)) / (players - 1)) : stake);
+/** Punti per l'ordine: tutti al più vicino, a scalare in parti uguali fino a zero per l'ultimo dei players posti. place parte da 0. Da soli non c'è un ordine. */
+export const orderPoints = (place, players, stake) => (players > 1 ? tens((stake * (players - 1 - place)) / (players - 1)) : 0);
 
 /** Al Secondo. Ogni round: PLAY (il cronometro parte, sparisce, e ognuno lo ferma quando crede) e RESULT. */
 export class Secondo extends Game {
-  static INFO = { name: 'Al Secondo', tagline: "Hai l'orologio in testa?", minPlayers: 3 };
+  static INFO = { name: 'Al Secondo', tagline: "Hai l'orologio in testa?", minPlayers: 1 };
 
   static SETTINGS = {
     ROUNDS: setting('Partita', 'Round', '', 1, 5, 3, 20),
@@ -44,6 +44,7 @@ export class Secondo extends Game {
   static PHASES = [['PLAY', 'Cronometro'], ['RESULT', 'Risultato'], ['FINAL', 'Classifica']];
   static TOGETHER = ['PLAY'];
   static SHOWS = ['RESULT'];
+  static BLIND = ['PLAY'];
 
   static lengths() { return { short: { ROUNDS: 3 }, medium: { ROUNDS: 5 }, long: { ROUNDS: 8 } }; }
 
@@ -136,11 +137,13 @@ export class Secondo extends Game {
   #score() {
     const { target } = this;
     const stake = stakeFor(this.settings.ROUNDS);
+    // Chi gioca da solo prende dalla vicinanza tutti i punti del round.
+    const closeStake = this.players.length > 1 ? stake : 2 * stake;
     const rows = this.players.filter(({ id }) => id in this.times)
       .map(({ id }) => ({ id, ms: this.times[id], far: Math.abs(this.times[id] - target * 1000) }));
     this.results = rows.map(({ id, ms, far }) => {
       const place = rows.filter(other => other.far < far).length;
-      return { id, ms, place, order: orderPoints(place, this.players.length, stake), close: closePoints(ms, target, stake) };
+      return { id, ms, place, order: orderPoints(place, this.players.length, stake), close: closePoints(ms, target, closeStake) };
     }).sort((a, b) => a.place - b.place);
     for (const { id, order, close } of this.results) this.points[id] += order + close;
     this.history.push({ target, best: this.results.filter(r => r.place === 0).map(({ id, ms }) => ({ id, ms })) });
@@ -163,6 +166,9 @@ export class Secondo extends Game {
   }
 
   // ---------------------------------------------------------------- viste
+
+  /** Chi non si è ancora fermato non deve avere altri orologi sotto gli occhi. */
+  counting(p) { return this.phase === 'PLAY' && !p.game.done; }
 
   /** Sapere che qualcuno si è già fermato è un indizio: lo vede solo chi si è fermato a sua volta. */
   playerView(p, me) {

@@ -18,8 +18,10 @@ function reveal(id) {
   room.choose(people[0], [id]);
   room.start(people[0]);
   for (let k = 0; k < 500 && room.game.nextMs === null; k++) {
+    const { beat } = room.game;
     room.debug({ type: 'autofill' });
-    if (room.game.nextMs === null) room.debugSkip();
+    // Quando hanno risposto tutti si va avanti da soli: saltando anche la fase dopo non la giocherebbe nessuno.
+    if (room.game.beat === beat) room.debugSkip();
   }
 }
 

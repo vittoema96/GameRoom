@@ -20,13 +20,18 @@ for (const id of Object.keys(GAMES).filter(id => !GAMES[id].INFO.closing)) {
         }
         if (room.game.over) continue;
         if (how === 'host') room.act(ada, { type: 'closeGame', from: 0 });
-        else room.leave(vi);
+        else {
+          // Leo guarda il risultato, quindi esce per ultimo: se basta uno solo il gioco non si ferma mai così.
+          const few = GAMES[id].INFO.minPlayers;
+          if (few === 1) continue;
+          for (const p of [vi, ada].slice(0, 4 - few)) room.leave(p);
+        }
         const view = room.view(leo, true);
         assert.equal(view.phase, 'FINAL');
         assert.equal(view.stopped, how);
         assert.equal(view.standings.length, 3);
         assert.ok(view.standings.every(s => Number.isInteger(s.points) && s.points >= 0));
-        room.lobby(ada);
+        room.lobby(room.players.find(p => p.id === room.host));
         assert.equal(room.view(leo, true).phase, 'LOBBY');
       }
     }

@@ -18,7 +18,10 @@ finché ce ne sono altri. L'host cambia tutto in lobby.
 - Si preme una volta sola, senza ripensarci. Chi non preme non prende punti in quel round.
 - Mentre si gioca non si vede chi si è già fermato, perché sarebbe un indizio. Chi si ferma vede il suo tempo e chi manca. Per lo
   stesso motivo niente sullo schermo si muove a ritmo, la musica tace e chi preme Stop sente solo la vibrazione.
+- Pomodori e reazioni si lanciano anche mentre si conta: distrarsi fa parte del gioco. Chi sta ancora contando però non vede tornare i
+  suoi colpi, che si ricaricano a intervalli regolari e farebbero da orologio.
 - I tempi si contano al centesimo; a pari distanza il posto è lo stesso.
 - Punti per l'ordine: tutti al più vicino, a scalare in parti uguali fino a zero per l'ultimo posto. Punti per la vicinanza: altrettanti
   al centesimo esatto, metà sbagliando del 10% del tempo richiesto, zero dal 20% (`TOO_FAR`). In una partita da 5 round sono 700 e 700.
   Una partita intera arriva sempre al massimo a circa 7000 punti.
+- Da soli non c'è un ordine: tutti i punti vengono dalla vicinanza.

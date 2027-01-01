@@ -1,7 +1,7 @@
 import { company, icon } from '/art.js';
 import { h } from '/dom.js';
 import { ask, setMenu } from '/menu.js';
-import { setMusic } from '/music.js';
+import { hush, setMusic, unhush } from '/music.js';
 import { Link } from '/net.js';
 import { remember } from '/seen.js';
 import { buzz, play } from '/sound.js';
@@ -14,7 +14,7 @@ import { clearHit, offerThrows, takeHit } from '/throws.js';
  */
 
 /** Deve coincidere con PROTOCOL in src/room.js: chi ha aperta la pagina vecchia deve ricaricarla. */
-const PROTOCOL = 34;
+const PROTOCOL = 41;
 const DRAFT_MS = 700;
 const RETRY_MS = 1000;
 const UPDATING_MS = 5000;
@@ -70,6 +70,7 @@ function clear() {
   delete app.dataset.phase;
   delete app.dataset.game;
   setMenu(null);
+  unhush();
   offerThrows(null);
   clearHit();
   setMusic(null);
@@ -192,10 +193,9 @@ function show(next) {
     const moved = screen !== null;
     screen?.close?.();
     screen?.next?.close();
-    clearHit();
     screen = { key, expired: false, ...build() };
     // Dopo ogni rivelazione, in ogni gioco. slot è dove metterlo, se non in fondo.
-    screen.next = 'beat' in next ? nextBar() : null;
+    screen.next = 'nextMs' in next ? nextBar() : null;
     if (screen.next) (screen.slot ?? screen.el).append(screen.next.el);
     app.replaceChildren(screen.el);
     document.getElementById('toast').classList.remove('show');
@@ -208,9 +208,13 @@ function show(next) {
   app.dataset.game = next.game ?? '';
   screen.update?.();
   screen.next?.update();
-  menu(game);
+  // Uno schermo comune ha i suoi pulsanti e decide da sé quando suonare: vedi tv.js.
+  if (!next.screen) {
+    hush(next.speaker);
+    menu(game);
+  }
   offerThrows(next.throwing);
-  game?.sync?.(next);
+  if (!next.screen) game?.sync?.(next);
   if (news) toast(news);
   tickClock();
 }
@@ -228,7 +232,7 @@ function menu(game) {
     text: `Puoi rientrare con il codice ${code} e lo stesso nome${game ? ', finché non parte il gioco successivo' : ''}.${isHost() && view.players.some(p => !p.bot && p.id !== view.me) ? " Il ruolo di host passa a un'altra persona." : ''}`,
     yes: 'Sì, esci', no: 'No, resto qui', run: leave,
   }) };
-  setMenu({ code, name, game, actions: [running && isHost() ? stop : null, out].filter(Boolean) });
+  setMenu({ code, name, game, remote: view.speaker, actions: [running && isHost() ? stop : null, out].filter(Boolean) });
 }
 
 /** Il cartello che attraversa lo schermo quando comincia qualcosa: [titolo, testo]. Non copre i comandi: passa da solo. */
@@ -321,13 +325,14 @@ let lastLeft = 0;
 function warn(left) {
   const before = lastLeft;
   lastLeft = left;
-  // Chi ha già confermato non va disturbato, a meno che la schermata non accetti altro lavoro.
-  if (view.paused || (me().done && !screen.neverDone)) return;
+  // Chi ha già confermato non va disturbato, a meno che la schermata non accetti altro lavoro. Uno schermo comune avvisa finché manca qualcuno.
+  const busy = view.screen ? !view.shows && view.players.some(p => p.connected && !p.done) : !me().done || screen.neverDone;
+  if (view.paused || !busy) return;
   const alert = ALERTS.find(([at]) => before > at && left <= at && before - left < 2);
   if (!alert || (calm() && !(alert[0] >= 1 && alert[0] <= CALM_MS / 1000))) return;
   const [, sound, pulses] = alert;
   play(sound);
-  buzz(pulses);
+  if (!view.screen) buzz(pulses);
 }
 
 /** Il finale comincia un attimo prima, perché il controllo passa ogni 200 ms e deve partire dalla prima nota. */
@@ -426,13 +431,13 @@ export function readyBar(timed = true) {
       button.disabled = !!screen?.expired;
       button.setAttribute('aria-pressed', String(done));
       label.textContent = screen?.expired ? 'Si parte!' : done ? 'Sei pronto ✓' : 'Pronto';
-      status.textContent = !done ? `Si ${phase === 'INTRO' ? 'parte' : 'riparte'} appena siete tutti pronti` : awaited();
+      status.textContent = !done ? view.players.length === 1 ? 'Tocca quando vuoi cominciare' : `Si ${phase === 'INTRO' ? 'parte' : 'riparte'} appena siete tutti pronti` : awaited();
     },
   };
 }
 
 /** Chi manca, tra chi è in linea: coi nomi se sono al massimo due. */
-function awaited() {
+export function awaited() {
   const missing = view.players.filter(p => p.connected && !p.done);
   return missing.length <= 2 ? `Aspettiamo ${new Intl.ListFormat('it').format(missing.map(p => p.name))}` : `Ne mancano ${missing.length}`;
 }
@@ -468,6 +473,7 @@ export const number = n => n.toLocaleString('it-IT', { useGrouping: 'always' });
 /** A che posto sono dopo una domanda, da view.ranking. A pari punti il posto è lo stesso. */
 export function myPlace() {
   const { points } = view.ranking.find(r => r.id === view.me);
+  if (view.ranking.length === 1) return `Hai ${number(points)} punti`;
   return `Sei al ${view.ranking.findIndex(r => r.points === points) + 1}º posto con ${number(points)} punti`;
 }
 
@@ -503,7 +509,7 @@ export function finalScreen(...more) {
   const end = endBar();
   return {
     el: h('section.final', {}, points ? [
-      h('p.title', {}, winners.length > 1 ? 'Vincono a pari punti' : 'Vince la partita'),
+      h('p.title', {}, standings.length === 1 ? 'Partita finita' : winners.length > 1 ? 'Vincono a pari punti' : 'Vince la partita'),
       h('div.podium', {}, winners.map(w => tint(h('h1', {}, w.name), w.name))),
       h('p.nickname', {}, playing.nickname(winners.length > 1)),
     ] : h('p.title', {}, 'Nessuno ha fatto punti'), cutShort(), ranking(standings), more, end.el),

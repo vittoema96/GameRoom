@@ -1,7 +1,7 @@
 import { icon } from '/art.js';
 import { h } from '/dom.js';
 import { duration, perform } from '/score.js';
-import { bus, onSound, toggle } from '/sound.js';
+import { bus, onSound, repaint, toggle } from '/sound.js';
 
 /**
  * La musichetta di sottofondo, una alla volta, accesa su ogni telefono finché non la spegne chi vuole. Nella stessa stanza dieci
@@ -10,6 +10,14 @@ import { bus, onSound, toggle } from '/sound.js';
 const STORE = 'gameroom.music';
 let on = true;
 try { on = localStorage.getItem(STORE) !== '0'; } catch { /* memoria bloccata: accesa */ }
+/**
+ * Vero quando la musica esce già da uno schermo comune: qui parte spenta, o si sentirebbe da dieci casse insieme. Chi gioca da lontano la
+ * riaccende, e vale solo per quella stanza (again), senza toccare la scelta di sempre (on).
+ */
+let hushed = false;
+const AGAIN = 'gameroom.music.again';
+let again = false;
+try { again = sessionStorage.getItem(AGAIN) === '1'; } catch { /* ricaricando si riparte da spenta */ }
 
 const VOLUME = 0.5;
 const FADE = 0.4;
@@ -36,7 +44,32 @@ export function setMusic(score, end = null) {
 /** A ogni novità la scadenza si sposta di qualche millesimo: non è un altro finale. */
 const same = (a, b) => a === b || (a !== null && b !== null && Math.abs(a - b) < 1000);
 
+const playing = () => (hushed ? again : on);
+
+function setAgain(value) {
+  again = value;
+  try { sessionStorage.setItem(AGAIN, value ? '1' : '0'); } catch { /* vale finché la pagina resta aperta */ }
+}
+
+export function hush(value) {
+  if (hushed === value) return;
+  hushed = value;
+  sync();
+  repaint();
+}
+
+/** Uscendo dalla stanza: nella prossima si riparte dalla scelta di sempre. */
+export function unhush() {
+  setAgain(false);
+  hush(false);
+}
+
 function flip() {
+  if (hushed) {
+    setAgain(!again);
+    sync();
+    return;
+  }
   on = !on;
   try { localStorage.setItem(STORE, on ? '1' : '0'); } catch { /* vale finché la pagina resta aperta */ }
   sync();
@@ -44,7 +77,7 @@ function flip() {
 
 /** Porta quello che si sente a quello che si vuole. Si può chiamare sempre: se è già giusto non fa niente. */
 function sync() {
-  const score = on ? wanted : null;
+  const score = playing() ? wanted : null;
   if (current && (current.score !== score || !same(current.end, ending))) stop();
   const audio = bus(!!score);
   if (!score || !audio || current) return;
@@ -82,7 +115,10 @@ function stop() {
 onSound(sync);
 
 const sign = value => (value ? 'music' : 'noMusic');
-export const musicToggle = () => toggle(() => on, value => [sign(value), 'Musica'], flip);
+export const musicToggle = () => toggle(playing, value => [sign(value), 'Musica'], flip);
+
+/** La scelta di sempre, anche se adesso la musica esce da un altro schermo. */
+export const musicOn = () => on;
 
 /** La stessa cosa in un pulsante solo, per l'ingresso, dove il menu non c'è ancora. */
 export function musicButton() {

@@ -7,6 +7,7 @@ import { shareToggle, sync } from './archive.js';
 import { cover } from './cover.js';
 import { finale, music } from './music.js';
 import { shirt } from './shirt.js';
+import { tv } from './tv.js';
 
 /** Le schermate di T-KO. Le regole stanno in src/games/tko. */
 export const tko = {
@@ -31,6 +32,7 @@ export const tko = {
     DRAW: drawScreen, SLOGANS: sloganScreen, MATCH: matchScreen, LOOK: voteScreen, VOTE: voteScreen, RESULT: resultScreen,
     BREAK: breakScreen, FINAL: finalScreen,
   },
+  tv,
 
   /** Il voto si apre sulla stessa schermata in cui si guardano le magliette, senza ridisegnarla. */
   key: v => [v.phase === 'LOOK' ? 'VOTE' : v.phase, v.next, v.gameRound, v.round, v.match?.index, v.match?.stage].join('/'),
@@ -250,19 +252,23 @@ function matchScreen() {
 
 // ------------------------------------------------------------------ ring: voto e risultato
 
-function band(note) {
+export function duelTitle() {
   const { index, total, stage } = view.match;
-  const title = { semifinal: `Semifinale ${index}`, final: 'Finale' }[stage] ?? (index === total ? 'Ultima sfida' : `Sfida ${index} di ${total}`);
-  return h('div.band', {}, h('div', {}, h('h1', {}, title),
+  return { semifinal: `Semifinale ${index}`, final: 'Finale' }[stage] ?? (index === total ? 'Ultima sfida' : `Sfida ${index} di ${total}`);
+}
+
+function band(note) {
+  const { stage } = view.match;
+  return h('div.band', {}, h('div', {}, h('h1', {}, duelTitle()),
     h('p', {}, stage ? 'Le migliori dei due round' : view.gameRounds > 1 ? `Round ${view.gameRound} di ${view.gameRounds}` : 'Chi vince resta')), clock(), note);
 }
 
 const inARow = n => (n === 1 ? '1 vittoria' : `${n} vittorie di fila`);
 
 /** Chi è in carica porta sul ring il numero di vittorie di fila. */
-const streakTag = n => (n ? h('p.streak', {}, icon('crown'), inARow(n)) : null);
+export const streakTag = n => (n ? h('p.streak', {}, icon('crown'), inARow(n)) : null);
 
-const CORNERS = [['red', 'rosso'], ['blue', 'blu']];
+export const CORNERS = [['red', 'rosso'], ['blue', 'blu']];
 
 /** I credits come l'etichetta cucita dentro la maglietta. */
 function label(s) {
@@ -299,7 +305,7 @@ function voteScreen() {
 }
 
 /** I votanti uno alla volta, una pausa prima dell'ultimo, poi il verdetto e gli autori. Chi rientra a metà riprende da dove sono gli altri. */
-function resultScreen() {
+export function resultScreen() {
   const m = view.match;
   const elapsed = view.totalMs - view.remainingMs;
   const lastAt = Math.max(0, m.ballots.length - 1) * m.revealMs;
@@ -358,14 +364,14 @@ function resultScreen() {
 
 // ------------------------------------------------------------------ finale
 
-const card = (s, title, detail) => h('article', {}, h('h2', {}, title), h('p', {}, detail), tint(h('h1', {}, s.maker), s.maker),
+export const card = (s, title, detail) => h('article', {}, h('h2', {}, title), h('p', {}, detail), tint(h('h1', {}, s.maker), s.maker),
   h('div.champion', {}, shirt(view.code, s)), label(s));
 
 /** Con la doppietta la vincitrice è una sola. */
-const single = r => r.ranking[0].id === r.streak;
+export const single = r => r.ranking[0].id === r.streak;
 
 /** I due titoli di un round: l'ultima rimasta sul ring e la serie più lunga. Se coincidono è una doppietta. */
-function winners({ ranking, streak }) {
+export function winners({ ranking, streak }) {
   const last = ranking[0];
   const longest = ranking.find(s => s.id === streak);
   return last === longest
@@ -374,7 +380,7 @@ function winners({ ranking, streak }) {
 }
 
 /** Le vincitrici dei round quando sopra c'è già la campionessa: più piccole, una riga per round. */
-const roundWinners = results => results.map(r => {
+export const roundWinners = results => results.map(r => {
   const [last] = r.ranking;
   const longest = r.ranking.find(s => s.id === r.streak);
   const small = (s, title) => h('figure', {}, h('b', {}, title), shirt(view.code, s), h('figcaption', {}, who(s.maker)));
@@ -390,10 +396,10 @@ function beaten(results) {
 }
 
 // Solo chi arriva dall'ultimo incontro vede l'annuncio: chi ricarica trova già i vincitori.
-const fresh = () => (screen?.key.includes('RESULT') ? '.fresh' : '');
+export const fresh = () => (screen?.key.includes('RESULT') ? '.fresh' : '');
 
 /** Le due semifinali, dalla coppia di magliette che si affrontano. */
-const bracket = pairs => h('div.bracket', {}, pairs.map(([a, b]) => h('div', {}, shirt(view.code, a), h('b', {}, 'VS'), shirt(view.code, b))));
+export const bracket = pairs => h('div.bracket', {}, pairs.map(([a, b]) => h('div', {}, shirt(view.code, a), h('b', {}, 'VS'), shirt(view.code, b))));
 
 /** Fine di un round: dopo c'è il prossimo, o la finale tra i premiati di tutti e due. */
 function podiumScreen() {

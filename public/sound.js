@@ -49,6 +49,10 @@ export function bus(needed) {
   return audio && { context: audio, music: background };
 }
 
+/** Vero da quando il browser ha dato il permesso di suonare, cioè dal primo tocco. */
+export const unlocked = () => audio !== null;
+export const soundsOn = () => on;
+
 /** run a ogni tocco: è il momento in cui il browser lascia partire l'audio. */
 export const onSound = run => listeners.push(run);
 
@@ -148,7 +152,7 @@ function remember(store, value) {
 
 const buttons = new Set();
 
-function repaint() {
+export function repaint() {
   for (const b of buttons) if (b.isConnected) b.paint(); else buttons.delete(b);
 }
 

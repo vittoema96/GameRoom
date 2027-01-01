@@ -3,6 +3,7 @@ import { act, confirmBar, draftSaver, finalScreen, header, me, number, progress,
 import { buzz, play } from '/sound.js';
 import { cover } from './cover.js';
 import { finale, music } from './music.js';
+import { tv } from './tv.js';
 
 /** Le schermate di Bugiardo. Le regole stanno in src/games/bugiardo. */
 export const bugiardo = {
@@ -19,6 +20,8 @@ export const bugiardo = {
 
   screens: { WRITE: writeScreen, VOTE: voteScreen, REVEAL: revealScreen, FINAL: factsScreen },
 
+  tv,
+
   key: v => [v.phase, v.round].join('/'),
 
   announce: v => ({
@@ -29,10 +32,10 @@ export const bugiardo = {
   summary: ({ ROUNDS }) => (ROUNDS === 1 ? '1 frase' : `${ROUNDS} frasi`),
 };
 
-const title = () => `Frase ${view.round} di ${view.rounds}`;
+export const title = () => `Frase ${view.round} di ${view.rounds}`;
 
 /** La frase, con lo spazio vuoto riempito da fill(testo). */
-function sentence() {
+export function sentence() {
   const [before, after] = view.text.split('___');
   const gap = h('span.bug-gap');
   const source = h('small.bug-source', { hidden: !view.about }, view.about ?? '');
@@ -139,8 +142,8 @@ function voteScreen() {
 // ------------------------------------------------------------------ rivelazione
 
 /** Una risposta si illumina, poi si vede chi l'ha scelta e infine che cos'era. Chi rientra a metà riprende da dove sono gli altri. */
-const VOTERS_MS = 1000;
-const VERDICT_MS = 2600;
+export const VOTERS_MS = 1000;
+export const VERDICT_MS = 2600;
 const SETTLE_MS = [150, 800];
 
 /** La lista resta quella tra cui si è scelto: quello che si svela rimane scritto sulla sua riga. */

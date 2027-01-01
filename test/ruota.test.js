@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { facing, LANDED_MS, turned } from '../public/games/ruota/spin.js';
 import { GameError } from '../src/errors.js';
-import { gain, MAX_BET, REVEAL_MS } from '../src/games/ruota/game.js';
+import { gain, limitFor, REVEAL_MS } from '../src/games/ruota/game.js';
 import { sliceAt, SLICES, SLOTS, TURN } from '../src/games/ruota/wheel.js';
 import { Room } from '../src/room.js';
 import { seeded } from './seeded.js';
@@ -132,14 +132,24 @@ test('senza punti da rischiare la ruota si salta', () => {
   assert.ok(view().closing.on, 'resta accesa per la serata dopo');
 });
 
-test('puntate: al massimo 2000 e mai più di quello che si ha, segrete, e ci si ripensa', () => {
-  wheel();
-  assert.deepEqual(view().totals.map(t => [t.name, t.points]), [['Vi', 5000], ['Ada', 3000], ['Leo', 1370]]);
-  assert.deepEqual([view(ada).cap, view(leo).cap], [MAX_BET, 1370]);
-  for (const points of [MAX_BET + 1, -100, 10, NaN]) refused(() => act(ada, 'bet', { points }));
-  refused(() => act(leo, 'bet', { points: 1371 }));
-  act(leo, 'bet', { points: 1370 });
-  assert.ok(!JSON.stringify({ ...view(ada), totals: null }).includes('1370'), 'gli altri non la vedono');
+test('il massimo è un quarto dei punti di chi è in testa, arrotondato a 50, e puntarlo conviene in media a tutti', () => {
+  assert.deepEqual([4000, 12_000, 24_000, 4850, 150, 10].map(limitFor), [1000, 3000, 6000, 1200, 50, 50]);
+  for (const most of [1000, 4850, 12_000, 40_000]) {
+    for (const mine of [most, most / 2, most / 5]) {
+      const bet = Math.min(limitFor(most), mine);
+      assert.ok(SLICES.reduce((sum, s) => sum + gain(bet, s.value, mine), 0) > 0, `${mine} su ${most}`);
+    }
+  }
+});
+
+test('puntate: mai più del massimo né di quello che si ha, segrete, e ci si ripensa', () => {
+  wheel([3000, 870, 5000]);
+  assert.deepEqual(view().totals.map(t => [t.name, t.points]), [['Vi', 5000], ['Ada', 3000], ['Leo', 870]]);
+  assert.deepEqual([view(ada).cap, view(leo).cap, view(vi).cap], [1250, 870, 1250]);
+  for (const points of [1251, -100, 10, NaN]) refused(() => act(ada, 'bet', { points }));
+  refused(() => act(leo, 'bet', { points: 871 }));
+  act(leo, 'bet', { points: 870 });
+  assert.ok(!JSON.stringify({ ...view(ada), totals: null }).includes('870'), 'gli altri non la vedono');
   act(leo, 'rethink');
   assert.equal(view(leo).bet, null);
   act(leo, 'bet', { points: 500 });
@@ -204,7 +214,7 @@ test('chi non mette il segnalino lo ha a caso, e chi ha 0 punti guarda', () => {
   assert.equal(view(leo).cap, 0);
   refused(() => act(leo, 'bet', { points: 50 }));
   act(ada, 'bet', { points: 100 });
-  act(vi, 'bet', { points: 2000 });
+  act(vi, 'bet', { points: 1250 });
   assert.equal(view().phase, 'PLACE');
   pass(31_200);
   assert.equal(new Set(view().results.map(r => r.slot)).size, 2);
@@ -224,10 +234,13 @@ test('chiusa prima del giro non cambia niente, a giro partito i punti valgono', 
   assert.equal(view().rows.find(r => r.name === 'Ada').points, 3500);
 });
 
-test('se si resta in pochi durante la ruota si chiude la serata', () => {
+test('chi esce durante la ruota non la ferma: gira anche per uno solo', () => {
   wheel();
   room.leave(vi);
-  assert.equal(view().phase, 'LOBBY');
+  room.leave(leo);
+  assert.equal(view().phase, 'BET');
+  act(ada, 'bet', { points: 1000 });
+  assert.equal(view().phase, 'PLACE');
 });
 
 test('tante serate coi bot, salvate e riaperte a ogni passo: totali giusti, mai sotto zero', () => {

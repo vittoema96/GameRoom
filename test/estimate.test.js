@@ -11,7 +11,7 @@ test('le durate si vedono solo quando si è abbastanza, e seguono chi è in line
   const host = room.join('Ada');
   const times = () => room.view(host, false).games.flatMap(g => [g.estimate, ...Object.values(g.lengths)]);
   const game = id => room.view(host, false).games.find(g => g.id === id);
-  assert.ok(times().every(ms => ms === null), 'da soli non si gioca');
+  for (const { id, minPlayers, estimate } of room.view(host, false).games) assert.equal(estimate === null, minPlayers > 1, id);
   room.addBots(host, 3);
   room.choose(host, ['tko']);
   const four = game('tko').estimate.max;
@@ -29,7 +29,7 @@ test('le durate si vedono solo quando si è abbastanza, e seguono chi è in line
   assert.equal(game('tko').estimate.max, five);
   for (const p of room.players.filter(p => p.bot).slice(1)) room.remove(host, p.id);
   room.remove(host, room.players.find(p => p.bot).id);
-  assert.ok(times().every(ms => ms === null), 'in due non si gioca');
+  for (const { id, minPlayers, estimate } of room.view(host, false).games) assert.equal(estimate === null, minPlayers > 2, id);
 });
 
 test('la durata minima lascia il tempo di fare le cose, e gli slogan durano sempre tutto il loro tempo', () => {

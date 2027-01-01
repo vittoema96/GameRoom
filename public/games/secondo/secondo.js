@@ -157,6 +157,8 @@ function playScreen() {
 /** Il cronometro riparte e ognuno compare quando si era fermato, con la riga del tempo giusto in mezzo; poi si riordina dal più vicino. */
 function resultScreen() {
   const { target, results, missing } = view;
+  // Da soli non c'è un ordine: i punti sono solo per la vicinanza.
+  const split = results[0]?.order > 0;
   const goal = target * 1000;
   const endAt = performance.now() + view.remainingMs;
   const past = () => view.totalMs - (endAt - performance.now());
@@ -181,8 +183,8 @@ function resultScreen() {
     display.classList.add('landed');
     const mine = results.find(r => r.mine);
     note.replaceChildren(score(mine ? mine.order + mine.close : 0, { none: mine ? 'Niente punti' : 'Non ti sei fermato' }));
-    list.replaceChildren(h('li.sec-legend', { hidden: !results.length }, 'Punti: posto + vicinanza'),
-      ...results.map(r => row(r, h('span.sec-points', {}, h('strong', {}, `+${number(r.order + r.close)}`), h('small', {}, `${number(r.order)} + ${number(r.close)}`)))),
+    list.replaceChildren(h('li.sec-legend', { hidden: !split }, 'Punti: posto + vicinanza'),
+      ...results.map(r => row(r, h('span.sec-points', {}, h('strong', {}, `+${number(r.order + r.close)}`), split ? h('small', {}, `${number(r.order)} + ${number(r.close)}`) : null))),
       ...(missing.length ? [h('li.sec-missing', {}, 'Senza stop: ', missing.map(who))] : []));
     list.classList.add('ranked');
   };

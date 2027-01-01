@@ -76,9 +76,8 @@ test('le scommesse impossibili sono bloccate', () => {
   assert.deepEqual(view(others()[0]).blocked, [2]);
 });
 
-test('servono almeno 3 giocatori, bot compresi', () => {
-  room.remove(people[0], people[3].id);
-  room.remove(people[0], people[2].id);
+test('servono almeno 2 giocatori, bot compresi', () => {
+  for (const p of people.slice(1)) room.remove(people[0], p.id);
   refused(begin);
   room.addBots(people[0], 1);
   begin();

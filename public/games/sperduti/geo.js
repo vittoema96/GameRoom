@@ -2,6 +2,16 @@
 
 /** Quanto dura la rivelazione sulla mappa: le puntine, il posto vero, le linee. Poi escono i punti. */
 export const REVEAL_MS = 6500;
+/** Quanto dura in più se qualcuno è andato vicino, e la mappa si stringe lì. */
+export const ZOOM_MS = 3500;
+
+/** Entro quanti chilometri si è andati abbastanza vicini da meritare lo zoom. */
+const CLOSE_KM = 200;
+
+/** Chi si vede nello zoom: i più vicini, dal primo. Chi è molto più lontano del primo resta fuori, se no il primo finirebbe sopra al posto. */
+export const closest = results => results.filter(({ km }) => km <= Math.min(CLOSE_KM, Math.max(5, 4 * results[0].km)));
+/** Quanto dura la rivelazione di questi risultati, in ordine di distanza. */
+export const revealMs = results => REVEAL_MS + (closest(results).length ? ZOOM_MS : 0);
 
 const RAD = Math.PI / 180;
 const EARTH_KM = 6371;

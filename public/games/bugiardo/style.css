@@ -111,3 +111,50 @@
   .bug-write input { min-height: 48px; }
   .bug-option { min-height: 44px; }
 }
+
+/* ---------- lo schermo comune: misure in --u, vedi /tv.css */
+
+.tv .bug-tv { flex: 1; min-height: 0; gap: calc(24 * var(--u)); }
+.tv .bug-card { flex: none; padding: calc(22 * var(--u)) calc(48 * var(--u)) calc(28 * var(--u)); border-radius: calc(32 * var(--u)); text-align: center; }
+.tv .bug-card small { font-size: calc(30 * var(--u)); }
+.tv .bug-card p { margin-top: 0; font-size: calc(56 * var(--u)); line-height: 1.28; text-wrap: balance; }
+.tv .bug-card .bug-source { margin-top: calc(8 * var(--u)); font-size: calc(26 * var(--u)); }
+.tv .bug-gap { padding: 0 calc(18 * var(--u)) calc(3 * var(--u)); border-radius: calc(14 * var(--u)); }
+.tv .bug-gap.empty { width: calc(260 * var(--u)); border-width: calc(5 * var(--u)); }
+.tv .bug-tv-write .bug-card { padding: calc(50 * var(--u)) calc(70 * var(--u)) calc(60 * var(--u)); }
+.tv .bug-tv-write .bug-card p { font-size: calc(80 * var(--u)); }
+.bug-tv-stage { flex: 1 0 auto; display: grid; align-content: center; gap: calc(36 * var(--u)); }
+.bug-tv-say { flex: none; min-height: 1.3em; text-align: center; font: 400 calc(44 * var(--u))/1.3 var(--display); }
+.bug-tv-options { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: calc(18 * var(--u)); padding: 0; list-style: none; }
+.bug-tv-options li { min-width: 0; min-height: 0; display: flex; align-items: center; padding: 0 calc(32 * var(--u)); border-radius: calc(24 * var(--u)); font-size: calc(46 * var(--u)); font-weight: 800; line-height: 1.12; text-transform: uppercase; overflow-wrap: anywhere; color: var(--paper); background: var(--ink); }
+.bug-tv-options.many { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bug-tv-options.many li { font-size: calc(36 * var(--u)); padding: 0 calc(24 * var(--u)); }
+.bug-tv-options.crowd { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(12 * var(--u)); }
+.bug-tv-options.crowd li { font-size: calc(26 * var(--u)); padding: 0 calc(18 * var(--u)); border-radius: calc(16 * var(--u)); }
+.bug-tv-answer { min-width: 0; padding: calc(26 * var(--u)) calc(44 * var(--u)) calc(32 * var(--u)); border-radius: calc(32 * var(--u)); background: var(--paper); font-size: calc(38 * var(--u)); display: grid; gap: calc(18 * var(--u)); }
+.bug-tv-answer header { display: flex; align-items: baseline; justify-content: space-between; gap: calc(24 * var(--u)); padding: 0; }
+.bug-tv-answer header b { min-width: 0; font-size: calc(68 * var(--u)); font-weight: 800; line-height: 1.1; text-transform: uppercase; overflow-wrap: anywhere; }
+.bug-tv-answer small { flex: none; font: 400 calc(52 * var(--u))/1 var(--display); }
+.bug-tv-answer > div { min-height: 1.6em; display: flex; align-items: center; justify-content: space-between; gap: calc(24 * var(--u)); }
+.bug-tv-answer p { display: flex; flex-wrap: wrap; align-items: center; gap: calc(10 * var(--u)) calc(14 * var(--u)); font-weight: 700; }
+.bug-tv-answer i { font-style: normal; }
+.bug-tv-answer strong { flex: none; font: 400 calc(58 * var(--u))/1 var(--display); }
+.bug-tv-answer.true { color: var(--paper); background: var(--blue); }
+.bug-tv-answer.false { color: var(--paper); background: var(--red); }
+.bug-tv-answer .bug-tv-source { font-size: calc(28 * var(--u)); font-weight: 600; }
+.bug-tv-stage.together { grid-template-columns: 1fr 1fr; gap: calc(14 * var(--u)); }
+.together .bug-tv-answer { padding: calc(14 * var(--u)) calc(24 * var(--u)); gap: calc(6 * var(--u)); border-radius: calc(20 * var(--u)); font-size: calc(26 * var(--u)); }
+.together .bug-tv-answer header b { font-size: calc(32 * var(--u)); }
+.together .bug-tv-answer :is(small, strong) { font-size: calc(30 * var(--u)); }
+.bug-tv-stage.together.many { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(10 * var(--u)); }
+.together.many .bug-tv-answer { padding: calc(12 * var(--u)) calc(20 * var(--u)); gap: calc(5 * var(--u)); font-size: calc(26 * var(--u)); }
+.together.many .bug-tv-answer header b { font-size: calc(29 * var(--u)); }
+.together.many .bug-tv-answer :is(small, strong) { font-size: calc(28 * var(--u)); }
+.bug-tv-reveal:has(.together.many) .bug-tv-chips { display: none; }
+.bug-tv-chips { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: calc(12 * var(--u)); padding: 0; list-style: none; }
+.bug-tv-chips li { padding: calc(8 * var(--u)) calc(22 * var(--u)); border-radius: calc(14 * var(--u)); font-size: calc(30 * var(--u)); font-weight: 800; text-transform: uppercase; color: var(--paper); background: var(--ink); transition: background .2s; }
+.bug-tv-chips.crowd { gap: calc(8 * var(--u)); }
+.bug-tv-chips.crowd li { padding: calc(4 * var(--u)) calc(14 * var(--u)); font-size: calc(22 * var(--u)); }
+.bug-tv-chips .lit { box-shadow: 0 0 0 calc(6 * var(--u)) var(--skin); }
+.bug-tv-chips .true { background: var(--blue); }
+.bug-tv-chips .false { background: var(--red); }

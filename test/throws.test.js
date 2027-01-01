@@ -4,7 +4,7 @@ import { EFFECTS } from '../public/effects.js';
 import { GameError } from '../src/errors.js';
 import { GAMES } from '../src/games/index.js';
 import { Room } from '../src/room.js';
-import { BOT_MS, GAP_MS, ITEMS, MAX_THROWS, SAFE_MS } from '../src/throws.js';
+import { BOT_MS, ITEMS, MAX_THROWS, RECHARGE_MS, SAFE_MS } from '../src/throws.js';
 import { seeded } from './seeded.js';
 
 let now;
@@ -49,59 +49,60 @@ test('ogni oggetto ha il suo effetto, sempre semitrasparente', () => {
   for (const e of EFFECTS) assert.ok(e.alpha <= 0.8 && e.line && e.name, e.id);
 });
 
-test('lancia solo chi ha finito, a chi non ha finito', () => {
-  assert.equal(throws(ada), undefined);
-  refused(() => hurl(ada, leo), /finisci/);
-  finish(ada);
+test('si lancia a chiunque altro, prima e dopo aver finito', () => {
   assert.deepEqual(throws(ada).targets.map(t => t.name), ['Leo', 'Vi', 'Teo']);
   hurl(ada, leo, 'uovo');
   assert.deepEqual(room.takeHits(), [{ to: leo.id, from: 'Ada', what: 'uovo' }]);
   assert.deepEqual(room.takeHits(), []);
   finish(vi);
-  assert.deepEqual(throws(ada).targets.map(t => t.name), ['Leo', 'Teo']);
-  pass(GAP_MS);
-  refused(() => hurl(ada, vi), /ha già finito/);
-  refused(() => hurl(ada, ada), /ha già finito/);
-  refused(() => hurl(ada, leo, 'incudine'));
+  finish(ada);
+  assert.deepEqual(throws(ada).targets.map(t => t.name), ['Leo', 'Vi', 'Teo']);
+  hurl(ada, vi);
+  refused(() => hurl(ada, ada), /in linea/);
+  refused(() => hurl(ada, people[3], 'incudine'));
   refused(() => room.act(ada, { type: 'throw', to: 7, what: 'uovo' }));
 });
 
-test('pochi lanci, con una pausa, e chi è appena stato colpito è al sicuro', () => {
-  finish(ada);
-  finish(vi);
-  hurl(ada, leo);
-  assert.equal(throws(ada).left, MAX_THROWS - 1);
-  assert.equal(throws(ada).waitMs, GAP_MS);
-  assert.equal(throws(vi).targets[0].safeMs, SAFE_MS);
-  refused(() => hurl(ada, people[3]), /Aspetta/);
-  refused(() => hurl(vi, leo), /appena preso/);
-  hurl(vi, people[3]);
-  pass(SAFE_MS);
+test('tre colpi da parte, che tornano uno alla volta', () => {
+  assert.equal(throws(ada).fullMs, 0);
+  for (const p of people.slice(1)) hurl(ada, p);
+  assert.equal(throws(ada).fullMs, MAX_THROWS * RECHARGE_MS);
+  pass(RECHARGE_MS - 200);
+  refused(() => hurl(ada, leo), /ricarichi/);
+  pass(200);
   hurl(ada, leo);
   pass(SAFE_MS);
-  hurl(ada, leo);
-  assert.equal(throws(ada).left, 0);
+  refused(() => hurl(ada, leo), /ricarichi/);
+  // Dopo una lunga attesa sono di nuovo tre, non di più.
+  room.debug({ type: 'time', ms: 60_000 });
+  pass(RECHARGE_MS * 5);
+  for (const p of people.slice(1)) hurl(ada, p);
+  refused(() => hurl(leo, vi), /appena preso/);
   pass(SAFE_MS);
-  refused(() => hurl(ada, leo), /finito i lanci/);
-  // Ripensarci non ridà i lanci.
-  room.act(ada, { type: 'guess', round: 1, value: 6, done: false });
-  finish(ada);
-  assert.equal(throws(ada).left, 0);
+  refused(() => hurl(ada, leo), /ricarichi/);
 });
 
-test('alla fase dopo i lanci tornano, negli ultimi secondi no', () => {
-  finish(ada);
+test('chi è appena stato colpito è al sicuro per tutti', () => {
   hurl(ada, leo);
-  pass(room.game.remaining - 9000);
-  assert.equal(throws(ada), undefined);
-  refused(() => hurl(ada, people[3]), /Troppo tardi/);
+  assert.equal(throws(vi).targets.find(t => t.id === leo.id).safeMs, SAFE_MS);
+  refused(() => hurl(vi, leo), /appena preso/);
+  pass(SAFE_MS);
+  hurl(vi, leo);
+});
+
+test('i colpi e chi è al sicuro non cambiano da una fase all\'altra, e al gioco dopo si riparte', () => {
+  hurl(ada, leo);
   room.debugSkip();
   assert.equal(room.game.phase, 'RESULT');
-  refused(() => hurl(ada, leo), /Troppo tardi/);
-  room.debugSkip();
-  room.act(ada, { type: 'guess', round: 2, value: 5, done: true });
-  assert.equal(throws(ada).left, MAX_THROWS);
-  assert.equal(throws(ada).waitMs, 0);
+  assert.equal(throws(ada).fullMs, RECHARGE_MS);
+  refused(() => hurl(vi, leo), /appena preso/);
+  room.act(ada, { type: 'closeGame', from: 0 });
+  assert.equal(room.game.phase, 'FINAL');
+  hurl(ada, vi);
+  room.act(ada, { type: 'lobby' });
+  refused(() => hurl(ada, people[3]));
+  play('tko', 'DRAW');
+  assert.equal(throws(ada).fullMs, 0);
 });
 
 test('chi ha perso la connessione non è un bersaglio', () => {
@@ -128,62 +129,55 @@ test("l'host può spegnerli in lobby, e all'inizio sono accesi", () => {
   refused(() => hurl(ada, leo));
 });
 
-const PLACES = {
-  tko: ['DRAW', 'MATCH', 'VOTE'], bugiardo: ['WRITE', 'VOTE'], cattive: ['PICK', 'VOTE'], piuomeno: ['PICK', 'GUESS'], stime: ['GUESS'],
-  impostore: ['TURN', 'VOTE'], falso: ['TURN', 'VOTE'], secondo: [], sperduti: ['GUESS'], stella: ['GUESS'], ruota: ['BET', 'PLACE'],
-};
-
-test('si lancia solo nelle fasi giuste di ogni gioco', () => {
-  assert.deepEqual(Object.keys(PLACES).sort(), Object.keys(GAMES).sort());
-  for (const [id, phases] of Object.entries(PLACES)) {
-    assert.deepEqual(GAMES[id].THROWS, phases, id);
-    for (const phase of phases) assert.ok(GAMES[id].TOGETHER.includes(phase) || (id === 'piuomeno' && phase === 'PICK'), `${id} ${phase}`);
-  }
-});
-
-for (const id of ['impostore', 'falso']) {
-  test(`${id}: nel turno il bersaglio è solo chi gioca, e lancia anche chi è eliminato`, () => {
-    open('Ada', 'Leo', 'Vi', 'Teo', 'Bea');
-    play(id, 'TURN');
-    const busy = people.find(p => p.id === room.game.turn);
-    const free = people.find(p => p !== busy);
-    assert.deepEqual(throws(free).targets.map(t => t.id), [busy.id]);
-    assert.equal(throws(busy), undefined);
-    hurl(free, busy);
-    room.debugJump('VOTE');
-    room.game.out.push(free.id);
-    free.game.done = true;
-    assert.equal(throws(free).left, MAX_THROWS);
+for (const id of Object.keys(GAMES).filter(key => !GAMES[key].INFO.closing)) {
+  test(`${id}: si lancia dalla presentazione alla classifica`, () => {
+    open('Ada', 'Leo', 'Vi', 'Teo');
+    room.choose(ada, [id]);
+    room.act(ada, { type: 'start' });
+    const seen = new Set();
+    // Qui contano le fasi, non la ricarica.
+    const rested = () => people.forEach(p => Object.assign(p.game, { fullAt: 0, safeAt: 0 }));
+    for (let k = 0; k < 400 && !room.game.over; k++) {
+      rested();
+      seen.add(room.game.phase);
+      hurl(people[k % 4], people[(k + 1) % 4]);
+      assert.equal(room.takeHits().length, 1);
+      room.debugSkip();
+    }
+    assert.ok(room.game.over);
+    rested();
+    hurl(people[2], people[0]);
+    assert.ok(seen.has('INTRO') && seen.size > 1, [...seen].join());
   });
 }
 
-test('Più o Meno: mentre uno sceglie gli altri possono tirargli qualcosa', () => {
+test('Al Secondo: chi conta non vede tornare i colpi', () => {
   open('Ada', 'Leo', 'Vi');
-  play('piuomeno', 'PICK');
-  const picker = people.find(p => p.id === room.game.picker);
-  const other = people.find(p => p !== picker);
-  hurl(other, picker);
-  assert.equal(room.takeHits()[0].to, picker.id);
+  play('secondo', 'PLAY');
+  assert.equal(throws(ada).counting, true);
+  ada.game.done = true;
+  assert.equal(throws(ada).counting, false);
+  assert.equal(throws(leo).counting, true);
+  room.debugSkip();
+  assert.equal(throws(leo).counting, false);
 });
 
 test('un bot tira una cosa sola a fase, a una persona', () => {
   open('Ada');
   room.addBots(ada, 3);
   play('stime', 'GUESS');
-  pass(BOT_MS - 400);
+  pass(BOT_MS[0] - 400);
   assert.deepEqual(room.takeHits(), []);
-  pass(SAFE_MS * 2);
+  pass(BOT_MS[1] + SAFE_MS * 2);
   const hits = room.takeHits();
   assert.equal(hits.length, 1);
   assert.equal(hits[0].to, ada.id);
-  finish(ada);
 });
 
 test('un bot colpito non riceve niente, ma conta come colpito', () => {
   open('Ada');
   room.addBots(ada, 2);
   play('tko', 'DRAW');
-  ada.game.done = true;
   const bot = room.players[1];
   hurl(ada, bot);
   assert.deepEqual(room.takeHits(), []);

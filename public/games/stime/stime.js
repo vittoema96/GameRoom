@@ -151,6 +151,8 @@ function gauge(results, answer) {
 /** La lancetta corre, esita su qualcuno e oscilla fino alla risposta; poi la lista si riordina dalla stima più vicina, con i punti. */
 function resultScreen() {
   const { answer, results, missing, unit } = view;
+  // Da soli non c'è un ordine: i punti sono solo per la vicinanza.
+  const split = results[0]?.order > 0;
   const endAt = performance.now() + view.remainingMs;
   const past = () => view.totalMs - (endAt - performance.now());
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -172,8 +174,8 @@ function resultScreen() {
     const gain = mine ? mine.order + mine.close : 0;
     note.replaceChildren(score(gain, { none: mine ? 'Niente punti' : 'Non hai risposto' }));
     list.classList.add('ranked');
-    list.replaceChildren(h('li.sti-legend', { hidden: !results.length }, 'Punti: posto + vicinanza'), ...results.map(r => {
-      const el = row(r, h('i', {}, `${r.place + 1}º`), h('span.sti-points', {}, h('strong', {}, `+${number(r.order + r.close)}`), h('small', {}, `${number(r.order)} + ${number(r.close)}`)));
+    list.replaceChildren(h('li.sti-legend', { hidden: !split }, 'Punti: posto + vicinanza'), ...results.map(r => {
+      const el = row(r, h('i', {}, `${r.place + 1}º`), h('span.sti-points', {}, h('strong', {}, `+${number(r.order + r.close)}`), split ? h('small', {}, `${number(r.order)} + ${number(r.close)}`) : null));
       if (r.place === 0) el.classList.add('best');
       return el;
     }), ...(missing.length ? [h('li.sti-missing', {}, 'Senza stima: ', missing.map(who))] : []),

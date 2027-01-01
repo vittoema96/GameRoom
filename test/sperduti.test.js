@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { arc, distance, near, REVEAL_MS, wrap } from '../public/games/sperduti/geo.js';
+import { arc, closest, distance, near, REVEAL_MS, revealMs, wrap, ZOOM_MS } from '../public/games/sperduti/geo.js';
 import { GameError } from '../src/errors.js';
 import { closePoints, stakeFor } from '../src/games/sperduti/game.js';
-import { PLACES } from '../src/games/sperduti/places.js';
-import { plan, read, somewhere } from '../src/games/sperduti/spots.js';
-import { TOWNS } from '../src/games/sperduti/towns.js';
+import { SPARE } from '../src/games/sperduti/spare.js';
+import { plan, read, somewhere, spare } from '../src/games/sperduti/spots.js';
+import { MONUMENTS, ZONES } from '../src/games/sperduti/zones.js';
 import { Room } from '../src/room.js';
 import { seeded } from './seeded.js';
 
@@ -20,7 +20,7 @@ beforeEach(() => {
   room.choose(people[0], ['sperduti']);
 });
 
-const NAPOLI = PLACES.find(p => p.city === 'Napoli');
+const NAPOLI = { pano: 'x'.repeat(22), lat: 40.85, lng: 14.268, see: 0, city: 'Napoli', country: 'Italia' };
 const ROMA = { lat: 41.9, lng: 12.5 };
 const refused = run => assert.throws(run, GameError);
 const view = p => room.view(p, false);
@@ -78,6 +78,22 @@ test('ordine e distanza si sommano, dal più vicino', () => {
   assert.deepEqual([v.spot.city, v.spot.country], ['Napoli', 'Italia']);
 });
 
+test('lo zoom finale mostra i più vicini, se sono andati abbastanza vicini', () => {
+  const shown = (...kms) => closest(kms.map(km => ({ km }))).map(r => r.km);
+  assert.deepEqual(shown(), []);
+  assert.deepEqual(shown(201, 300), []);
+  assert.deepEqual(shown(150, 190, 250), [150, 190]);
+  assert.deepEqual(shown(0.1, 3, 40), [0.1, 3]);
+  assert.deepEqual(shown(20, 20, 80, 90), [20, 20, 80]);
+  assert.equal(revealMs([{ km: 900 }]), REVEAL_MS);
+  begin();
+  guessAll([{ lat: 40.849, lng: 14.256 }, ROMA, ROMA, ROMA]);
+  pass(REVEAL_MS + ZOOM_MS + 11_000);
+  assert.equal(phase(), 'RESULT');
+  pass(1400);
+  assert.equal(phase(), 'GUESS');
+});
+
 test('a pari distanza il posto è lo stesso', () => {
   begin();
   guessAll([ROMA, ROMA, { lat: 0, lng: 0 }, { lat: 0, lng: 0 }]);
@@ -130,7 +146,8 @@ test('mentre si cerca nessuno vede il nome del posto o dove puntano gli altri', 
 
 test('in venti con i bot si arriva da soli alla classifica, senza ripetere un posto', () => {
   room.addBots(people[0], 16);
-  begin();
+  room.start(people[0]);
+  room.debugSkip();
   for (const p of people.slice(1)) room.leave(p);
   for (let k = 0; k < 100 && phase() !== 'FINAL'; k++) pass(10_000, [people[0]]);
   assert.equal(phase(), 'FINAL');
@@ -153,20 +170,16 @@ test('la partita salvata riparte uguale a ogni passo', () => {
   }
 });
 
-test('ogni posto è completo e lontano dagli altri', () => {
-  assert.ok(PLACES.length >= 40);
-  for (const p of PLACES) assert.ok(p.city && p.country && Math.abs(p.lat) < 70 && Math.abs(p.lng) <= 180 && p.see >= 0 && p.see < 360, p.city);
-  for (const [k, a] of PLACES.entries()) for (const b of PLACES.slice(k + 1)) assert.ok(distance(a, b) > 100, `${a.city} ${b.city}`);
-});
-
 // ------------------------------------------------------------------ posti a caso
 
 const PANO = 'S-YjHfNdpaYsjCTwHJNglQ';
 /** Una risposta di Google, ridotta a quello che si legge. */
-const photo = ({ pano = PANO, lat = 37.8, lng = -122.4, see = 261.4, code = 'US', height = 8192, near = 30, lines = ['1626 Vallejo St', 'San Francisco, California'] } = {}) => [[0], [
+const photo = ({ pano = PANO, lat = 37.8, lng = -122.4, see = 261.4, code = 'US', height = 8192, near = 20, lines = ['San Francisco, California'], painted, street, floor, source = 'launch' } = {}) => [[0], [
   [1], [2, pano], [2, 2, [height, height * 2]], [null, null, lines.map(text => [text, 'it'])], [],
-  [[[1], [[null, null, lat, lng], [0], [see, 90, 0], null, code], null, [Array(near).fill([])]]],
+  [[[1], [[null, null, lat, lng], [0], [see, 90, 0], floor && ['1', 0, [floor]], code], null, [Array(near).fill([[2, 'x'], null, null, street])], ...Array(8), painted]], [3, 2, 1, null, null, [null, null, source]],
 ]];
+/** Da dove parte una ricerca, ridotto a quello che serve per leggere la risposta. */
+const from = (kind, rest = {}) => ({ kind, name: 'Posto', code: 'US', ...rest });
 const NOTHING = [[5, 'generic', 'Search returned no images.']];
 const answering = answer => async () => ({ ok: true, json: async () => (typeof answer === 'function' ? answer() : answer) });
 /** Come il server: una ricerca alla volta, finché il gioco ne chiede. */
@@ -176,58 +189,96 @@ async function searchAll(fetch, limit = 200) {
   return calls;
 }
 
-test('i paesi di una partita sono tutti diversi, e un continente non esce due volte di fila', () => {
-  const continent = code => Object.keys(TOWNS).find(c => code in TOWNS[c]);
-  const seen = new Set();
-  for (let seed = 0; seed < 200; seed++) {
-    const codes = plan(15, seeded(seed));
-    assert.equal(new Set(codes).size, 15);
-    codes.forEach((code, k) => assert.ok(!k || continent(code) !== continent(codes[k - 1])));
-    codes.forEach(code => seen.add(code));
-  }
-  assert.ok(seen.size > 80, `solo ${seen.size} paesi`);
-});
-
-test('ogni centro abitato è scritto bene, e il punto resta lì vicino', () => {
-  for (const countries of Object.values(TOWNS)) for (const [code, { weight, towns }] of Object.entries(countries)) {
-    assert.ok(weight > 0 && towns.split(';').every(row => /^[^|]+\|-?[\d.]+\|-?[\d.]+\|\d+$/.test(row)), code);
-  }
+test('ogni cinque posti ci sono una città, un monumento e due cittadine, e la natura al massimo una volta', () => {
+  const extra = new Set();
+  const first = new Set();
   for (let seed = 0; seed < 100; seed++) {
-    const { town, ...at } = somewhere('IT', seeded(seed));
-    const [, lat, lng] = TOWNS.Europa.IT.towns.split(';').map(r => r.split('|')).find(([name]) => name === town);
-    assert.ok(distance(at, { lat: Number(lat), lng: Number(lng) }) <= 3.01, town);
+    const kinds = plan(15, seeded(seed));
+    assert.equal(kinds.length, 15);
+    for (let k = 0; k < 15; k += 5) {
+      const five = kinds.slice(k, k + 5).sort();
+      for (const kind of ['cittadine', 'cittadine', 'citta', 'monumenti']) five.splice(five.indexOf(kind), 1);
+      assert.equal(five.length, 1);
+      extra.add(five[0]);
+    }
+    first.add(kinds[0]);
+  }
+  assert.deepEqual([...extra].sort(), ['natura', 'nord', 'quartieri']);
+  assert.equal(first.size, 6);
+});
+
+test('zone, monumenti e foto di riserva sono scritti bene', () => {
+  const lines = text => text.trim().split('\n');
+  for (const [kind, text] of Object.entries(ZONES)) {
+    assert.ok(lines(text).length > 50, kind);
+    for (const row of lines(text)) assert.match(row, /^[^|]+\|([A-Z]{2})?\|-?[\d.]+\|-?[\d.]+\|([!-#%-[\]-_a-{}~]{2}){2,}$/);
+  }
+  for (const row of lines(MONUMENTS)) assert.match(row, /^[^|]+\|[A-Z]{2}\|-?[\d.]+\|-?[\d.]+$/);
+  assert.deepEqual(Object.keys(SPARE).sort(), ['monumenti', ...Object.keys(ZONES)].sort());
+  for (const text of Object.values(SPARE)) for (const row of lines(text)) assert.match(row, /^[^|]+\|[A-Z]{2}\|(-?[\d.]+,-?[\d.]+,\d{1,3},[\w-]{22}(;|$))+$/);
+});
+
+test('si cerca in un punto a caso vicino al posto scelto, e un nome non si ripete', () => {
+  for (const [kind, text] of Object.entries({ ...ZONES, monumenti: MONUMENTS })) {
+    const centers = text.trim().split('\n').map(row => row.split('|')).map(([name, , lat, lng]) => ({ name, lat: Number(lat), lng: Number(lng) }));
+    const points = new Set();
+    for (let seed = 0; seed < 40; seed++) {
+      const { name, at } = somewhere(kind, seeded(seed));
+      assert.ok(centers.some(c => c.name === name && distance(c, at) < (kind === 'monumenti' ? 0.36 : 2.6)), `${kind} ${name}`);
+      points.add(`${at.lat} ${at.lng}`);
+      assert.notEqual(somewhere(kind, seeded(seed), [name]).name, name);
+      assert.notEqual(spare(kind, seeded(seed), [spare(kind, seeded(seed)).from]).from, spare(kind, seeded(seed)).from);
+    }
+    assert.ok(points.size > 35, kind);
   }
 });
 
-test('di una foto si leggono posto e comune; interni, strade isolate, foto sfocate e altri paesi si scartano', () => {
-  assert.deepEqual(read(photo(), 'US', 'x'), { pano: PANO, lat: 37.8, lng: -122.4, see: 261, city: 'San Francisco', country: 'Stati Uniti' });
-  assert.equal(read(photo({ lines: ['San Francisco'] }), 'US', 'Oakland').city, 'Oakland', 'una riga sola può essere una via');
-  assert.equal(read(photo({ lines: ['x', 'מזכרת בתיה'] }), 'US', 'Oakland').city, 'Oakland', 'un nome che non si sa leggere');
-  for (const bad of [{ code: 'CA' }, { code: undefined, height: 1664 }, { height: 1664 }, { near: 10 }, { pano: 'x!y' }, { lat: null }]) assert.equal(read(photo(bad), 'US', 'x'), null, JSON.stringify(bad));
-  for (const odd of [NOTHING, null, {}, [[0]], [[0], []]]) assert.equal(read(odd, 'US', 'x'), null);
+test('di una foto si leggono posto e paese; interni, foto sfocate e altri paesi si scartano', () => {
+  assert.deepEqual(read(photo(), from('cittadine')), { pano: PANO, lat: 37.8, lng: -122.4, see: 261, city: 'San Francisco', country: 'Stati Uniti', from: 'Posto' });
+  for (const bad of [{ code: 'CA' }, { height: 1664 }, { near: 3 }, { pano: 'x!y' }, { lat: null }, { floor: 'Second Floor' }, { source: 'innerspace' }]) assert.equal(read(photo(bad), from('cittadine')), null, JSON.stringify(bad));
+  for (const odd of [NOTHING, null, {}, [[0]], [[0], []]]) assert.equal(read(odd, from('cittadine')), null);
+});
+
+test('si scartano le foto col nome di una via sull’asfalto, lì o un passo più in là', () => {
+  assert.equal(read(photo({ painted: [[]] }), from('citta')), null);
+  assert.equal(read(photo({ street: [['Vallejo St', 'en']] }), from('citta')), null);
+  assert.ok(read(photo(), from('citta')));
+});
+
+test('le foto fatte a piedi non dicono il paese: vale quello del posto, ma non vicino a un confine', () => {
+  assert.equal(read(photo({ code: null }), from('natura', { code: '' })), null);
+  assert.equal(read(photo({ code: 'CA' }), from('natura', { code: '' })).country, 'Canada');
+  assert.equal(read(photo({ code: null, lines: [] }), from('natura', { name: 'Yosemite' })).city, 'Yosemite');
+});
+
+test('il nome rivelato dice il posto', () => {
+  const city = (kind, name, lines) => read(photo({ lines }), from(kind, { name })).city;
+  assert.equal(city('natura', 'Monte Shasta', ['Weed, California']), 'Monte Shasta, Weed');
+  assert.equal(city('quartieri', 'Compton, Los Angeles', ['Compton, California']), 'Compton, Los Angeles');
+  assert.equal(city('cittadine', 'Oakland', ['מזכרת בתיה']), 'Oakland');
 });
 
 test('i posti trovati durante la presentazione si giocano, senza svelare niente', async () => {
   room.start(people[0]);
   let k = 0;
   // Una risposta sì e una no: dove non c'è niente si riprova.
-  const calls = await searchAll(answering(() => (++k % 2 ? NOTHING : photo({ code: room.game.countries[room.game.found.length] }))));
-  assert.equal(calls, 10);
+  const calls = await searchAll(answering(() => (++k % 2 ? NOTHING : photo({ code: null, lines: [] }))));
+  assert.ok(calls >= 10 && calls < 60, `${calls}`);
   room.debugSkip();
   const v = room.view(people[0], true);
   assert.deepEqual(v.spot, { pano: PANO, lat: 37.8, lng: -122.4, see: 261 });
-  assert.ok(!('seen' in v) && !/San Francisco/.test(JSON.stringify(v)));
+  assert.ok(!('seen' in v) && !JSON.stringify(v).includes(room.game.spot.city));
   room.debug({ type: 'jump', phase: 'FINAL' });
   assert.equal(view(people[0]).spots.length, 5);
   assert.equal(room.game.errand(), null);
 });
 
-test('se Google non risponde, o cambia, si gioca con i posti di riserva', async () => {
+test('se Google non risponde, o cambia, si gioca con le foto di riserva', async () => {
   for (const fetch of [async () => { throw new Error('giù'); }, async () => ({ ok: false, status: 403 }), answering({ error: 1 })]) {
     room.start(people[0]);
     assert.equal(await searchAll(fetch), 4);
     room.debugSkip();
-    assert.ok(PLACES.includes(room.game.spot));
+    assert.ok(room.game.spot.pano && room.game.spot.city);
     room.debug({ type: 'jump', phase: 'FINAL' });
     room.act(people[0], { type: 'lobby' });
     room.choose(people[0], ['sperduti']);

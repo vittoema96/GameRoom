@@ -209,6 +209,125 @@ paracadute|altezza|lancio aereo cadere vuoto
 sottomarino|marina|periscopio mare siluro profondo
 astronauta|missione|luna tuta razzo spazio
 dinosauro|museo|estinto fossile giurassico meteorite
+pizza|cartone|margherita forno mozzarella napoli
+gelato|estate|cono gusti crema coppetta
+caffè|pausa|tazzina espresso bar sveglio
+popcorn|buio|mais scoppiare film salato
+banana|merenda|gialla scimmia buccia scivolare
+uovo|colazione|tuorlo guscio gallina sodo
+fagioli|legumi|aria scoreggia messicano chili
+anguria|frigo|semi rossa fetta estate
+arancino|rosticceria|riso sicilia fritto ragù
+cannolo|vassoio|ricotta siciliano cialda canditi
+cotoletta|padella|impanata milanese fritta limone
+patatine|sacchetto|salate fritte ketchup croccanti
+ostrica|ristorante|perla limone viscida afrodisiaca
+cetriolo|insalata|verde lungo occhi cocomero
+cimitero|silenzio|tombe fiori lapidi croce
+aeroporto|attesa|gate decollo valigie controlli
+supermercato|fila|carrello cassa scaffali offerte
+chiesa|silenzio|campane altare messa navata
+zoo|domenica|gabbie animali bambini scimmie
+stadio|folla|curva cori partita tifosi
+soffitta|polvere|scatoloni ragnatele tetto vecchio
+luna park|luci|giostre zucchero ruota montagne
+metropolitana|folla|sotterranea fermata linea binario
+sala parto|urla|spingere neonato ostetrica contrazioni
+benzinaio|strada|pieno pompa gasolio macchina
+castello|collina|torre fossato re ponte
+balcone|palazzo|fioriere ringhiera giulietta affacciarsi
+ombrello|borsa|pioggia aprire bagnato dimenticato
+specchio|corridoio|riflesso rompere sfortuna guardarsi
+telecomando|salotto|pulsanti canale pile litigare
+chiavi|tasca|serratura perse mazzo porta
+candela|cena|cera fiamma torta stoppino
+cuscino|camera|testa piume federa dormire
+sveglia|mattina|suonare rimandare lunedì presto
+ventilatore|estate|pale aria girare caldo
+scopa|ripostiglio|strega spazzare manico pavimento
+ciabatte|casa|comode piedi pantofole mamma
+bilancia|bagno|peso dieta chili salirci
+phon|bagno|capelli aria caldo asciugare
+cravatta|ufficio|nodo collo elegante camicia
+zaino|spalle|scuola libri montagna tasche
+maiale|campagna|prosciutto fango rosa grugnito
+camaleonte|foresta|colori lingua mimetizzarsi lucertola
+cavallo|campagna|sella galoppo criniera nitrito
+topo|cantina|formaggio trappola coda squittire
+serpente|erba|veleno strisciare squame mela
+cicogna|tetto|bambini becco nido consegna
+riccio|giardino|spine palla notte autunno
+tartaruga|lentezza|guscio lattuga longeva testuggine
+cammello|viaggio|gobbe deserto sete beduino
+coniglio|prato|carota orecchie pasqua saltare
+gorilla|foresta|petto banane peloso forte
+gallo|campagna|alba cresta cantare pollaio
+vigile|strada|multa fischietto traffico paletta
+prete|paese|messa tonaca parrocchia confessare
+ex fidanzato|messaggio|gelosia passato rimpianto lasciarsi
+spogliarellista|festa|palo ballare addio mance
+vicino di casa|pianerottolo|rumore zucchero trapano origliare
+pompiere|divisa|fuoco sirena scala idrante
+politico|televisione|promesse voti poltrona elezioni
+ginecologo|appuntamento|visita gambe donna speculum
+cameriere|sera|vassoio ordinazione mancia tavoli
+babysitter|sera|bambini ninna genitori paga
+cupido|amore|freccia ali arco alato
+hacker|notte|computer codici password cappuccio
+becchino|mestiere|bara pala fossa cimitero
+barista|bancone|cocktail shaker espresso aperitivo
+sosia|somiglianza|gemello famoso uguale identico
+notaio|ufficio|firma rogito eredità testamento
+primo bacio|ricordo|labbra emozione lingua adolescenza
+colloquio di lavoro|ansia|curriculum domande assunto difetti
+trasloco|fatica|scatoloni furgone casa mobili
+dieta|lunedì|insalata dimagrire fame sgarro
+divorzio|litigio|avvocati alimenti separati custodia
+addio al nubilato|amiche|sposa spogliarello velo damigelle
+multa|sorpresa|vigile parcheggio tergicristallo velocità
+singhiozzo|fastidio|spavento respiro hic acqua
+scoreggia|imbarazzo|puzza silenziosa rumore cane
+figuraccia|imbarazzo|rossore gaffe sprofondare vergogna
+febbre|letto|termometro fronte brividi tachipirina
+tradimento|segreto|amante corna bugia messaggi
+insonnia|notte|pecore occhi letto camomilla
+blackout|buio|corrente candele luce contatore
+diarrea|corsa|bagno pancia liquida limone
+pisolino|pomeriggio|divano copertina riposo siesta
+battesimo|famiglia|acqua neonato padrino bomboniere
+orgasmo|letto|finto urlo piacere culmine
+kamasutra|libro|posizioni indiano flessibile acrobazie
+manette|metallo|polsi polizia arresto letto
+viagra|farmacia|blu pillola nonno erezione
+spogliarello|spettacolo|musica vestiti palo sensuale
+spiaggia nudista|estate|nudi asciugamano abbronzatura integrale
+massaggio|relax|olio schiena mani lettino
+succhiotto|collo|viola labbra sciarpa livido
+viaggio di nozze|felicità|sposi maldive coppia luna
+idromassaggio|relax|bolle vasca getti jacuzzi
+vibratore|cassetto|pile piacere donna coniglietto
+film porno|internet|idraulico nudi cronologia gemiti
+strip poker|serata|carte vestiti perdere nudi
+amante|segreto|armadio nascondersi moglie corna
+giarrettiera|gamba|sposa pizzo calze lancio
+videogioco|divano|joystick livello console salvare
+pesca|pazienza|canna amo lago verme
+karate|palestra|cintura kimono mossa nera
+golf|prato|buca mazza pallina ricchi
+nascondino|cortile|contare tana cercare nascondersi
+poker|tavolo|bluff carte fiches assi
+surf|estate|onda tavola squalo california
+fantacalcio|amici|asta voti formazione bonus
+puzzle|pazienza|pezzi incastro mancante mille
+bowling|serata|birilli strike palla scarpe
+bicicletta|strada|pedali sella casco ruote
+uncinetto|nonna|lana filo centrino maglia
+tennis|campo|racchetta rete battuta set
+freccette|pub|bersaglio centro lanciare punte
+sudoku|ombrellone|numeri caselle nove griglia
+trampolino|piscina|saltare rimbalzo tuffo molla
+escape room|amici|indizi chiusi enigmi uscire
+biliardo|bar|stecca buche palle verde
 `.trim().split('\n').map(line => {
   const [word, hint, clues] = line.split('|');
   return { word, hint, clues: clues.split(' ') };

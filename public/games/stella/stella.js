@@ -1,7 +1,7 @@
 import { h } from '/dom.js';
 import { act, finalScreen, header, progress, roster, score, screen, view, who } from '/room.js';
 import { play } from '/sound.js';
-import { cover } from './cover.js';
+import { avatar, cover } from './cover.js';
 import { finale, music } from './music.js';
 
 /** Le schermate di Una Stella. Le regole stanno in src/games/stella. */
@@ -28,18 +28,26 @@ export const stella = {
 
 const title = () => `Recensione ${view.round} di ${view.rounds}`;
 
-/** La recensione. Le stelle si scoprono solo alla fine, con stars(quante); null se non si sa. */
+/** La faccia di chi scrive, secondo le stelle che ha dato; 0 se non si sa. */
+const mood = n => (!n ? 'calm' : n < 3 ? 'angry' : n > 3 ? 'happy' : 'calm');
+
+/** La recensione come su un sito. Il soggetto resta coperto fino a name(risposta); se non si sa quante stelle ha, non se ne parla. */
 function card() {
-  const rating = h('div.one-rating', { 'aria-hidden': 'true' }, '?????');
+  const { stars, text } = view;
+  const subject = h('b.one-hidden', { 'aria-label': 'Nascosto' });
+  const photo = h('span.one-photo', { 'aria-hidden': 'true' }, '?');
+  const el = h('article.one-card', {},
+    h('div.one-subject', {}, photo, h('p', {}, h('small', {}, 'Recensione di'), subject)),
+    h('div.one-author', {}, avatar(mood(stars)), h('span', {}, 'Cliente anonimo'),
+      stars ? h('span.one-rating', { role: 'img', 'aria-label': stars === 1 ? '1 stella su 5' : `${stars} stelle su 5` }, '★'.repeat(stars), h('i', {}, '★'.repeat(5 - stars))) : null),
+    h('p.one-text', {}, text));
   return {
-    el: h('div.one-card', {}, rating, h('p', {}, `«${view.text}»`)),
-    stars(n) {
-      rating.removeAttribute('aria-hidden');
-      rating.classList.add('known');
-      if (!n) { rating.classList.add('none'); rating.textContent = 'La raccolta non dice quante stelle'; return; }
-      rating.setAttribute('role', 'img');
-      rating.setAttribute('aria-label', n === 1 ? '1 stella su 5' : `${n} stelle su 5`);
-      rating.replaceChildren('★'.repeat(n), h('i', {}, '★'.repeat(5 - n)));
+    el,
+    name(answer) {
+      subject.removeAttribute('aria-label');
+      subject.textContent = answer;
+      photo.textContent = '★';
+      el.classList.add('known');
     },
   };
 }
@@ -89,7 +97,7 @@ function resultScreen() {
   const showVotes = () => rows.forEach(({ names }, k) => names.replaceChildren(...(voters[k].length ? voters[k].map(who) : [h('small', {}, 'Nessuno')])));
   const finish = () => {
     rows[right].el.classList.add('right');
-    review.stars(view.stars);
+    review.name(options[right]);
     note.replaceChildren(score(view.gain, { none: myVote === null ? 'Non hai risposto' : 'Niente punti' }));
     link.hidden = false;
   };

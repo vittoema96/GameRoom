@@ -52,7 +52,7 @@ export function possible(bet, pick, much) {
  * o più bassa), RESULT. Si va avanti da soli finché ognuno ha scelto ROUNDS volte.
  */
 export class PiuOMeno extends Game {
-  static INFO = { name: 'Più o Meno', tagline: 'Indovina la percentuale', minPlayers: 3 };
+  static INFO = { name: 'Più o Meno', tagline: 'Indovina la percentuale', minPlayers: 2 };
   static POOL = QUESTIONS;
 
   static SETTINGS = {
@@ -66,7 +66,6 @@ export class PiuOMeno extends Game {
   static PHASES = [['PICK', 'Percentuale'], ['GUESS', 'Più o meno'], ['RESULT', 'Risultato'], ['FINAL', 'Classifica']];
   static TOGETHER = ['GUESS'];
   static SHOWS = ['RESULT'];
-  static THROWS = ['PICK', 'GUESS'];
 
   static lengths(n) {
     const few = n <= FEW;

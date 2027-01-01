@@ -1,0 +1,128 @@
+/*
+ * Lo schermo comune, vedi tv.js. Si guarda da lontano, quindi è tutto grande e niente scorre: le misure sono disegnate su 1920x1080 e
+ * seguono lo schermo con --u.
+ */
+
+.to-tv { display: none; }
+@media (min-width: 900px) { .to-tv { position: fixed; z-index: 6; top: 8px; left: calc(50vw - 228px); min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 11px; border-radius: 12px; font-size: 15px; color: var(--ink); background: var(--paper); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ink) 35%, transparent); } }
+
+.tv { --u: min(100vw / 1920, 100dvh / 1080); --gap: calc(26 * var(--u)); overflow: hidden; }
+.tv #app { max-width: none; height: 100dvh; padding: calc(40 * var(--u)) calc(64 * var(--u)) calc(36 * var(--u)); font-size: calc(34 * var(--u)); }
+.tv #app:has(.fatal) { max-width: 480px; font-size: 18px; }
+
+/* ---------- i pulsanti in basso a destra: in alto coprirebbero i secondi */
+
+.tv-tools { display: none; }
+.tv .tv-tools { position: fixed; z-index: 6; bottom: calc(18 * var(--u)); right: calc(22 * var(--u)); display: flex; gap: calc(6 * var(--u)); padding: calc(6 * var(--u)); border-radius: calc(22 * var(--u)); background: var(--paper); box-shadow: 0 0 0 calc(3 * var(--u)) color-mix(in srgb, var(--ink) 35%, transparent); transition: opacity .25s, visibility .25s; }
+.tv .tv-tools button { width: max(34px, calc(64 * var(--u))); height: max(34px, calc(64 * var(--u))); min-height: 0; padding: 0; display: grid; place-items: center; border-radius: calc(16 * var(--u)); color: var(--ink); background: none; }
+.tv .tv-tools button:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.tv .tv-tools button :is(span, i) { display: none; }
+.tv .tv-tools .icon { width: 58%; height: 58%; }
+.tv-idle.tv { cursor: none; }
+.tv-idle .tv-tools:not(:focus-within:has(:focus-visible)) { opacity: 0; visibility: hidden; }
+
+.tv #toast { bottom: calc(150 * var(--u)); font-size: calc(32 * var(--u)); padding: calc(18 * var(--u)) calc(30 * var(--u)); }
+.tv .card b { font-size: calc(130 * var(--u)); }
+.tv .card span { font-size: calc(44 * var(--u)); }
+.tv span.who { padding: calc(4 * var(--u)) calc(20 * var(--u)); border-radius: calc(14 * var(--u)); border-width: calc(3 * var(--u)); }
+
+/* ---------- in cima e in fondo */
+
+.tv .tv-top { flex: none; display: grid; grid-template: auto auto / 1fr auto; gap: calc(14 * var(--u)) calc(30 * var(--u)); padding: 0; }
+.tv .tv-top h1 { font-size: calc(54 * var(--u)); }
+.tv .tv-top .seconds { font-size: calc(108 * var(--u)); min-width: 2.2ch; }
+.tv .ropes { gap: calc(8 * var(--u)); margin: 0; }
+.tv .ropes i { height: calc(9 * var(--u)); border-radius: calc(5 * var(--u)); }
+
+.tv-people { display: flex; flex-wrap: wrap; align-items: center; gap: calc(12 * var(--u)); padding: 0; list-style: none; }
+.tv-people.many { gap: calc(8 * var(--u)); }
+.tv .many span.who { padding: calc(2 * var(--u)) calc(12 * var(--u)); font-size: .78em; }
+.tv-people .wait .who { color: var(--ink); background: none; border-style: dashed; border-color: currentColor; }
+.tv-people .gone .who { text-decoration: line-through; opacity: .4; }
+.tv-foot { flex: none; display: flex; align-items: center; gap: calc(32 * var(--u)); text-align: left; }
+.tv-foot > b { flex: none; max-width: 34%; }
+.tv-foot .tv-people { flex: 1; }
+.tv-room { flex: none; font-size: calc(28 * var(--u)); font-weight: 700; line-height: 1.1; text-align: right; }
+.tv-room strong { display: block; font: 400 calc(44 * var(--u))/1.1 var(--display); letter-spacing: .1em; margin-right: -.1em; }
+
+/* ---------- lobby */
+
+.tv #app > .tv-lobby { display: grid; grid-template-columns: calc(620 * var(--u)) minmax(0, 1fr); gap: calc(72 * var(--u)); align-items: center; }
+.tv-invite { display: grid; justify-items: center; gap: calc(20 * var(--u)); text-align: center; font-size: calc(36 * var(--u)); font-weight: 700; }
+.tv-invite p { max-width: 100%; overflow-wrap: anywhere; text-wrap: balance; }
+.tv-invite .qr { width: calc(560 * var(--u)); aspect-ratio: 1; }
+.tv-invite .qr canvas { width: 100%; border-radius: calc(32 * var(--u)); }
+.tv-invite strong { font: 400 calc(130 * var(--u))/1 var(--display); letter-spacing: .12em; margin-right: -.12em; }
+.tv-side { display: grid; gap: calc(32 * var(--u)); min-width: 0; }
+.tv-brand { display: flex; align-items: center; gap: calc(36 * var(--u)); }
+.tv-brand svg { width: calc(230 * var(--u)); }
+.tv-brand h1 { font-size: calc(108 * var(--u)); }
+.tv-side h2 { margin-bottom: calc(16 * var(--u)); font-size: calc(46 * var(--u)); }
+.tv-side .tv-people:not(.many) .who { font-size: calc(40 * var(--u)); }
+.tv-say { font-weight: 600; text-wrap: balance; }
+.tv-games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(18 * var(--u)); padding: 0; list-style: none; }
+.tv-games li { --ray: 50% 45%; display: grid; justify-items: center; align-content: center; gap: calc(8 * var(--u)); padding: calc(18 * var(--u)); border-radius: calc(26 * var(--u)); text-align: center; background: var(--pattern); }
+.tv-games svg { width: 100%; height: calc(150 * var(--u)); }
+.tv-games b { font: 400 calc(34 * var(--u))/1.1 var(--display); text-wrap: balance; }
+.tv-games small { font-size: calc(28 * var(--u)); font-weight: 700; }
+.tv-games.many { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tv-games.many li { padding: calc(12 * var(--u)) calc(8 * var(--u)); }
+.tv-games.many svg { height: calc(84 * var(--u)); }
+.tv-games.many b { font-size: calc(27 * var(--u)); }
+.tv-games.many small { font-size: calc(24 * var(--u)); line-height: 1.1; }
+.tv-games.crowd { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(12 * var(--u)); }
+.tv-games.crowd svg { height: calc(58 * var(--u)); }
+.tv-games.crowd b { font-size: calc(24 * var(--u)); }
+
+/* ---------- presentazione di un gioco e schermata di base */
+
+.tv-cover { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: calc(70 * var(--u)); align-items: center; }
+.tv .tv-cover .poster { margin: 0; }
+.tv .tv-cover .poster svg { width: auto; max-width: 100%; height: calc(440 * var(--u)); margin: 0 auto calc(20 * var(--u)); }
+.tv .tv-cover .logo { font-size: calc(118 * var(--u)) !important; }
+.tv .tv-cover .tagline { margin-top: calc(18 * var(--u)); font-size: calc(40 * var(--u)); }
+.tv-how { display: grid; gap: calc(40 * var(--u)); }
+.tv-how .clock { display: grid; grid-template-columns: 1fr auto; gap: calc(30 * var(--u)); align-items: center; }
+.tv-how .seconds { order: 2; min-width: 2.2ch; font-size: calc(80 * var(--u)); }
+.tv .tv-how .how { gap: calc(18 * var(--u)); }
+.tv .tv-how .how li { gap: calc(26 * var(--u)); padding: calc(24 * var(--u)) calc(32 * var(--u)); border-radius: calc(24 * var(--u)); font-size: calc(40 * var(--u)); }
+.tv .tv-how .how .icon { width: calc(56 * var(--u)); height: calc(56 * var(--u)); }
+.tv-middle { flex: 1; min-height: 0; display: grid; place-content: center; justify-items: center; gap: calc(22 * var(--u)); text-align: center; }
+.tv-middle svg { width: auto; height: calc(430 * var(--u)); }
+/* Una copertina che si muove a ritmo aiuterebbe a contare. */
+.tv-blind svg, .tv-blind svg * { animation: none !important; }
+.tv-middle h2 { font-size: calc(104 * var(--u)); }
+.tv-middle p { font-size: calc(44 * var(--u)); font-weight: 700; }
+
+/* ---------- classifiche: le schermate sono le stesse dei telefoni */
+
+.tv :is(.final, .overall) { gap: calc(16 * var(--u)); }
+.tv :is(.final, .overall) .title { margin: 0; padding: 0; font-size: calc(46 * var(--u)); }
+.tv .podium { gap: calc(10 * var(--u)) calc(30 * var(--u)); margin: calc(8 * var(--u)) 0 calc(18 * var(--u)); }
+.tv .podium h1 { padding: calc(10 * var(--u)) calc(44 * var(--u)) calc(18 * var(--u)); border-width: calc(4 * var(--u)); border-radius: calc(24 * var(--u)); font-size: calc(84 * var(--u)); }
+.tv .podium:has(h1:nth-child(4)) h1 { font-size: calc(46 * var(--u)); }
+.tv .nickname { margin: 0; font-size: calc(40 * var(--u)); }
+.tv .ranking { width: min(100%, calc(1200 * var(--u))); margin: 0 auto; gap: calc(10 * var(--u)); }
+.tv .ranking li { gap: calc(24 * var(--u)); min-height: 0; padding: calc(8 * var(--u)) calc(30 * var(--u)) calc(8 * var(--u)) calc(20 * var(--u)); border-radius: calc(18 * var(--u)); }
+.tv .ranking i { width: calc(56 * var(--u)); }
+.tv .ranking :is(i, li > b) { font-size: calc(38 * var(--u)); }
+.tv .ranking li > div { display: flex; align-items: center; gap: calc(24 * var(--u)); }
+.tv .ranking small { min-width: 0; font-size: calc(28 * var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv .overall .ranking small > b { font-size: inherit; }
+/* I punti gioco per gioco si leggono sul telefono. */
+.tv .overall .ranking small > span { display: none; }
+.tv .ranking:has(li:nth-child(7)) { gap: calc(8 * var(--u)); font-size: calc(29 * var(--u)); }
+.tv .ranking:has(li:nth-child(7)) :is(i, li > b) { font-size: calc(32 * var(--u)); }
+.tv .ranking:has(li:nth-child(7)) li { padding-block: calc(5 * var(--u)); }
+.tv .ranking:has(li:nth-child(9)) { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tv :is(.final, .overall) .hint { padding: 0; font-size: calc(30 * var(--u)); }
+.tv .end { position: static; margin: auto 0 0; padding: 0; background: none; box-shadow: none; }
+
+/* ---------- dopo aver ricaricato il browser non suona finché non si clicca */
+
+.tv-unmute { position: fixed; left: 50%; top: calc(16 * var(--u)); z-index: 6; display: flex; align-items: center; gap: calc(14 * var(--u)); padding: calc(10 * var(--u)) calc(26 * var(--u)); border-radius: calc(16 * var(--u)); font-size: calc(28 * var(--u)); font-weight: 700; color: var(--paper); background: var(--ink); transform: translateX(-50%); cursor: pointer; }
+.tv:has(.final, .overall) .tv-unmute { left: calc(16 * var(--u)); transform: none; }
+/* In più di sedici la classifica occupa tutta l'altezza: il podio si stringe. */
+.tv :has(> .ranking li:nth-child(17)) .podium h1 { padding-block: calc(6 * var(--u)) calc(10 * var(--u)); font-size: calc(54 * var(--u)); }
+.tv :has(> .ranking li:nth-child(17)) :is(.title, .nickname) { font-size: calc(34 * var(--u)); }
+.tv :has(> .ranking li:nth-child(17)) .ranking li { padding-block: calc(3 * var(--u)); }

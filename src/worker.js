@@ -14,6 +14,13 @@ const SAVE_MS = 5000;
 const SILENT_MS = 30_000;
 /** Chi apre una connessione deve presentarsi subito: il gioco lo fa appena è aperta. */
 const HELLO_MS = 10_000;
+/** Dopo questo silenzio uno schermo comune conta come scollegato, e la musica torna ai telefoni. */
+const SCREEN_LOST_MS = 8000;
+/**
+ * Il saluto periodico degli schermi comuni. Risponde Cloudflare senza svegliare la stanza: un PC dimenticato acceso non consuma. È lo
+ * stesso testo in public/net.js.
+ */
+const LOOK = ['{"t":"look"}', '{"t":"pong"}'];
 /** Senza telefoni collegati la partita si ferma dopo questo tempo, e riprende da lì. */
 const FREEZE_MS = 30_000;
 /** Una stanza vuota è ferma e non consuma: l'invito mandato ora deve valere ancora quando gli amici lo aprono. */
@@ -53,10 +60,10 @@ export default {
     const stub = code => env.ROOMS.get(env.ROOMS.idFromName(code));
     switch (route) {
       case 'POST create': {
-        const { name } = await body(request);
+        const { name, screen } = await body(request);
         for (let k = 0; k < 10; k++) {
           const code = randomCode();
-          const result = await stub(code).create(code, name);
+          const result = await stub(code).create(code, name, screen === true);
           if (result) return reply(result);
         }
         return reply(refuse('Troppe stanze aperte, riprova più tardi', 503));
@@ -65,6 +72,11 @@ export default {
         const { name, room: raw } = await body(request);
         const code = String(raw ?? '').trim().toUpperCase();
         return reply(CODE.test(code) ? await stub(code).join(name) : NO_ROOM);
+      }
+      case 'POST watch': {
+        const { room: raw } = await body(request);
+        const code = String(raw ?? '').trim().toUpperCase();
+        return reply(CODE.test(code) ? await stub(code).watch() : NO_ROOM);
       }
       case 'GET piece': {
         const piece = CODE.test(room) ? await stub(room).piece(id) : NO_ROOM;
@@ -131,17 +143,18 @@ export class RoomObject extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.#sql = ctx.storage.sql;
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(...LOOK));
     ctx.blockConcurrencyWhile(async () => this.#restore());
   }
 
-  /** null se il codice è già usato da un'altra partita. */
-  async create(code, name) {
+  /** null se il codice è già usato da un'altra partita. Con screen la apre uno schermo comune, e l'host è il primo che entra. */
+  async create(code, name, screen = false) {
     if (this.#room) return null;
     const room = new Room(code, () => this.#now(), chance);
-    const host = attempt(() => room.join(name));
+    const host = attempt(() => (screen ? room.watch() : room.join(name)));
     if (host.error) return host;
     this.#room = room;
-    this.#resume();
+    if (!screen) this.#resume();
     this.#save();
     await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
     return { room: code, token: host.token };
@@ -154,6 +167,14 @@ export class RoomObject extends DurableObject {
     this.#resume();
     this.#publish();
     return { room: this.#room.code, token: player.token };
+  }
+
+  async watch() {
+    if (!this.#room) return NO_ROOM;
+    const screen = attempt(() => this.#room.watch());
+    if (screen.error) return screen;
+    this.#publish();
+    return { room: this.#room.code, token: screen.token };
   }
 
   async piece(id) {
@@ -193,6 +214,11 @@ export class RoomObject extends DurableObject {
       return;
     }
     const room = this.#room;
+    const screen = room.screenOf(token);
+    if (screen) {
+      this.#fromScreen(ws, screen, message);
+      return;
+    }
     const me = attempt(() => room.auth(token));
     if (me.error) {
       this.#dismiss(ws, me);
@@ -216,8 +242,36 @@ export class RoomObject extends DurableObject {
     this.#publish();
   }
 
+  /** Uno schermo comune guarda e basta: non rimette in moto la stanza e non la tiene accesa. */
+  #fromScreen(ws, screen, message) {
+    const room = this.#room;
+    ws.serializeAttachment({ token: screen.token, screen: true, at: Date.now() });
+    this.#countScreens();
+    if (message.t === 'hello') this.#send(ws, { t: 'state', view: room.screenView(screen) });
+    else if (message.t === 'act') {
+      const { type, ready } = message.body ?? {};
+      if (type === 'ready') room.setReady(screen, ready === true);
+      else if (type === 'leave') room.unwatch(screen);
+      this.#send(ws, { t: 'done', id: message.id });
+    }
+    this.#publish();
+  }
+
+  /** Aggiorna quali schermi comuni sono collegati. except è una connessione che si sta chiudendo. */
+  #countScreens(except = null) {
+    const now = Date.now();
+    const alive = this.ctx.getWebSockets().filter(ws => ws !== except && ws.deserializeAttachment()?.screen && now - this.#heard(ws) < SCREEN_LOST_MS);
+    this.#room.setWatching(new Set(alive.map(ws => ws.deserializeAttachment().token)));
+  }
+
+  /** Quando si è fatta viva l'ultima volta una connessione. */
+  #heard(ws) { return Math.max(ws.deserializeAttachment().at, this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0); }
+
   async webSocketClose(ws) {
     try { ws.close(1000); } catch { /* già chiuso */ }
+    if (!this.#room || !ws.deserializeAttachment()?.screen) return;
+    this.#countScreens(ws);
+    this.#publish();
   }
 
   async webSocketError() { /* il telefono si ricollega da solo */ }
@@ -232,7 +286,8 @@ export class RoomObject extends DurableObject {
     for (const ws of this.ctx.getWebSockets()) {
       const token = ws.deserializeAttachment()?.token;
       if (!token) continue;
-      const view = attempt(() => room.view(room.auth(token), false));
+      const screen = room.screenOf(token);
+      const view = screen ? room.screenView(screen) : attempt(() => room.view(room.auth(token), false));
       if (view.error) {
         this.#dismiss(ws, view);
         continue;
@@ -268,11 +323,12 @@ export class RoomObject extends DurableObject {
   #tick() {
     const wall = Date.now();
     for (const ws of this.ctx.getWebSockets()) {
-      const at = ws.deserializeAttachment()?.at;
-      if (!at) continue;
-      if (wall - at > SILENT_MS) ws.close(1001, 'Silenzio');
-      else this.#lonelySince = wall;
+      const phone = ws.deserializeAttachment();
+      if (!phone) continue;
+      if (wall - this.#heard(ws) > SILENT_MS) ws.close(1001, 'Silenzio');
+      else if (!phone.screen) this.#lonelySince = wall;
     }
+    this.#countScreens();
     this.#room.tick();
     this.#publish();
     this.#runErrand();
@@ -347,7 +403,7 @@ export class RoomObject extends DurableObject {
     this.#room = Room.load(JSON.parse(row.json), kind('piece'), kind('draft'), () => this.#now(), chance);
     this.#room.histories = kind('seen');
     this.#frozenAt = row.clock;
-    if (this.ctx.getWebSockets().length) this.#resume();
+    if (this.ctx.getWebSockets().some(ws => !ws.deserializeAttachment()?.screen)) this.#resume();
   }
 
   /** Chiude le stanze abbandonate. */
@@ -360,6 +416,7 @@ export class RoomObject extends DurableObject {
       }
     }
     this.#room = null;
+    for (const ws of this.ctx.getWebSockets()) this.#dismiss(ws, NO_ROOM);
     this.#saved.clear();
     await this.ctx.storage.deleteAll();
   }

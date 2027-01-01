@@ -11,6 +11,7 @@ registerHooks({
   resolve: (name, context, next) => (name === 'cloudflare:workers'
     ? { url: 'data:text/javascript,export class DurableObject { constructor(ctx, env) { Object.assign(this, { ctx, env }); } }', shortCircuit: true } : next(name, context)),
 });
+globalThis.WebSocketRequestResponsePair = class { constructor(...pair) { this.pair = pair; } };
 const { default: worker, RoomObject } = await import('../src/worker.js');
 
 function server(db = new DatabaseSync(':memory:')) {
@@ -21,7 +22,7 @@ function server(db = new DatabaseSync(':memory:')) {
       return { toArray: () => rows, one: () => rows[0] };
     },
   };
-  const room = new RoomObject({ storage: { sql, setAlarm() {} }, blockConcurrencyWhile: run => run(), getWebSockets: () => sockets }, {});
+  const room = new RoomObject({ storage: { sql, setAlarm() {} }, blockConcurrencyWhile: run => run(), getWebSockets: () => [...sockets], setWebSocketAutoResponse() {}, getWebSocketAutoResponseTimestamp: ws => ws.looked ?? null }, {});
   /** Un telefono che apre la pagina: received sono i messaggi arrivati, dal primo. */
   const phone = async (token, seen) => {
     let attachment = null;
@@ -185,4 +186,43 @@ test('il server fa le ricerche chieste da un gioco, una alla volta, e la partita
   await room.debug({ type: 'jump', phase: 'GUESS' });
   assert.equal(host.received.filter(m => m.view).at(-1).view.phase, 'GUESS');
   host.close();
+});
+
+test('uno schermo comune apre la stanza, riceve le novità e non la tiene accesa', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: 1_000_000 });
+  const { room, phone } = server();
+  const { token } = await room.create('ABCD', undefined, true);
+  const tv = await phone(token);
+  const last = ws => ws.received.filter(m => m.view).at(-1).view;
+  assert.deepEqual(last(tv).players, []);
+
+  const ada = await phone((await room.join('Ada')).token);
+  assert.equal(last(tv).host, last(ada).me);
+  await tv.act({ type: 'ready', ready: true });
+  assert.equal(last(ada).speaker, true);
+  await tv.act({ type: 'choose', games: ['stime'] });
+  assert.deepEqual(last(ada).playlist, []);
+
+  // Il telefono se ne va e lo schermo resta acceso, col suo saluto periodico: la partita si ferma lo stesso.
+  ada.close();
+  for (let k = 0; k < 90; k++) { tv.looked = new Date(); t.mock.timers.tick(1000); }
+  assert.ok((await room.debugView()).log.at(-1).at < 1_000_000 + 32_000);
+  await tv.act({ type: 'ready', ready: false });
+  const before = tv.received.length;
+  for (let k = 0; k < 30; k++) t.mock.timers.tick(1000);
+  assert.equal(tv.received.length, before, 'non la rimette in moto');
+});
+
+test('uno schermo che tace ridà la musica ai telefoni, e chi si scollega esce', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: 1_000_000 });
+  const { room, phone } = server();
+  const ada = await phone((await room.create('ABCD', 'Ada')).token);
+  const last = ws => ws.received.filter(m => m.view).at(-1).view;
+  const tv = await phone((await room.watch()).token);
+  await tv.act({ type: 'ready', ready: true });
+  assert.equal(last(ada).speaker, true);
+  wait(t, 10);
+  assert.equal(last(ada).speaker, false);
+  await tv.act({ type: 'leave' });
+  assert.equal(tv.received.at(-1).t, 'gone');
 });

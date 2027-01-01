@@ -58,12 +58,12 @@ test('se indovinano tutti sempre, la partita vale circa 7000 punti', () => {
   for (const rounds of [3, 5, 8, 12, 25]) assert.ok(Math.abs(stakeFor(rounds) * rounds - 7000) <= 125, String(rounds));
 });
 
-test('mentre si sceglie nessuno vede la risposta, le stelle, la fonte o i voti', () => {
+test('mentre si sceglie si vedono le stelle, ma non la risposta, la fonte o i voti', () => {
   begin();
   vote(people[0], 1);
   const v = view(people[1]);
   assert.equal(v.myVote, null);
-  for (const key of ['right', 'order', 'voters', 'stars', 'about', 'url', 'ranking', 'answer']) assert.ok(!(key in v), key);
+  for (const key of ['right', 'order', 'voters', 'about', 'url', 'ranking', 'answer']) assert.ok(!(key in v), key);
 });
 
 test('si può cambiare idea, e chi non risponde non blocca gli altri', () => {

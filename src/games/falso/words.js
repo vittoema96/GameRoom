@@ -219,6 +219,25 @@ fontana|piazza
 panchina|parco
 cassetta delle lettere|posta
 bidone della spazzatura|strada
+specchio|bagno
+telecomando|salotto
+ventilatore|estate
+bilancia|bagno
+cicogna|uccello
+camaleonte|rettile
+gorilla|foresta
+cupido|amore
+pompiere|divisa
+manette|metallo
+aspirapolvere|casa
+scopa|casa
+popcorn|cinema
+phon|bagno
+cimitero|silenzio
+trampolino|piscina
+freccette|pub
+puzzle|gioco
+fetta di formaggio|frigorifero
 `.trim().split('\n').map(line => {
   const [word, hint] = line.split('|');
   return { word, hint };

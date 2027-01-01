@@ -8,24 +8,30 @@ giocano quelli votati da più della metà delle persone in stanza, dal più vota
 Ogni gioco si apre con il suo menu, che dice in breve come si gioca. Alla fine l'host avvia il successivo, o riporta tutti
 in lobby. Ogni gioco mostra la sua classifica; se se ne fanno almeno due, alla fine c'è quella totale, che somma i
 punti di tutti i giochi così come sono: i nomi escono dall'ultimo al primo, coi soprannomi vinti nei singoli giochi.
+I giochi per cui si è in troppo pochi sono in grigio, in lobby: si aggiungono o si votano lo stesso, ma per partire deve arrivare qualcuno, o un bot. Se durante la serata si resta in pochi, quelli che non si possono più fare si saltano.
 L'host può chiudere la serata con la ruota, «O la va o la spacca»: sta sempre per ultima, dopo almeno un gioco, e ognuno rischia i punti già vinti.
 Le domande già viste escono per ultime, anche in altre stanze, e in T-KO tornano disegni e slogan che hanno vinto nelle partite passate: se lo ricordano i telefoni.
-Chi ha già finito può disturbare chi sta ancora giocando con pomodori e reazioni; l'host li spegne in lobby.
+Durante i giochi ci si disturba a vicenda con pomodori e reazioni; l'host li spegne in lobby.
 Dopo ogni rivelazione c'è «Avanti»: quando l'hanno toccato tutti si va oltre senza aspettare la fine del tempo.
 
 | Gioco | Giocatori | Regole |
 |---|---|---|
 | T-KO, il torneo tra magliette | da 3 a 20, bot compresi | [src/games/tko](src/games/tko/README.md) |
-| Più o Meno | da 3 a 20, bot compresi | [src/games/piuomeno](src/games/piuomeno/README.md) |
-| Bugiardo | da 3 a 20, bot compresi | [src/games/bugiardo](src/games/bugiardo/README.md) |
+| Più o Meno | da 2 a 20, bot compresi | [src/games/piuomeno](src/games/piuomeno/README.md) |
+| Bugiardo | da 2 a 20, bot compresi | [src/games/bugiardo](src/games/bugiardo/README.md) |
 | Impostore | da 3 a 20, bot compresi | [src/games/impostore](src/games/impostore/README.md) |
 | Falso d'Autore, l'Impostore disegnato | da 3 a 20, bot compresi | [src/games/falso](src/games/falso/README.md) |
-| Stime | da 3 a 20, bot compresi | [src/games/stime](src/games/stime/README.md) |
-| Al Secondo, il cronometro nascosto | da 3 a 20, bot compresi | [src/games/secondo](src/games/secondo/README.md) |
+| Stime | da 1 a 20, bot compresi | [src/games/stime](src/games/stime/README.md) |
+| Al Secondo, il cronometro nascosto | da 1 a 20, bot compresi | [src/games/secondo](src/games/secondo/README.md) |
 | Carte Cattive, non per persone sensibili | da 3 a 20, bot compresi | [src/games/cattive](src/games/cattive/README.md) |
-| Sperduti, da qualche parte nel mondo | da 3 a 20, bot compresi | [src/games/sperduti](src/games/sperduti/README.md) |
-| Una Stella, le recensioni assurde | da 3 a 20, bot compresi | [src/games/stella](src/games/stella/README.md) |
-| O la va o la spacca, la ruota finale | da 3 a 20, bot compresi | [src/games/ruota](src/games/ruota/README.md) |
+| Sperduti, da qualche parte nel mondo | da 1 a 20, bot compresi | [src/games/sperduti](src/games/sperduti/README.md) |
+| Una Stella, le recensioni assurde | da 1 a 20, bot compresi | [src/games/stella](src/games/stella/README.md) |
+| Sfumature, i colori a parole | da 2 a 20, bot compresi | [src/games/sfumature](src/games/sfumature/README.md) |
+| Cinquina, la parola di cinque lettere | da 1 a 20, bot compresi | [src/games/cinquina](src/games/cinquina/README.md) |
+| O la va o la spacca, la ruota finale | da 1 a 20, bot compresi | [src/games/ruota](src/games/ruota/README.md) |
+
+Un PC o una TV possono fare da **schermo comune**: dal sito, su uno schermo largo, «Schermo comune» in alto (o l'indirizzo con `/?schermo`) crea la stanza o si collega
+a una già aperta, anche a partita iniziata. Non è obbligatorio, e sui telefoni resta tutto com'è: solo la musica parte spenta, perché esce da lì, ma si riaccende dal menu. Se ne possono usare fino a 20, per esempio uno per casa giocando da lontano.
 
 Tutto in JavaScript, ospitato gratis su Cloudflare: gli amici aprono un link, anche in 4G, e il computer resta spento.
 
@@ -67,7 +73,7 @@ aggiornato lì.
   anche sulla classifica finale, finché non comincia il gioco dopo.
 - L'host sceglie quanto si gioca, Corta, Media o Lunga, e vale per tutti i giochi. Le durate mostrate vanno da un minimo a un massimo:
   il minimo è se tutti confermano appena hanno fatto (`QUICK` in ogni gioco, ipotesi e non misure), il massimo se ogni fase usa tutto il suo tempo. Cambiano le domande, i turni e i round, non i secondi; solo in Impostore e Falso d'Autore cambiano anche quelli di ogni turno. Sono calcolate su quanti sono
-  in linea in quel momento, bot compresi, e si vedono solo quando si è almeno in 3. Le impostazioni di un gioco si possono ancora ritoccare a mano; scegliendo una durata tornano le sue quantità.
+  in linea in quel momento, bot compresi, e si vedono solo per i giochi che si possono fare in quanti si è. Le impostazioni di un gioco si possono ancora ritoccare a mano; scegliendo una durata tornano le sue quantità.
 - Se manca l'host per 20 secondi, il ruolo passa a un altro. In lobby si aspettano 2 minuti, perché per mandare l'invito si
   esce dal browser; chi manca da 10 minuti lascia il posto. Se esce l'host e non c'è nessuno in linea, il ruolo va al primo che torna.
 - Si è al massimo in 20 (`MAX_PLAYERS` in `src/room.js`), bot compresi, in ogni gioco.
@@ -85,7 +91,7 @@ La stanza non conosce le regole dei giochi, e i giochi non conoscono la rete.
 - `src/game.js`: la base di ogni gioco. Fasi a tempo, conferme, pause in cui ognuno dà il pronto, bot e comandi per le prove (`debug…`, solo
   in locale: `POST /api/debug/<stanza>`).
 - `src/games`: le regole di ogni gioco.
-- `src/throws.js`: oggetti e limiti dei lanci, che partono dalle fasi elencate in `THROWS` di ogni gioco. Le regole stanno in `src/game.js`.
+- `src/throws.js`: oggetti e limiti dei lanci. Le regole stanno in `src/game.js`.
 - `src/sheet.js`: i controlli sui disegni fatti al telefono, per qualsiasi gioco.
 - `src/worker.js`: il server. Ogni stanza è un Durable Object di Cloudflare: tiene aperto un WebSocket per telefono, manda
   a ognuno la propria vista a ogni cambiamento e salva la partita, che così riprende anche dopo un riavvio.
@@ -94,7 +100,8 @@ La stanza non conosce le regole dei giochi, e i giochi non conoscono la rete.
   `needle.js` la lancetta di Stime e Più o Meno, `art.js` icone, maglietta e compagnia della Game Room, `check.js` l'avviso sui browser
   troppo vecchi.
 - `public/throws.js` e `public/effects.js`: il pannello per lanciare e gli effetti di chi viene colpito, uguali in tutti i giochi. Lasciano passare i tocchi,
-  non sono mai del tutto opachi e spariscono quando cambia la schermata. Per aggiungere un oggetto si mette lo stesso nome in `ITEMS` e in `EFFECTS`.
+  non sono mai del tutto opachi e continuano anche se cambia la schermata. Per aggiungere un oggetto si mette lo stesso nome in `ITEMS` e in `EFFECTS`.
+- `public/tv.js`: lo schermo comune. `public/invite.js`: l'indirizzo e il QR per entrare.
 - `public/games`: le schermate, i colori e la copertina di ogni gioco.
 
 Ogni gioco ha la sua identità: colori, carattere dei titoli, trama di sfondo e copertina animata. La
@@ -129,11 +136,28 @@ Negli ultimi 10 secondi il timer diventa rosso, e a 10, 5, 3, 2 e 1 avvisa con s
 Intanto parte il `finale` del gioco, uno spartito di 10 secondi esatti che si chiude allo scadere. Lo sentono tutti, anche dove il tempo lo
 vede solo qualcuno: quelle fasi stanno in `tense`. Nelle pause col «Pronto» la musica resta quella di sempre e si avvisa solo a 3, 2 e 1. Un gioco che non deve far capire quanto manca, come Al Secondo, non ha `finale`.
 
+### Schermo comune
+
+`public/tv.js` e `public/tv.css`. Lo schermo non è un giocatore: sta in `room.screens`, non conta nei minimi, nei voti e nei 20 posti, e nessuno lo aspetta. Riceve
+`screenView()` di `src/game.js`, **mai** la vista di un giocatore: in Impostore, per esempio, conterrebbe la parola. Di base mostra presentazione, fase, tempo, chi manca e
+classifica. Un gioco aggiunge la sua parte con `screenPhase()` sul server, solo con quello che tutti possono sapere, e con `tv` nel suo oggetto, una funzione per fase come in
+`screens`. Le fasi in cui anche tempo e chi ha finito aiuterebbero stanno in `static BLIND`, come in Al Secondo.
+Chi non ha `tv`, o non ce l'ha per quella fase, mostra la schermata di base. Gli esempi sono `public/games/bugiardo/tv.js` e `public/games/tko/tv.js`; i pezzi comuni (titolo col
+tempo, riga in fondo, schermata di base) sono in `public/tv-parts.js`, dove `fit()` rimpicciolisce una schermata finché ci sta.
+
+Al posto del menu ci sono i pulsanti in basso a destra, che spariscono insieme al puntatore dopo 3 secondi senza muovere il mouse.
+
+La musica esce da un solo schermo, il primo che può suonare. Su telefoni e altri schermi intanto parte spenta, ma chi gioca da lontano la riaccende dal menu, solo per
+quella stanza (`hush()` in `public/music.js`). Suoni, avvisi del tempo e vibrazione restano come sempre; gli avvisi li dà anche lo schermo, finché manca qualcuno. Se lo schermo si scollega, o lì si spegne la musica, tutti tornano alla
+loro scelta di sempre. Il saluto periodico dello schermo riceve risposta da Cloudflare senza svegliare la stanza, quindi un PC dimenticato acceso non consuma:
+senza telefoni la partita si ferma dopo 30 secondi come sempre.
+
 ### Pomodori e reazioni
 
-Lancia solo chi ha confermato, e solo a chi è in linea e deve ancora finire: 3 lanci per fase, uno ogni 5 secondi. Chi è colpito è al sicuro
-per 8 secondi. Negli ultimi 10 secondi non si lancia più, negli ultimi 5 nelle fasi fino a 20 secondi. Al Secondo non li ha, perché distrarre
-falserebbe il tempo; nemmeno gli slogan di T-KO, dove nessuno finisce prima. Un bot tira una cosa sola per fase, così si provano anche da soli.
+Si lancia sempre, dalla presentazione alla classifica di ogni gioco, e a chiunque sia in linea, che abbia finito o no. Ognuno tiene da parte
+fino a 3 colpi e ne ritrova uno ogni 10 secondi, anche da una fase all'altra. Chi è colpito è al sicuro per 3 secondi. Il pulsante sta accanto
+al menu; col pannello aperto la schermata si accorcia (`--throwing`), così scorrendo si arriva a tutto. Un gioco in cui si contano i secondi
+dice in `counting` a chi non mostrare i colpi che tornano. Un bot tira una cosa sola per fase, così si provano anche da soli.
 
 ### Domande già viste
 

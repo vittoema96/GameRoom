@@ -8,10 +8,14 @@ import { defaults, LENGTHS } from './settings.js';
  * Versione delle viste, delle azioni e dello stato salvato, da aumentare insieme a quella di public/room.js quando
  * cambiano. Chi ha la pagina vecchia aperta viene avvisato, e le partite salvate con un'altra versione si chiudono.
  */
-export const PROTOCOL = 34;
+export const PROTOCOL = 41;
 
 export const MAX_PLAYERS = 20;
 export const MAX_NAME = 14;
+/** Gli schermi comuni, come un PC o una TV: non sono giocatori e non occupano posti. Da lontano ce n'è uno per casa, quindi tanti quanti i giocatori. */
+export const MAX_SCREENS = MAX_PLAYERS;
+/** Chi guarda da uno schermo comune: per i giochi è uno che non ha ancora finito, così non gli dicono niente in più. */
+const WATCHER = { id: '', name: '', game: {} };
 
 const DISCONNECT_MS = 8000;
 /** A partita iniziata, da un altro telefono si riprende il proprio posto solo dopo questa assenza: il codice ce l'hanno tutti. */
@@ -52,6 +56,8 @@ export class Room {
     this.version = 1;
     this.nextId = 1;
     this.players = [];
+    /** Gli schermi comuni: { id, token, connected, ready }, con ready se possono suonare. */
+    this.screens = [];
     this.host = null;
     /** Nome di chiunque sia passato di qui: i crediti restano anche se uno esce. */
     this.names = {};
@@ -272,6 +278,50 @@ export class Room {
     this.#tell(`Ora l'host è ${p.name}`);
   }
 
+  // ---------------------------------------------------------------- schermi comuni
+
+  /** Uno schermo in più, anche a partita iniziata. Se sono già il massimo prende il posto di uno che non è più collegato. */
+  watch() {
+    if (this.screens.length >= MAX_SCREENS) {
+      const gone = this.screens.find(s => !s.connected);
+      if (!gone) throw new GameError(`Ci sono già ${MAX_SCREENS} schermi comuni in questa stanza`);
+      this.unwatch(gone);
+    }
+    const s = { id: this.newId('s'), token: this.#rnd.id(), connected: false, ready: false };
+    this.screens.push(s);
+    this.changed();
+    return s;
+  }
+
+  unwatch(s) {
+    this.screens = this.screens.filter(x => x !== s);
+    this.changed();
+  }
+
+  /** Lo schermo con questo token, o undefined. */
+  screenOf(token) { return this.screens.find(s => s.token === token); }
+
+  /** Quali schermi sono collegati in questo momento, per token: lo sa solo la rete. */
+  setWatching(tokens) {
+    for (const s of this.screens) {
+      const connected = tokens.has(s.token);
+      if (s.connected === connected) continue;
+      s.connected = connected;
+      if (!connected) s.ready = false;
+      this.changed();
+    }
+  }
+
+  /** Lo schermo dice se può suonare: il browser lo permette solo dopo un tocco. */
+  setReady(s, ready) {
+    if (s.ready === ready) return;
+    s.ready = ready;
+    this.changed();
+  }
+
+  /** Lo schermo da cui esce la musica al posto dei telefoni: uno solo, o si sentirebbe doppia. */
+  get #speaker() { return this.screens.find(s => s.connected && s.ready); }
+
   // ---------------------------------------------------------------- scaletta e impostazioni
 
   /** I giochi della serata, in ordine e senza ripetizioni. */
@@ -425,8 +475,11 @@ export class Room {
   /** Perché in n non si possono fare questi giochi, o null. */
   #problem(ids, n) {
     if (!this.playlist.length) return this.voting ? 'Votate almeno un gioco' : 'Manca almeno un gioco';
-    const least = Math.max(...ids.map(id => this.#games[id].INFO.minPlayers));
-    return n < least ? `Servono almeno ${least} giocatori, bot compresi` : null;
+    const short = ids.map(id => this.#games[id].INFO).filter(({ minPlayers }) => n < minPlayers);
+    if (!short.length) return null;
+    const least = Math.max(...short.map(({ minPlayers }) => minPlayers));
+    const names = short.length > 2 ? 'i giochi in grigio' : short.map(({ name }) => name).join(' e ');
+    return `Servono almeno ${least} giocatori, bot compresi, per ${names}`;
   }
 
   #play() {
@@ -444,16 +497,15 @@ export class Room {
     this.game.stop('host');
   }
 
-  /** Il gioco che viene dopo quello in corso, o null se con chi è rimasto la serata finisce qui. */
+  /** La posizione del gioco che viene dopo quello in corso, o -1 se la serata finisce qui. Quelli per cui si è rimasti in troppo pochi si saltano. */
   get #following() {
-    const rest = this.program.slice(this.position + 1);
-    if (!rest.length || this.#problem(rest, this.#staying)) return null;
-    // Senza punti il finale non ha senso: non ci sarebbe niente da rischiare.
-    if (rest[0] === this.#closer) {
-      const points = this.#sum([...this.played.map(p => p.points), this.#gamePoints() ?? {}]);
-      if (!this.players.some(p => !p.left && points[p.id])) return null;
-    }
-    return rest[0];
+    return this.program.findIndex((id, k) => k > this.position && this.#staying >= this.#games[id].INFO.minPlayers && (id !== this.#closer || this.#atStake));
+  }
+
+  /** Senza punti il finale non ha senso: non ci sarebbe niente da rischiare. */
+  get #atStake() {
+    const points = this.#sum([...this.played.map(p => p.points), this.#gamePoints() ?? {}]);
+    return this.players.some(p => !p.left && points[p.id]);
   }
 
   /** I punti di ognuno nei giochi già finiti, per id. */
@@ -478,12 +530,12 @@ export class Room {
   #nextGame() {
     const following = this.#following;
     this.#record();
-    if (!following) {
+    if (following < 0) {
       this.#closeNight();
       return;
     }
     this.#dismissLeft();
-    this.position++;
+    this.position = following;
     this.#play();
   }
 
@@ -635,8 +687,19 @@ export class Room {
   // ---------------------------------------------------------------- viste
 
   view(me, withDrafts) {
+    return this.#wholeView(me, game => game.view(me, withDrafts), { speaker: !!this.#speaker });
+  }
+
+  /** Quello che vede uno schermo comune. Passa da screenView dei giochi, mai da quella di un giocatore: conterrebbe dei segreti. */
+  screenView(screen) {
+    return this.#wholeView(WATCHER, game => game.screenView(), { screen: screen.id, ready: screen.ready, elsewhere: !!this.#speaker && this.#speaker !== screen });
+  }
+
+  /** look(gioco) dà la parte del gioco in corso. */
+  #wholeView(me, look, more) {
     const { game } = this;
     const v = {
+      ...more,
       protocol: PROTOCOL,
       v: this.version,
       code: this.code,
@@ -661,9 +724,9 @@ export class Room {
     if (game?.over) {
       v.total = this.played.length + (this.#standings() ? 1 : 0) > 1;
       const following = this.#following;
-      v.following = following && this.#games[following].INFO.name;
+      v.following = following < 0 ? null : this.#games[this.program[following]].INFO.name;
     }
-    return Object.assign(v, game ? game.view(me, withDrafts) : this.#lobbyView(me));
+    return Object.assign(v, game ? look(game) : this.#lobbyView(me));
   }
 
   #lobbyView(me) {

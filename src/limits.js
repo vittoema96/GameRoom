@@ -5,7 +5,7 @@
  * Si conta in memoria, quindi ogni copia del server che Cloudflare tiene accesa ha il suo conteggio: è un freno, non un
  * tetto esatto. I "ratelimits" di Cloudflare non si usano perché non è certo che sul piano gratuito blocchino davvero.
  */
-const PER_MINUTE = { 'POST create': 10, 'POST join': 60, 'GET socket': 600, 'GET piece': 1500 };
+const PER_MINUTE = { 'POST create': 10, 'POST join': 60, 'POST watch': 30, 'GET socket': 600, 'GET piece': 1500 };
 const MINUTE = 60_000;
 
 const counts = new Map();

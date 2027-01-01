@@ -68,7 +68,6 @@ export class Tko extends Game {
   ];
   static TOGETHER = ['DRAW', 'MATCH', 'VOTE'];
   static SHOWS = ['LOOK', 'RESULT'];
-  static THROWS = ['DRAW', 'MATCH', 'VOTE'];
 
   /** Una partita corta ha un round solo, senza finale. */
   static lengths() {
@@ -622,21 +621,38 @@ export class Tko extends Game {
         break;
       case 'BREAK':
         if (this.next === 'DRAW' || this.next === 'FINALS') Object.assign(v, { results: this.#resultsView(), ranking: this.ranking(), gain: me.game.points - me.game.before });
-        if (this.next === 'FINALS') v.semifinals = this.finals.pairs.map(ids => ids.map(id => this.#shirtView(this.#shirt(id), false)));
+        if (this.next === 'FINALS') v.semifinals = this.#semifinalsView();
         v.shirts = this.settings.SHIRTS;
         v.written = this.players.reduce((sum, p) => sum + p.game.slogans.length, 0);
         v.myDrawings = me.game.drawings.filter(id => this.pieces.get(id).author === me.id).map(id => this.#drawingView(id));
         v.myShirts = this.shirts.filter(s => s.maker === me.id).map(s => this.#shirtView(s, false));
         break;
       case 'FINAL':
-        v.results = this.#resultsView();
-        v.champion = this.finals && !this.stopped ? this.#shirtView(this.#shirt(this.winner), true) : null;
+        Object.assign(v, this.#endView());
         break;
       default:
         v.match = this.#matchView(me);
     }
     return v;
   }
+
+  screenPhase() {
+    const v = { gameRound: this.gameRound, gameRounds: this.settings.ROUNDS };
+    const { phase, next } = this;
+    if (phase === 'DRAW') Object.assign(v, { round: this.drawRound, rounds: drawingsIn(this.settings, this.gameRound) });
+    else if (phase === 'FINAL') Object.assign(v, this.#endView());
+    else if (phase === 'BREAK') {
+      if (next === 'DRAW' || next === 'FINALS') Object.assign(v, { results: this.#resultsView(), ranking: this.ranking() });
+      if (next === 'FINALS') v.semifinals = this.#semifinalsView();
+    } else if (['LOOK', 'VOTE', 'RESULT'].includes(phase)) v.match = this.#matchView({ game: {} });
+    return v;
+  }
+
+  #endView() {
+    return { results: this.#resultsView(), champion: this.finals && !this.stopped ? this.#shirtView(this.#shirt(this.winner), true) : null };
+  }
+
+  #semifinalsView() { return this.finals.pairs.map(ids => ids.map(id => this.#shirtView(this.#shirt(id), false))); }
 
   #resultsView() {
     return this.results.map(({ round, streak, ranking }) => ({ round, streak, ranking: ranking.map(s => this.#shirtView(s, true)) }));

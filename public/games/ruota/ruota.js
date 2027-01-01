@@ -14,7 +14,7 @@ export const ruota = {
   // Mentre gira si sentono solo gli scatti.
   quiet: ['SPIN'],
   how: [
-    ['hidden', 'Punta in segreto fino a 2.000 dei tuoi punti, oppure salta il turno'],
+    ['hidden', 'Punta in segreto fino a un quarto dei punti del primo, oppure salta'],
     ['dice', 'Metti il segnalino attorno alla ruota: un giro solo, uguale per tutti'],
     ['up', 'La puntata si moltiplica per quello che ti capita: da ×0 a ×3'],
     ['trash', 'Occhio allo spicchio nero: è la bancarotta, e azzera tutti i tuoi punti della serata'],
@@ -42,6 +42,7 @@ const signed = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${number(Math.abs(n))}`;
 function betScreen() {
   const { totals, cap, floor } = view;
   const broke = cap === 0;
+  const all = cap === totals.find(r => r.id === view.me).points;
   let bet = view.bet || Math.max(floor, Math.round(cap / 2 / STEP) * STEP);
   const place = row => totals.findIndex(r => r.points === row.points) + 1;
   const list = h('ol.ruo-totals', { 'aria-label': 'Classifica fin qui' }, totals.map(r =>
@@ -59,14 +60,15 @@ function betScreen() {
   };
   const quick = (text, points) => h('button.small', { type: 'button', onclick: () => set(points) }, text);
   const picker = h('div.ruo-picker', {}, amount, slider, h('div.ruo-quick', {},
-    quick('Poco', Math.round(cap / 5 / STEP) * STEP), quick('Metà', Math.round(cap / 2 / STEP) * STEP), quick(cap === totals.find(r => r.id === view.me).points ? 'Tutto' : 'Massimo', cap)));
+    quick('Poco', Math.round(cap / 5 / STEP) * STEP), quick('Metà', Math.round(cap / 2 / STEP) * STEP), quick(all ? 'Tutto' : 'Massimo', cap)));
   const chosen = h('p.ruo-chosen', { 'aria-live': 'polite' });
   const bar = confirmBar('Punta', () => act('bet', { points: bet }), () => act('rethink'),
     { verb: 'deciso', extras: h('button.second', { type: 'button', onclick: () => act('bet', { points: 0 }) }, 'Salto') });
   const waiting = h('p.hint');
   set(bet);
   return {
-    el: h('section.ruo-bet', {}, header('Quanto rischi?', !broke), h('p.ruo-note', {}, 'La classifica fin qui. Le puntate restano segrete finché non hanno deciso tutti.'), list,
+    el: h('section.ruo-bet', {}, header('Quanto rischi?', !broke), h('p.ruo-note', {}, broke ? 'La classifica fin qui. Le puntate restano segrete finché non hanno deciso tutti.'
+      : `Punti in segreto, al massimo ${number(cap)}: ${all ? 'tutto quello che hai' : 'un quarto dei punti di chi è in testa'}.`), list,
       h('div.ruo-desk', {}, broke ? [h('p.ruo-chosen', {}, 'Non hai punti da rischiare: questo giro lo guardi.'), waiting] : [picker, chosen, bar.el])),
     update() {
       const { done } = me();

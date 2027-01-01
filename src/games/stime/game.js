@@ -17,12 +17,12 @@ export function closePoints(guess, answer, stake) {
   return Math.max(0, Math.min(stake - 10, tens(stake * (1 - Math.abs(guess - answer) / answer))));
 }
 
-/** Punti per l'ordine: tutti alla stima più vicina, a scalare in parti uguali fino a zero per l'ultimo dei players posti. place parte da 0. */
-export const orderPoints = (place, players, stake) => (players > 1 ? tens((stake * (players - 1 - place)) / (players - 1)) : stake);
+/** Punti per l'ordine: tutti alla stima più vicina, a scalare in parti uguali fino a zero per l'ultimo dei players posti. place parte da 0. Da soli non c'è un ordine. */
+export const orderPoints = (place, players, stake) => (players > 1 ? tens((stake * (players - 1 - place)) / (players - 1)) : 0);
 
 /** Stime. Ogni domanda: GUESS (tutti scrivono un numero in segreto) e RESULT. */
 export class Stime extends Game {
-  static INFO = { name: 'Stime', tagline: 'Spara un numero', minPlayers: 3 };
+  static INFO = { name: 'Stime', tagline: 'Spara un numero', minPlayers: 1 };
   static POOL = QUESTIONS;
 
   static SETTINGS = {
@@ -34,7 +34,6 @@ export class Stime extends Game {
   static PHASES = [['GUESS', 'Stima'], ['RESULT', 'Risultato'], ['FINAL', 'Classifica']];
   static TOGETHER = ['GUESS'];
   static SHOWS = ['RESULT'];
-  static THROWS = ['GUESS'];
 
   static lengths() { return { short: { ROUNDS: 5 }, medium: { ROUNDS: 9 }, long: { ROUNDS: 14 } }; }
 
@@ -107,11 +106,13 @@ export class Stime extends Game {
   #score() {
     const { answer } = this.question;
     const stake = stakeFor(this.settings.ROUNDS);
+    // Chi gioca da solo prende dalla distanza tutti i punti della domanda.
+    const closeStake = this.players.length > 1 ? stake : 2 * stake;
     const rows = this.players.filter(({ id }) => id in this.guesses)
       .map(({ id }) => ({ id, value: this.guesses[id], far: Math.abs(this.guesses[id] - answer) }));
     this.results = rows.map(row => {
       const place = rows.filter(other => other.far < row.far).length;
-      return { id: row.id, value: row.value, place, order: orderPoints(place, this.players.length, stake), close: closePoints(row.value, answer, stake) };
+      return { id: row.id, value: row.value, place, order: orderPoints(place, this.players.length, stake), close: closePoints(row.value, answer, closeStake) };
     }).sort((a, b) => a.place - b.place);
     for (const { id, order, close } of this.results) this.points[id] += order + close;
     this.event(`Risposta ${answer}`);

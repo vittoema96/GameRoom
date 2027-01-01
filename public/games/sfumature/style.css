@@ -1,0 +1,122 @@
+/* Sfumature: il campionario di un colorificio, su un grigio neutro che non altera i colori */
+
+@font-face { font-family: Dela; src: url(/vendor/dela-gothic-one.woff2) format('woff2'); font-display: block; }
+
+[data-skin=sfumature] {
+  --mat: #2a2a2d;
+  --mat-deep: #38383d;
+  --ink: #fff;
+  --paper: #45454b;
+  --red: #ff6a5e;
+  --blue: #6fc3ff;
+  --label: #1d1d1f;
+  --display: Dela, 'Arial Black', sans-serif;
+  --pattern: url(/games/sfumature/chips.svg) var(--mat);
+  /* A scalini come la tavolozza, non sfumato. */
+  --steps: linear-gradient(90deg, #ff5a6e 0 11.1%, #ff8a3c 0 22.2%, #ffc531 0 33.3%, #a6d83b 0 44.4%, #35cf8f 0 55.5%, #35c5e6 0 66.6%, #5e9cff 0 77.7%, #a583ff 0 88.8%, #ff6fc0 0);
+}
+[data-skin=sfumature] h1 { font-size: 20px; }
+[data-skin=sfumature] .logo { width: max-content; max-width: 100%; margin: 0 auto; font-size: min(12vw, 52px); text-shadow: none; color: transparent; background: var(--steps); -webkit-background-clip: text; background-clip: text; }
+[data-skin=sfumature] .about > b { font-size: 19px; }
+[data-skin=sfumature] .big { font-size: 18px; }
+/* I colori restano fermi e si consumano uno alla volta, da destra, invece di stringersi tutti insieme. */
+[data-skin=sfumature] .ropes i { background: var(--steps); transform: none; clip-path: inset(0 calc(100% - 100% * var(--left, 1)) 0 0 round 2px); transition: clip-path .2s linear; }
+/* Il carattere è largo, e l'indizio può avere venti lettere. */
+[data-skin=sfumature] .card div { padding-inline: 13%; }
+[data-skin=sfumature] .card b { font-size: min(9vw, 40px); line-height: 1.1; overflow-wrap: anywhere; }
+[data-game=sfumature] .hurry .seconds { color: var(--red); }
+
+/* ---------- la mazzetta */
+
+.swatches { display: block; overflow: visible; }
+.swatches .back { fill: #fff; stroke: #101012; stroke-width: 4; stroke-linejoin: round; }
+.swatches .strip { transform-origin: 120px 168px; animation: 5s infinite cubic-bezier(.3, 1.3, .5, 1); }
+.swatches .unknown { fill: #d9d9de; animation: sfu-guess 5s infinite step-end; }
+.swatches .eye { fill: #101012; }
+.swatches :is(.mouth, .caption) { fill: none; stroke: #101012; stroke-width: 4.5; stroke-linecap: round; }
+.swatches .caption { stroke: #c4c4ca; stroke-width: 6; }
+.swatches .front { transform-origin: 120px 178px; animation: sfu-nod 5s infinite; }
+.swatches .s0 { animation-name: sfu-s0; } .swatches .s1 { animation-name: sfu-s1; } .swatches .s2 { animation-name: sfu-s2; }
+.swatches .s4 { animation-name: sfu-s4; } .swatches .s5 { animation-name: sfu-s5; } .swatches .s6 { animation-name: sfu-s6; }
+@keyframes sfu-s0 { 0%, 92%, 100% { transform: none; } 18%, 78% { transform: rotate(-60deg); } }
+@keyframes sfu-s1 { 0%, 92%, 100% { transform: none; } 18%, 78% { transform: rotate(-40deg); } }
+@keyframes sfu-s2 { 0%, 92%, 100% { transform: none; } 18%, 78% { transform: rotate(-20deg); } }
+@keyframes sfu-s4 { 0%, 92%, 100% { transform: none; } 18%, 78% { transform: rotate(20deg); } }
+@keyframes sfu-s5 { 0%, 92%, 100% { transform: none; } 18%, 78% { transform: rotate(40deg); } }
+@keyframes sfu-s6 { 0%, 92%, 100% { transform: none; } 18%, 78% { transform: rotate(60deg); } }
+@keyframes sfu-guess { 0% { fill: #d9d9de; } 20% { fill: #ff8a3c; } 32% { fill: #35cf8f; } 44% { fill: #ffc531; } 56% { fill: #6fa8ff; } 68% { fill: #ff8fc8; } 80% { fill: #d9d9de; } }
+@keyframes sfu-nod { 0%, 18%, 80%, 100% { transform: none; } 26%, 50%, 74% { transform: rotate(-4deg); } 38%, 62% { transform: rotate(4deg); } }
+
+/* ---------- il campioncino: colore sopra, etichetta sotto; in gioco di fianco, per lasciare posto alla tavolozza */
+
+.sfu-chip { display: flex; overflow: hidden; border-radius: 8px; color: var(--label); background: #fff; }
+.sfu-chip > i { flex: none; width: 74px; display: grid; place-items: center; font: 400 30px/1 var(--display); color: #8d8d95; background: repeating-linear-gradient(45deg, #dcdce1 0 8px, #ececf0 8px 16px); }
+.sfu-chip.known > i { animation: sfu-pop .35s cubic-bezier(.2, 1.6, .4, 1); }
+.sfu-chip > div { flex: 1; min-width: 0; padding: 7px 12px 8px; display: grid; gap: 1px; align-content: center; line-height: 1.2; }
+.sfu-chip b { font: 400 20px/1.15 var(--display); overflow-wrap: anywhere; }
+.sfu-chip span:not(.who) { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.sfu-chip small { font-size: 12px; font-weight: 600; color: #55555c; }
+.sfu-chip .who { padding: 0 6px; border-radius: 5px; font-size: 12px; }
+@keyframes sfu-pop { from { transform: scale(.5); } }
+
+/* ---------- scegliere il colore */
+
+.sfu-write .hint { padding: 2px 0; text-align: center; }
+.sfu-options { flex: 1 1 200px; min-height: 150px; max-height: 340px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sfu-option { min-height: 70px; border-radius: 8px; overflow: hidden; transition: transform .15s; }
+.sfu-option::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 24px; font-size: 16px; line-height: 24px; text-align: center; color: var(--label); background: #fff; }
+.sfu-option[aria-pressed=true] { outline: 4px solid #fff; outline-offset: 3px; transform: scale(.94); }
+.sfu-option[aria-pressed=true]::after { content: '✓'; }
+.sfu-field label { margin-bottom: 4px; }
+.sfu-field small { display: block; margin-top: 5px; font-size: 13px; }
+.sfu-field input { color: var(--label); background: #fff; }
+.sfu-field input::placeholder { color: #6b6b73; }
+.sfu-field input:disabled { opacity: .7; }
+.sfu-send { display: flex; gap: 8px; }
+.sfu-send button { flex: none; padding-inline: 18px; color: var(--mat); background: var(--ink); }
+.sfu-send button:disabled { opacity: .5; }
+
+/* ---------- la tavolozza */
+
+.sfu-board { position: relative; flex: 1 1 0; min-height: 300px; border-radius: 8px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.sfu-board.live { touch-action: none; cursor: crosshair; }
+.sfu-cells { position: absolute; inset: 0; display: grid; grid-template: repeat(30, minmax(0, 1fr)) / repeat(16, minmax(0, 1fr)); overflow: hidden; border-radius: 8px; }
+.sfu-cells i { transition: opacity .12s; }
+.sfu-cells .off { opacity: .13; }
+.sfu-pins { position: absolute; inset: 0; pointer-events: none; }
+.sfu-pin { position: absolute; width: 22px; height: 22px; margin: -11px; border: 2px solid #1c1712 !important; border-radius: 50%; font-size: 12px; font-weight: 800; line-height: 18px; text-align: center; box-shadow: 0 0 0 1.5px #fff; animation: sfu-pop .25s cubic-bezier(.2, 1.6, .4, 1); }
+.sfu-pin.sfu-mine { z-index: 1; width: 26px; height: 26px; margin: -13px; line-height: 22px; box-shadow: 0 0 0 3px #fff, 0 2px 8px rgb(0 0 0 / .6); animation: none; }
+.sfu-pin.sfu-old { width: 18px; height: 18px; margin: -9px; font-size: 11px; line-height: 14px; color: #fff; background: #1c1712; animation: none; }
+.sfu-target { position: absolute; z-index: 2; border-radius: 2px; outline: 3px solid #fff; box-shadow: 0 0 0 6px #1c1712; pointer-events: none; }
+.sfu-lens { position: absolute; z-index: 3; width: 150px; height: 150px; display: grid; grid-template: repeat(5, 1fr) / repeat(5, 1fr); overflow: hidden; border: 4px solid #fff; border-radius: 50%; background: var(--mat); box-shadow: 0 0 0 2px #1c1712, 0 8px 20px rgb(0 0 0 / .5); pointer-events: none; }
+.sfu-lens i:nth-child(13) { z-index: 1; outline: 3px solid #fff; box-shadow: 0 0 0 5px #1c1712; }
+.sfu-wait { min-height: 60px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; text-align: center; }
+
+/* ---------- risultato */
+
+.sfu-result .sfu-board { flex: none; height: max(300px, 50dvh); }
+.sfu-note { min-height: 44px; display: grid; place-items: center; font-weight: 700; }
+.sfu-list { list-style: none; padding: 0; display: grid; gap: 5px; }
+.sfu-list li { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 4px 12px; border-radius: 8px; background: var(--paper); }
+.sfu-list .sfu-own { box-shadow: 0 0 0 3px var(--ink); }
+.sfu-list small { font-size: 13px; }
+.sfu-list b { margin-left: auto; font: 400 16px/1 var(--display); }
+.sfu-list .sfu-missing { flex-wrap: wrap; font-size: 14px; }
+
+/* ---------- il campionario finale */
+
+.sfu-collection { display: grid; gap: 10px; }
+.sfu-collection > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sfu-collection .sfu-chip { flex-direction: column; text-align: left; }
+.sfu-collection .sfu-chip > i { width: 100%; height: 84px; }
+.sfu-collection .sfu-chip > div { align-content: start; gap: 3px; }
+.sfu-collection b { font-size: 16px; }
+.sfu-collection span:not(.who) { font-size: 14px; }
+
+@media (max-height: 700px) {
+  .sfu-chip > i { width: 58px; }
+  .sfu-chip > div { padding-block: 4px 5px; }
+  .sfu-chip b { font-size: 17px; }
+  .sfu-chip span:not(.who) { font-size: 14px; }
+  .sfu-options { min-height: 130px; }
+}

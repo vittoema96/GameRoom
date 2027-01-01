@@ -33,7 +33,7 @@ body {
   max-width: 480px;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: max(12px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom));
+  padding: max(12px, env(safe-area-inset-top)) 16px calc(max(12px, env(safe-area-inset-bottom)) + var(--throwing, 0px));
   display: flex;
   flex-direction: column;
 }
@@ -83,13 +83,15 @@ footer { margin-top: auto; text-align: center; }
 
 /* ---------- timer: tre corde che si ritirano */
 
-/* A destra c'è il pulsante del menu, che resta fermo mentre la pagina scorre. */
-header { display: grid; grid-template: minmax(36px, auto) auto / 1fr auto; align-items: center; padding-right: 50px; }
+/* A destra ci sono il pulsante del menu e quello per lanciare, che restano fermi mentre la pagina scorre. */
+body { --corner: 50px; }
+body.can-throw { --corner: 100px; }
+header { display: grid; grid-template: minmax(36px, auto) auto / 1fr auto; column-gap: 8px; align-items: center; padding-right: var(--corner); }
 header .clock { display: contents; }
 .seconds { font: 400 32px/1 var(--display); text-align: right; font-variant-numeric: tabular-nums; }
 header .seconds { grid-area: 1 / 2; min-width: 2.2ch; }
 .ropes { display: grid; gap: 4px; }
-header .ropes { grid-column: 1 / -1; margin: 8px -50px 0 0; }
+header .ropes { grid-column: 1 / -1; margin: 8px calc(-1 * var(--corner)) 0 0; }
 .ropes i { height: 4px; border-radius: 2px; background: var(--red); transform: scaleX(var(--left, 1)); transform-origin: left; transition: transform .2s linear; }
 .ropes i:nth-child(2) { background: var(--paper); }
 .ropes i:nth-child(3) { background: var(--blue); }
@@ -123,14 +125,14 @@ span.who { display: inline-block; max-width: 100%; padding: 1px 9px; border-radi
 .crew .gone .who { text-decoration: line-through; opacity: .35; }
 @keyframes check { from { transform: scale(0); } }
 /* Resta in vista anche quando la pagina scorre, perché il tempo è poco. */
-.ready { position: sticky; bottom: 0; z-index: 2; margin: auto -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); padding: 8px 16px max(6px, env(safe-area-inset-bottom)); background: var(--mat); }
+.ready { position: sticky; bottom: var(--throwing, 0px); z-index: 2; margin: auto -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); padding: 8px 16px max(6px, env(safe-area-inset-bottom)); background: var(--mat); }
 .ready .clock { display: grid; grid-template-columns: 1fr 2.2ch; align-items: center; gap: 12px; margin-bottom: 8px; font: 400 26px/1 var(--display); }
 .ready .seconds { grid-area: 1 / 2; font-size: 26px; }
 .ready .ropes { grid-area: 1 / 1; }
 .ready .hint { padding: 6px 0; font-size: 14px; }
 .ready [aria-pressed=true] { color: var(--ink); background: var(--paper); }
 /* «Avanti», dopo una rivelazione: il posto è lo stesso di «Pronto». */
-.next { position: sticky; bottom: 0; z-index: 2; margin: auto -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); padding: 8px 16px max(12px, env(safe-area-inset-bottom)); background: var(--mat); box-shadow: 0 -10px 12px -6px var(--mat); animation: fade .3s both; }
+.next { position: sticky; bottom: var(--throwing, 0px); z-index: 2; margin: auto -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); padding: 8px 16px max(12px, env(safe-area-inset-bottom)); background: var(--mat); box-shadow: 0 -10px 12px -6px var(--mat); animation: fade .3s both; }
 /* Finché non serve lascia il suo posto: comparendo non sposta niente e non copre l'ultima riga. */
 .next[hidden] { display: block !important; visibility: hidden; animation: none; }
 .next .big:disabled { color: var(--ink); background: var(--paper); font-size: 17px; overflow-wrap: anywhere; }
@@ -149,8 +151,10 @@ span.who { display: inline-block; max-width: 100%; padding: 1px 9px; border-radi
 .final .podium h1 { max-width: 100%; padding: 8px 20px 12px; font-size: 34px; border-radius: 10px; transform: rotate(-3deg); overflow-wrap: anywhere; }
 /* In cima, senza titolo sopra, non deve finire sotto il pulsante del menu. */
 .final > .hint:first-child { padding: 0 44px; }
+/* Con due pulsanti in alto il titolo non ci sta di fianco: va sotto. */
+.can-throw .final > :first-child { margin-top: 40px; padding-inline: 0; }
 .nickname { margin-top: -6px; font: 400 18px/1.2 var(--display); }
-.end { position: sticky; bottom: 0; z-index: 3; margin: auto -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); padding: 10px 16px max(12px, env(safe-area-inset-bottom)); background: var(--mat); box-shadow: 0 -10px 12px -6px var(--mat); }
+.end { position: sticky; bottom: var(--throwing, 0px); z-index: 3; margin: auto -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); padding: 10px 16px max(12px, env(safe-area-inset-bottom)); background: var(--mat); box-shadow: 0 -10px 12px -6px var(--mat); }
 .end .hint { padding: 4px 0; }
 .facts { padding: 4px 14px; border-radius: 12px; background: var(--paper); }
 .facts summary { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; cursor: pointer; }
@@ -321,6 +325,12 @@ body:has(.home, .lobby, .opening, .overall, .final) { background: var(--pattern)
 .about { min-width: 0; line-height: 1.25; }
 .about > b { display: block; font: 400 25px/1.1 var(--display); }
 .about > span { display: block; margin-top: 3px; font-size: 14px; font-weight: 600; }
+/* Un gioco per cui si è in troppo pochi: spento, ma i pulsanti restano vivi perché si può aggiungere lo stesso. */
+.game.short, .lineup .short { --pattern: #b9bdbb; color: #2b2f2d; }
+.short :is(.art, .grip) { filter: grayscale(1); opacity: .55; }
+.short :is(.want, .tool) { color: #2b2f2d; background: #fff; }
+.short .want[aria-pressed=true] { color: #fff; background: #2b2f2d; }
+.least { display: inline-block; margin-top: 5px; padding: 2px 8px; border-radius: 6px; font-size: 13px; font-style: normal; font-weight: 700; color: #fff; background: #2b2f2d; }
 .voters { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-height: 24px; margin-top: 4px; }
 .voters strong { margin-right: 4px; font-size: 14px; }
 .voters .who { padding: 0 7px; font-size: 12px; border-radius: 6px; }
@@ -454,16 +464,18 @@ body { overflow-x: clip; }
 .throwing small { margin-top: 2px; font-size: 13px; font-weight: 500; }
 .hit { position: fixed; left: 0; top: 0; z-index: 7; pointer-events: none; }
 .hit-from {
-  position: fixed; left: 50%; bottom: 96px; z-index: 7; width: max-content; max-width: calc(100vw - 32px); padding: 6px 12px 6px 7px; border-radius: 12px;
+  position: fixed; left: 50%; bottom: calc(96px + var(--throwing, 0px)); z-index: 7; width: max-content; max-width: calc(100vw - 32px); padding: 6px 12px 6px 7px; border-radius: 12px;
   color: var(--ink); background: var(--paper); font-size: 15px; font-weight: 700; transform: translateX(-50%); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s, visibility .15s;
 }
 .hit-from.show { opacity: .85; visibility: visible; }
 .throw-button {
-  position: fixed; z-index: 5; right: max(12px, 50vw - 228px); bottom: calc(84px + env(safe-area-inset-bottom)); min-height: 48px; padding: 2px 10px 2px 6px;
-  display: flex; align-items: center; gap: 6px; border-radius: 24px; color: var(--ink); background: var(--paper); box-shadow: 0 0 0 2px var(--ink), 0 6px 14px rgb(0 0 0 / .3);
+  position: fixed; z-index: 6; top: max(8px, env(safe-area-inset-top)); right: calc(max(12px, 50vw - 228px) + 50px); width: 44px; min-height: 40px; padding: 0; display: grid; place-items: center;
+  border-radius: 12px; color: var(--ink); background: var(--paper); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ink) 35%, transparent);
 }
-.throw-button canvas { width: 38px; height: 38px; }
-.throw-button b { min-width: 24px; padding: 2px 6px; border-radius: 12px; font-size: 14px; line-height: 20px; text-align: center; color: var(--paper); background: var(--ink); }
+.throw-button[aria-expanded=true] { box-shadow: 0 0 0 3px var(--ink); }
+.throw-button canvas { width: 34px; height: 34px; }
+.throw-button.empty canvas { opacity: .4; }
+.throw-button b { position: absolute; right: -5px; bottom: -5px; min-width: 18px; padding: 0 4px; border-radius: 9px; font-size: 12px; line-height: 18px; text-align: center; color: var(--paper); background: var(--ink); }
 .throw-panel {
   position: fixed; z-index: 5; bottom: 0; left: 50%; width: min(100%, 480px); display: grid; gap: 10px; padding: 10px 14px max(12px, env(safe-area-inset-bottom));
   color: var(--ink); background: var(--paper); border-radius: 18px 18px 0 0; box-shadow: 0 0 0 2px var(--ink), 0 -8px 24px rgb(0 0 0 / .3); transform: translateX(-50%);
@@ -471,10 +483,10 @@ body { overflow-x: clip; }
 .throw-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .throw-head h2 { margin: 0; font-size: 18px; text-align: left; overflow-wrap: anywhere; }
 .throw-head button { flex: none; background: color-mix(in srgb, var(--ink) 12%, var(--paper)); }
-.throw-people { display: flex; flex-wrap: wrap; gap: 8px; max-height: 27dvh; padding: 4px; margin: -4px; overflow-y: auto; }
-.throw-people button { min-height: 44px; padding: 4px 14px; font-size: 15px; }
+.throw-people { display: flex; gap: 8px; padding: 4px 14px; margin: -4px -14px; overflow-x: auto; scrollbar-width: none; }
+.throw-people button { flex: none; min-height: 44px; padding: 4px 14px; font-size: 15px; }
 .throw-people [aria-pressed=true] { box-shadow: 0 0 0 3px var(--ink); }
-.throw-people :disabled { opacity: .4; }
+.throw-people .safe { opacity: .5; }
 .throw-items { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
 .throw-items button { min-height: 48px; padding: 0; display: grid; place-items: center; background: none; box-shadow: none; }
 .throw-items canvas { width: 48px; height: 48px; max-width: 100%; }
