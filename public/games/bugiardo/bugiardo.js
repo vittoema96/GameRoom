@@ -134,7 +134,7 @@ function voteScreen() {
       : `${progress()}. Puoi ancora cambiare`;
   };
   return {
-    el: h('section.bug-vote', {}, h('div.bug-top', {}, header(title()), others.el, card.el, count), h('div.bug-options', {}, buttons)),
+    el: h('section.bug-vote', {}, h('div.bug-top', {}, header(title()), others.el, card.el, count), h(`div.bug-options${buttons.length >= 8 ? '.many' : ''}`, {}, buttons)),
     update: paint,
   };
 }

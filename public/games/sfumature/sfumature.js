@@ -57,7 +57,7 @@ const title = () => `Colore ${view.turn} di ${view.turns}`;
 function writeScreen() {
   const { lap, options, maxLength, draft } = view;
   let pick = draft?.pick ?? null;
-  const others = roster();
+  const others = roster(undefined, 'scritto');
   const input = h('input', {
     id: 'sfu-word', type: 'text', maxlength: maxLength, autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', placeholder: 'Una parola sola', value: draft?.text ?? '',
     oninput: () => { saver.touch(); paint(); },
@@ -110,7 +110,7 @@ function aimScreen() {
   const { beatNo, phase } = view;
   const shot = phase === 'AIM' ? 1 : 0;
   let cell = view.myPins[shot];
-  const others = roster(guessing);
+  const others = roster(guessing, 'puntato');
   const send = done => act('pin', () => ({ turn: beatNo, shot, cell, done }), { quiet: !done });
   const board = palette({
     onPick(next, settled) {
@@ -148,7 +148,7 @@ function waitScreen() {
 
 /** Chi ha dato l'indizio guarda le puntine arrivare. */
 function watchScreen() {
-  const others = roster(guessing);
+  const others = roster(guessing, 'puntato');
   const board = palette();
   board.target(view.cell);
   const count = h('p.hint.sfu-wait', { 'aria-live': 'polite' });

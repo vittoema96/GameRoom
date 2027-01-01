@@ -235,6 +235,13 @@ export class PiuOMeno extends Game {
   // ---------------------------------------------------------------- viste
 
   phaseView(me, withDrafts) {
+    const v = this.screenPhase();
+    if (this.phase === 'PICK' && withDrafts && me.id === this.picker) v.draft = this.pick;
+    if (this.phase === 'GUESS') v.myBet = this.bets[me.id] ?? null;
+    return v;
+  }
+
+  screenPhase() {
     if (this.phase === 'FINAL') return {};
     const { topic, text, about, source } = QUESTIONS[this.question];
     const v = {
@@ -243,15 +250,10 @@ export class PiuOMeno extends Game {
       /** Il giro in corso: in ognuno scelgono tutti una volta. */
       lap: this.order.slice(0, this.turn).filter(id => id === this.picker).length, laps: this.settings.ROUNDS,
     };
-    if (this.phase === 'PICK') {
-      v.skipped = this.skipped;
-      if (withDrafts && me.id === this.picker) v.draft = this.pick;
-      return v;
-    }
+    if (this.phase === 'PICK') return Object.assign(v, { skipped: this.skipped });
     v.pick = this.pick;
     if (this.phase === 'GUESS') {
       v.stakes = this.stakes.bets;
-      v.myBet = this.bets[me.id] ?? null;
       v.blocked = BETS.filter(bet => !possible(bet, this.pick, this.settings.MUCH));
       return v;
     }

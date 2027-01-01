@@ -89,6 +89,9 @@ button.cat-card { transition: transform .12s, box-shadow .12s; }
 .cat-options .cat-card { min-height: 54px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 16px; font-size: 17px; }
 .cat-options .cat-card[aria-pressed=true] { transform: none; }
 .cat-options span { min-width: 0; }
+/* In tanti due colonne, per confrontarle tutte senza scorrere. */
+.cat-options.many { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.many .cat-card { flex-wrap: wrap; align-content: center; gap: 0 6px; min-height: 52px; padding: 5px 10px; font-size: 15px; line-height: 1.15; }
 .cat-options small { flex: none; font-size: 13px; }
 .cat-card.cat-own { color: var(--ink); background: none; border: 2px dashed var(--ink); }
 
@@ -127,3 +130,54 @@ button.cat-card { transition: transform .12s, box-shadow .12s; }
   .cat-card.cat-white { min-height: 44px; }
   .cat-options .cat-card { min-height: 48px; font-size: 16px; }
 }
+
+/* ---------- telefoni bassi: le regole sono lunghe e chi è pronto deve restare in vista */
+
+@media (max-height: 880px) {
+  [data-skin=cattive] .opening .logo { font-size: min(14.5vw, 62px) !important; }
+  [data-skin=cattive] .opening .poster svg { width: min(44%, 15dvh); }
+  [data-skin=cattive] .opening .how li { padding: 5px 10px; font-size: 14px; line-height: 1.15; }
+}
+@media (max-height: 700px) {
+  [data-skin=cattive] .opening .poster svg { width: 5.5dvh; }
+  [data-skin=cattive] .opening .how li { padding: 3px 9px; font-size: 13px; }
+}
+
+/* ---------- lo schermo comune: misure in --u, vedi /tv.css */
+
+.tv .cat-tv { flex: 1; min-height: 0; gap: calc(28 * var(--u)); }
+.tv .cat-phrase { flex: none; padding: calc(30 * var(--u)) calc(52 * var(--u)) calc(38 * var(--u)); border-radius: calc(30 * var(--u)); text-align: center; }
+.tv .cat-text { font-size: calc(54 * var(--u)) !important; line-height: 1.32; text-wrap: balance; }
+.tv .cat-gap { padding: 0 calc(18 * var(--u)) calc(4 * var(--u)); border-radius: calc(14 * var(--u)); }
+.tv .cat-gap.empty { width: calc(260 * var(--u)); border-width: calc(5 * var(--u)); }
+.tv .cat-stage { min-height: 0; gap: calc(36 * var(--u)); }
+.tv .cat-stage .cat-phrase { padding: calc(60 * var(--u)) calc(80 * var(--u)) calc(70 * var(--u)); }
+.tv .cat-stage .cat-phrase .cat-text { font-size: calc(92 * var(--u)) !important; }
+.tv .cat-stage.many .cat-phrase { padding: calc(36 * var(--u)) calc(60 * var(--u)) calc(44 * var(--u)); }
+.tv .cat-stage.many .cat-phrase .cat-text { font-size: calc(64 * var(--u)) !important; }
+.tv .cat-dots { gap: calc(16 * var(--u)); padding: 0; }
+.tv .cat-dots i { width: calc(22 * var(--u)); height: calc(22 * var(--u)); border-width: calc(4 * var(--u)); }
+.cat-tv-say { min-height: 1.3em; text-align: center; font-size: calc(44 * var(--u)); font-weight: 700; }
+.tv .cat-tv .cat-rando { padding: 0 calc(20 * var(--u)) calc(3 * var(--u)); border-radius: calc(14 * var(--u)); }
+.cat-tv-shame { display: block; color: var(--red); font: 400 calc(70 * var(--u))/1.1 var(--display); }
+.cat-tv-cards { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: calc(18 * var(--u)); padding: 0; list-style: none; }
+.cat-tv-cards li { min-width: 0; min-height: 0; display: flex; align-items: center; padding: calc(8 * var(--u)) calc(32 * var(--u)); border-radius: calc(22 * var(--u)); font-size: calc(42 * var(--u)); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; color: var(--card-ink); background: var(--card); }
+.cat-tv-cards.many { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cat-tv-cards.many li { padding-inline: calc(24 * var(--u)); font-size: calc(33 * var(--u)); }
+.cat-tv-cards.crowd { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(12 * var(--u)); }
+.cat-tv-cards.crowd li { padding-inline: calc(18 * var(--u)); border-radius: calc(16 * var(--u)); font-size: calc(25 * var(--u)); }
+.cat-stage .cat-tv-cards { flex: none; }
+.cat-tv-all .cat-stage { gap: calc(22 * var(--u)); }
+.cat-tv-all .cat-stage .cat-phrase { padding: calc(24 * var(--u)) calc(50 * var(--u)) calc(30 * var(--u)); animation: none; }
+.cat-tv-all .cat-stage .cat-phrase .cat-text { font-size: calc(48 * var(--u)) !important; }
+.cat-tv-all .cat-tv-cards { display: none; }
+.tv .cat-board { padding: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(12 * var(--u)); }
+.tv .cat-board li { min-width: 0; padding: calc(12 * var(--u)) calc(22 * var(--u)) calc(14 * var(--u)); border-width: calc(5 * var(--u)); border-radius: calc(18 * var(--u)); font-size: calc(28 * var(--u)); }
+.tv .cat-board li > div { gap: calc(6 * var(--u)) calc(14 * var(--u)); margin-top: calc(6 * var(--u)); font-size: calc(24 * var(--u)); }
+.tv .cat-board b { font-size: calc(38 * var(--u)); }
+.tv .cat-board.crowd { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(8 * var(--u)); }
+.tv .cat-board.crowd li { padding: calc(6 * var(--u)) calc(14 * var(--u)); font-size: calc(21 * var(--u)); }
+.tv .cat-board.crowd li > div { font-size: calc(19 * var(--u)); }
+.tv .cat-board.crowd b { font-size: calc(27 * var(--u)); }
+/* Le lettere gotiche escono dalla riga: senza questo spazio la schermata sembra piena e si rimpicciolisce. */
+[data-skin=cattive] .tv-room strong { line-height: 1.5; }

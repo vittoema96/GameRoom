@@ -97,7 +97,7 @@ function drawScreen() {
     saver.cancel();
     send(true);
   }, () => send(false), { verb: 'finito', extras: [tool('undo', 'Annulla l\'ultimo tratto', () => pad.undo()), tool('trash', 'Cancella tutto', () => pad.clear())] });
-  const others = roster();
+  const others = roster(undefined, 'finito');
   const el = h('section.draw', {}, header(view.rounds === 1 ? 'Un disegno' : `Disegno ${round} di ${view.rounds}`), others.el,
     ideaBar(), pad.sheetView(), pad.toolbar(), bar.el);
   const refresh = () => {
@@ -134,7 +134,11 @@ function breakScreen() {
 
 function sloganScreen() {
   let texts = [...(view.draft?.texts ?? [])];
-  const others = roster();
+  // Qui nessuno finisce prima: si vede quanto state scrivendo.
+  const others = roster(() => false, '', () => {
+    const written = view.players.reduce((sum, p) => sum + (p.count ?? 0), 0);
+    return written === 1 ? '1 slogan scritto finora' : `${written} slogan scritti finora`;
+  });
   const input = h('textarea', {
     id: 'slogan', value: view.draft?.typed ?? '', rows: 2, maxLength: view.maxLength, enterkeyhint: 'enter', autocapitalize: 'characters', placeholder: 'Una frase, un motto o anche solo una parola',
     oninput: () => { saver.touch(); refresh(); },
@@ -195,7 +199,7 @@ function matchScreen() {
     return { d: saved?.[0] ?? null, s: saved?.[1] ?? null };
   });
   let active = 0;
-  const others = roster();
+  const others = roster(undefined, 'finito');
   const complete = m => m.d !== null && m.s !== null;
   const send = (done, quiet) => act('match', () => ({ pairs: made.filter(complete).map(m => [m.d, m.s]), done }), { quiet });
   const saver = draftSaver(send);
@@ -364,7 +368,7 @@ export function resultScreen() {
 
 // ------------------------------------------------------------------ finale
 
-export const card = (s, title, detail) => h('article', {}, h('h2', {}, title), h('p', {}, detail), tint(h('h1', {}, s.maker), s.maker),
+export const card = (s, title, detail) => h('article', {}, h('h2', {}, title), h('p', {}, detail), tint(h('h1.maker', {}, s.maker), s.maker),
   h('div.champion', {}, shirt(view.code, s)), label(s));
 
 /** Con la doppietta la vincitrice è una sola. */

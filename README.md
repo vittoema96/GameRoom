@@ -115,7 +115,7 @@ pagina durante il gioco e la sua scheda in lobby.
 Struttura, posizioni e testi invece sono uguali in tutti i giochi, e stanno in `public/room.js`:
 
 - il **menu** in alto a destra: suoni, musica, vibrazione, regole, uscita e, per l'host, «Chiudi il gioco»;
-- `roster()` e `progress()`: chi manca, coi nomi e con «Hanno risposto 3 su 5», in ogni fase in cui si aspettano gli altri;
+- `roster()` e `progress()`: chi manca, in una riga sotto al titolo, in ogni fase in cui si aspettano gli altri: i nomi se sono al massimo tre, altrimenti «Hanno risposto 3 su 5»;
 - `score(punti)`: i punti appena fatti e il posto in classifica, subito sotto l'esito;
 - **«Avanti»**: compare da solo finita ogni rivelazione, se il gioco dice quanto dura (`revealMs` in `enter`). Quando l'hanno toccato tutti
   quelli in linea si passa oltre; chi non lo tocca vede tutto fino in fondo. In T-KO sta sul ring, al posto del VS (`slot`);
@@ -137,6 +137,7 @@ Anche le musichette non sono file audio ma spartiti: `public/theme.js` per la Ga
 su tutti i telefoni finché non la si spegne dal menu, e per non sovrapporsi a caso tutti prendono il punto del giro dall'ora.
 
 Negli ultimi 10 secondi il timer diventa rosso, e a 10, 5, 3, 2 e 1 avvisa con suono e vibrazione chi non ha ancora finito.
+Negli ultimi 5 chi non ha finito vede anche un bordo rosso che pulsa intorno allo schermo.
 Intanto parte il `finale` del gioco, uno spartito di 10 secondi esatti che si chiude allo scadere. Lo sentono tutti, anche dove il tempo lo
 vede solo qualcuno: quelle fasi stanno in `tense`. Nelle pause col «Pronto» la musica resta quella di sempre e si avvisa solo a 3, 2 e 1. Un gioco che non deve far capire quanto manca, come Al Secondo, non ha `finale`.
 
@@ -146,7 +147,7 @@ vede solo qualcuno: quelle fasi stanno in `tense`. Nelle pause col «Pronto» la
 `screenView()` di `src/game.js`, **mai** la vista di un giocatore: in Impostore, per esempio, conterrebbe la parola. Di base mostra presentazione, fase, tempo, chi manca e
 classifica. Un gioco aggiunge la sua parte con `screenPhase()` sul server, solo con quello che tutti possono sapere, e con `tv` nel suo oggetto, una funzione per fase come in
 `screens`. Le fasi in cui anche tempo e chi ha finito aiuterebbero stanno in `static BLIND`, come in Al Secondo.
-Chi non ha `tv`, o non ce l'ha per quella fase, mostra la schermata di base. Gli esempi sono `public/games/bugiardo/tv.js` e `public/games/tko/tv.js`; i pezzi comuni (titolo col
+Chi non ha `tv`, o non ce l'ha per quella fase, mostra la schermata di base. Hanno la loro T-KO, Bugiardo, Carte Cattive, Stime, Più o Meno e Mente Alveare, in `public/games/<gioco>/tv.js`; i pezzi comuni (titolo col
 tempo, riga in fondo, schermata di base) sono in `public/tv-parts.js`, dove `fit()` rimpicciolisce una schermata finché ci sta.
 
 Al posto del menu ci sono i pulsanti in basso a destra, che spariscono insieme al puntatore dopo 3 secondi senza muovere il mouse.

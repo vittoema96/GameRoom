@@ -3,6 +3,7 @@ import { act, confirmBar, draftSaver, finalScreen, header, me, number, progress,
 import { buzz, play } from '/sound.js';
 import { cover } from './cover.js';
 import { finale, music } from './music.js';
+import { tv } from './tv.js';
 
 /** Le schermate di Carte Cattive. Le regole stanno in src/games/cattive. */
 export const cattive = {
@@ -19,6 +20,7 @@ export const cattive = {
   nickname: many => (many ? 'Fanno morire dal ridere' : 'Fa morire dal ridere'),
 
   screens: { PICK: pickScreen, SHOW: showScreen, VOTE: voteScreen, RESULT: resultScreen, FINAL: historyScreen },
+  tv,
 
   key: v => [v.phase, v.round].join('/'),
 
@@ -27,13 +29,13 @@ export const cattive = {
   summary: ({ ROUNDS }) => (ROUNDS === 1 ? '1 turno' : `${ROUNDS} turni`),
 };
 
-const title = () => `Turno ${view.round} di ${view.rounds}`;
+export const title = () => `Turno ${view.round} di ${view.rounds}`;
 
 /** In testa alla frase o dopo un punto interrogativo la carta comincia un periodo, quindi vuole la maiuscola. */
 const fitting = (before, card) => (/(^|[?!.]\s*)$/.test(before) ? card.charAt(0).toUpperCase() + card.slice(1) : card);
 
 /** La frase con il buco, che fill(carta) riempie; vuota se la carta non c'è. */
-function sentence(text, card = '') {
+export function sentence(text, card = '') {
   const [before, after] = text.split('____');
   const gap = h('span.cat-gap');
   const el = h('p.cat-text', {}, before, gap, after);
@@ -51,7 +53,7 @@ function pickScreen() {
   const { round, hand, blank, draft } = view;
   /** L'id della carta toccata, 'blank' per quella bianca o null. */
   let choice = draft ? draft.card ?? 'blank' : null;
-  const others = roster();
+  const others = roster(undefined, 'scelto');
   const phrase = sentence(view.text);
   const input = h('input', {
     id: 'cat-blank', type: 'text', value: draft?.text ?? '', maxlength: view.maxLength, autocomplete: 'off', autocapitalize: 'none', enterkeyhint: 'done',
@@ -111,7 +113,7 @@ function pickScreen() {
 // ------------------------------------------------------------------ lettura
 
 /** Le frasi completate a tutto schermo. Il momento lo dà il timer: chi rientra a metà vede quella che stanno leggendo gli altri. */
-function showScreen() {
+export function reading() {
   const { cards, each, text } = view;
   const pages = Array.from({ length: Math.ceil(cards.length / each) }, (_, k) => cards.slice(k * each, (k + 1) * each));
   const time = view.totalMs / pages.length;
@@ -129,7 +131,7 @@ function showScreen() {
     play('pop');
   };
   return {
-    el: h('section.cat-show', {}, header(title(), false), stage, dots),
+    stage, dots,
     // In pausa, o se il tempo cambia, si riparte da dove dice il server.
     update() {
       timers.forEach(clearTimeout);
@@ -142,13 +144,18 @@ function showScreen() {
   };
 }
 
+function showScreen() {
+  const { stage, dots, update, close } = reading();
+  return { el: h('section.cat-show', {}, header(title(), false), stage, dots), update, close };
+}
+
 // ------------------------------------------------------------------ voto
 
 function voteScreen() {
   const { round, cards, mine, text } = view;
   let choice = view.myVote;
   const phrase = sentence(text);
-  const others = roster();
+  const others = roster(undefined, 'votato');
   const count = h('p.hint', { 'aria-live': 'polite' });
   const buttons = cards.map((card, k) => h(`button.cat-card${k === mine ? '.cat-own' : ''}`, {
     type: 'button',
@@ -168,7 +175,7 @@ function voteScreen() {
     count.textContent = screen?.expired ? 'Tempo scaduto!' : choice === null ? 'Tocca quella che fa più ridere' : `${progress('votato')}. Puoi ancora cambiare`;
   };
   return {
-    el: h('section.cat-vote', {}, h('div.cat-top', {}, header(title()), others.el, h('div.cat-phrase', {}, phrase.el), count), h('div.cat-options', {}, buttons)),
+    el: h('section.cat-vote', {}, h('div.cat-top', {}, header(title()), others.el, h('div.cat-phrase', {}, phrase.el), count), h(`div.cat-options${buttons.length >= 8 ? '.many' : ''}`, {}, buttons)),
     update: paint,
   };
 }
@@ -176,12 +183,20 @@ function voteScreen() {
 // ------------------------------------------------------------------ risultato
 
 /** Prima la carta più votata, poi di chi è, poi tutte le altre. */
-const WINNER_MS = 1300;
-const AUTHOR_MS = 2900;
-const END_MS = 5000;
+export const WINNER_MS = 1300;
+export const AUTHOR_MS = 2900;
+export const END_MS = 5000;
 
 const author = card => (card.rando ? h('span.cat-rando', {}, card.name) : who(card.name));
 const voted = n => (n === 1 ? '1 voto' : `${n} voti`);
+
+/** Di chi sono le carte più votate. */
+export const credit = (best, shame) => [best.length > 1 ? 'A pari merito: ' : shame ? 'L\'ha giocata ' : 'È di ', ...best.flatMap(c => [author(c), ' ']),
+  `con ${voted(best[0].votes)}${best.length > 1 ? ' a testa' : ''}`];
+
+/** Le altre carte, dalla più votata. */
+export const ranked = (board, best) => [...board].sort((a, b) => b.votes - a.votes).map(c => h(`li${c.mine ? '.cat-mine' : ''}${best.includes(c) ? '.best' : ''}`, {},
+  h('p', {}, c.text), h('div', {}, author(c), h('span', {}, voted(c.votes)), c.points ? h('b', {}, `+${number(c.points)}`) : null)));
 
 function resultScreen() {
   const { round, board, winners, shame, text, totalMs, remainingMs } = view;
@@ -204,14 +219,13 @@ function resultScreen() {
   const authors = () => {
     if (!best.length || told > 1) return;
     told = 2;
-    lead.replaceChildren(best.length > 1 ? 'A pari merito: ' : shame ? 'L\'ha giocata ' : 'È di ', ...best.map(author), ` con ${voted(best[0].votes)}${best.length > 1 ? ' a testa' : ''}`);
+    lead.replaceChildren(...credit(best, shame));
     lead.classList.add('told');
   };
 
   /** Le altre carte, oppure la propria mano per cambiarne una. */
   let open = false;
-  const others = h('ul.cat-board', {}, [...board].sort((a, b) => b.votes - a.votes).map(c => h(`li${c.mine ? '.cat-mine' : ''}${best.includes(c) ? '.best' : ''}`, {},
-    h('p', {}, c.text), h('div', {}, author(c), h('span', {}, voted(c.votes)), c.points ? h('b', {}, `+${number(c.points)}`) : null))));
+  const others = h('ul.cat-board', {}, ranked(board, best));
   const hand = h('div.cat-hand', { role: 'group', 'aria-label': 'Le tue carte' });
   const flip = h('button.small.cat-flip', { type: 'button', onclick: () => { open = !open; paint(); } });
   let dealt = '';

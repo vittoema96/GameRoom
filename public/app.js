@@ -5,7 +5,7 @@ import { invitation } from '/invite.js';
 import { ask, howTo, showRules } from '/menu.js';
 import { musicButton, setMusic } from '/music.js';
 import { request } from '/net.js';
-import { act, enter, hostName, isHost, number, ranking, readyBar, screen, tint, toast, view, who } from '/room.js';
+import { act, dock, enter, hostName, isHost, number, ranking, readyBar, screen, tint, toast, view, who } from '/room.js';
 import { play } from '/sound.js';
 import { theme } from '/theme.js';
 import { describeTv, joinTv, tvHome, tvSession } from '/tv.js';
@@ -217,7 +217,7 @@ function totalScreen() {
   const podium = h('div.podium', {}, winners.map(name => tint(h('h1', {}, name), name)));
   const list = ranking(rows, r => [r.won.length ? h('b', {}, r.won.map(id => GAMES[id].nickname(false)).join(' · ')) : null,
     h('span', {}, games.map((name, k) => `${name} ${number(r.each[k])}`).join(' · '))]);
-  const footer = h('footer.end');
+  const footer = dock(h('footer.end'));
   const back = h('button.big', { type: 'button', onclick: () => act('lobby') }, 'Torna alla lobby');
   const wait = h('p.hint');
   footer.append(back, wait);
@@ -300,12 +300,11 @@ function gamesPanel() {
   // Una durata vale per tutti i giochi. Con dei numeri cambiati a mano non ne risulta scelta nessuna.
   const lengths = [['short', 'Corta', 'Una veloce'], ['medium', 'Media', 'La solita'], ['long', 'Lunga', 'Con calma']].map(([length, name, text]) => {
     const time = h('span');
-    return { length, text, time, el: h('button', { type: 'button', onclick: () => act('length', { length }) }, h('b', {}, name), time) };
+    return { length, name, text, time, el: h('button', { type: 'button', onclick: () => act('length', { length }) }, h('b', {}, name), time) };
   });
   const lengthTitle = h('h2', { id: 'length-title' }, 'Quanto giocate');
   const lengthPicker = h('div.who-picks.three', { role: 'group', 'aria-labelledby': 'length-title' }, lengths.map(l => l.el));
   const paintLengths = lined => {
-    lengthTitle.hidden = lengthPicker.hidden = !isHost();
     const counted = lined.length ? [...lined, ...ending()] : view.games.filter(g => !short(g));
     const custom = counted.some(g => g.resized);
     for (const { length, text, time, el } of lengths) {
@@ -313,10 +312,20 @@ function gamesPanel() {
       time.textContent = !timed(counted) ? text : lined.length ? `${span(each)} min` : `${span(each, each.length)} min/gioco`;
       el.setAttribute('aria-pressed', String(!custom && view.length === length));
     }
+    const long = custom ? 'su misura' : lengths.find(l => l.length === view.length).name.toLowerCase();
+    summary.textContent = `${view.voting ? 'Si vota' : 'Scelgo io'}, durata ${long}, pomodori ${view.throws ? 'accesi' : 'spenti'}`;
   };
 
   const throwing = h('button.toggle.throwing', { type: 'button', role: 'switch', onclick: () => act('throws', { on: !view.throws }) }, icon('tomato'),
     h('span', {}, h('b', {}, 'Pomodori e reazioni'), h('small', {}, 'Durante i giochi ci si disturba a vicenda')), h('i', { 'aria-hidden': 'true' }));
+
+  /** Le impostazioni che valgono per tutta la serata stanno in una riga, che le riassume e le apre. */
+  const summary = h('small');
+  const box = h('div.evening-box', { id: 'evening', hidden: true }, modes, lengthTitle, lengthPicker, throwing);
+  const setup = h('button.evening', { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'evening', onclick: () => {
+    box.hidden = !box.hidden;
+    setup.setAttribute('aria-expanded', String(!box.hidden));
+  } }, icon('sliders'), h('span', {}, h('b', {}, 'Impostazioni della serata'), summary));
 
   // Scelte e voti cambiano subito sul telefono: più tocchi di fila non devono aspettare il server.
   /** Il finale, se è acceso. */
@@ -404,9 +413,10 @@ function gamesPanel() {
     const few = h('em.least');
     const voters = h('div.voters');
     const tools = h('div.tools');
-    const el = h('li.game', { 'data-skin': id }, h('div.art', {}, GAMES[id].cover()),
-      h('div.about', {}, h('b', {}, name), h('span', {}, tagline), few, voters), tools,
-      h('button.rules', { type: 'button', 'aria-label': `Come si gioca a ${name}`, 'aria-haspopup': 'dialog', onclick: () => showRules({ id, name }, GAMES[id]) }, icon('help'), 'Come si gioca'));
+    // Si tocca tutta la scheda; il pulsante dice cosa succede, e serve a tastiera e lettori di schermo.
+    const el = h('li.game', { 'data-skin': id, onclick: e => { if (!e.target.closest('button')) tools.querySelector('.want')?.click(); } }, h('div.art', {}, GAMES[id].cover()),
+      h('div.about', {}, h('b', {}, name), h('span', {}, tagline), few), voters, tools,
+      h('button.rules', { type: 'button', 'aria-label': `Come si gioca a ${name}`, title: 'Come si gioca', 'aria-haspopup': 'dialog', onclick: () => showRules({ id, name }, GAMES[id]) }, icon('help')));
     return [id, { el, few, voters, tools }];
   }));
 
@@ -435,12 +445,15 @@ function gamesPanel() {
   const paintCard = game => {
     const { el, few, voters, tools } = cards.get(game.id);
     el.classList.toggle('short', short(game));
+    el.classList.toggle('votes', view.voting);
+    el.classList.toggle('adds', !view.voting && isHost());
+    el.classList.toggle('touch', view.voting || isHost());
     few.hidden = !short(game);
     few.textContent = least(game);
     voters.hidden = !view.voting;
     if (view.voting) paintVotes(game, voters, tools);
     else {
-      tools.replaceChildren(...(isHost() ? [h('button.want', { type: 'button', 'aria-label': `Aggiungi ${game.name}`, onclick: () => (view.closing?.games.some(g => g.id === game.id) ? act('closing', { games: [game.id] }) : choose([...ids, game.id])) }, icon('plus'), 'Aggiungi')] : []));
+      tools.replaceChildren(...(isHost() ? [h('button.want', { type: 'button', 'aria-label': `Aggiungi ${game.name}`, onclick: () => (view.closing?.games.some(g => g.id === game.id) ? act('closing', { games: [game.id] }) : choose([...ids, game.id])) }, icon('plus'))] : []));
     }
   };
   const paint = () => {
@@ -483,17 +496,18 @@ function gamesPanel() {
 
   let shown = '';
   return {
-    el: h('div.playlist', {}, modes, lengthTitle, lengthPicker, throwing, title, note, line, othersTitle, posters, closer?.el, closer?.choices, dialogs),
+    el: h('div.playlist', {}, setup, box, title, note, line, othersTitle, posters, closer?.el, closer?.choices, dialogs),
     update() {
       for (const p of panels.values()) p.update();
-      modes.hidden = throwing.hidden = !isHost();
+      setup.hidden = !isHost();
+      if (!isHost()) box.hidden = true;
       throwing.setAttribute('aria-checked', String(view.throws));
       [...modes.children].forEach((b, k) => b.setAttribute('aria-pressed', String(view.voting === (k === 1))));
       if (!sending) {
         ids = view.playlist.map(g => g.id);
         mine = new Set([...view.games, ...(view.closing?.games ?? [])].filter(g => g.voters.includes(view.me)).map(g => g.id));
       }
-      const key = JSON.stringify([view.players.length, view.games, view.closing, ids, view.playlist, view.host, view.length, view.voting, view.voting && view.players, [...mine]]);
+      const key = JSON.stringify([view.players.length, view.games, view.closing, ids, view.playlist, view.host, view.length, view.throws, view.voting, view.voting && view.players, [...mine]]);
       if (key === shown || dragging) return;
       shown = key;
       paint();

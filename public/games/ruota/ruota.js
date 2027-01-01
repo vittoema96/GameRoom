@@ -44,7 +44,7 @@ function placeScreen() {
   const tokens = wheel.querySelector('.tokens');
   const status = h('p.stk-note', { 'aria-live': 'polite' });
   const waiting = h('p.hint');
-  const others = roster(p => view.bets.some(b => b.id === p.id));
+  const others = roster(p => view.bets.some(b => b.id === p.id), '', () => '');
   const bets = h('ul.ruo-bets', { 'aria-label': 'Le puntate' }, view.bets.map(b => h('li', {}, who(b.name), h('b', {}, number(b.bet)))));
   /** Il posto appena toccato si vede subito, senza aspettare il server. */
   let wanted = null;

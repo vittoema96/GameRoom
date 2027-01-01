@@ -155,3 +155,40 @@ test('T-KO: di chi sono le magliette lo schermo lo sa solo quando la sfida è de
   }
   assert.ok(['DRAW', 'SLOGANS', 'LOOK', 'VOTE', 'RESULT', 'BREAK'].every(p => seen.has(p)));
 });
+
+test('Carte Cattive, Stime e Più o Meno: lo schermo non sa prima degli altri di chi è una carta o qual è la risposta', () => {
+  const play = (id, check) => {
+    const { room, look } = stage(11);
+    const ada = room.join('Ada');
+    room.addBots(ada, 4);
+    room.choose(ada, [id]);
+    room.start(ada);
+    const seen = new Set();
+    for (let steps = 0; !room.game.over; steps++) {
+      assert.ok(steps < 600);
+      const { game, version } = room;
+      const v = look();
+      seen.add(v.phase);
+      check(v, game);
+      game.debugAutofill();
+      if (room.game === game && !game.over) check(look(), game);
+      if (room.version === version) room.debugSkip();
+    }
+    return [...seen];
+  };
+  const has = (v, ...keys) => keys.filter(key => key in v);
+
+  assert.ok(play('cattive', v => {
+    if (!['PICK', 'SHOW', 'VOTE'].includes(v.phase)) return;
+    assert.deepEqual(has(v, 'hand', 'draft', 'mine', 'myVote', 'board', 'winners'), []);
+    if (v.phase !== 'PICK') assert.ok(v.cards.every(c => typeof c === 'string'));
+  }).includes('VOTE'));
+  assert.ok(play('stime', v => {
+    if (v.phase === 'GUESS') assert.deepEqual(has(v, 'answer', 'url', 'draft', 'results'), []);
+    if (v.phase === 'RESULT') assert.ok(v.results.every(r => !('mine' in r)));
+  }).includes('RESULT'));
+  assert.ok(play('piuomeno', v => {
+    if (v.phase === 'PICK') assert.deepEqual(has(v, 'answer', 'pick', 'draft', 'url'), []);
+    if (v.phase === 'GUESS') assert.deepEqual(has(v, 'answer', 'myBet', 'bets', 'url'), []);
+  }).includes('GUESS'));
+});

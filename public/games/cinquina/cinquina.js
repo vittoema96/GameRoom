@@ -55,7 +55,7 @@ function guessScreen() {
   let sending = false;
   /** I tentativi già disegnati: quelli nuovi si scoprono una lettera alla volta. */
   let drawn = view.rows.length;
-  const others = roster();
+  const others = roster(undefined, 'finito');
   const cells = Array.from({ length: total }, () => Array.from({ length: LETTERS }, () => h('i')));
   const lines = cells.map(row => h('div.cin-row', {}, row));
   const ticket = h('div.cin-ticket', { role: 'group', 'aria-label': 'I tuoi tentativi' }, lines);

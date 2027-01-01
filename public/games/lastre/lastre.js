@@ -51,7 +51,7 @@ function jumpScreen() {
   const halt = on && jump ? h('button.big', { type: 'button', onclick: () => send('halt') }, `Mi fermo e incasso ${number(banked)}`) : null;
   const note = h('p.stk-note', { 'aria-live': 'polite' });
   const waiting = h('p.hint');
-  const others = roster(p => walking(p.id));
+  const others = roster(p => walking(p.id), '', () => '');
   return {
     el: h('section.las-screen', {}, header(on ? `Salto ${jump + 1} di ${view.pays.length}` : 'Sul ponte', on), note, bridge.el, halt, jump ? crowd() : null, waiting, others.el),
     update() {

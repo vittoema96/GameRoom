@@ -279,29 +279,35 @@ export class Cattive extends Game {
         text: SENTENCES[sentence], winners: winners.map(({ text, author }) => ({ text, name: this.#author(author), rando: author === null })),
       })) };
     }
-    const v = { round: this.round, rounds: this.settings.ROUNDS, text: SENTENCES[this.sentence] };
+    const v = this.screenPhase();
     if (this.phase === 'PICK') {
       Object.assign(v, { hand: this.#hand(me.id), blank: !this.blanks[me.id], maxLength: MAX_LENGTH });
       if (withDrafts) v.draft = this.choices[me.id] ?? null;
-      return v;
-    }
-    if (this.phase === 'SHOW') return Object.assign(v, { cards: this.table.map(c => c.text), each: screensFor(this.table.length).each });
-    if (this.phase === 'VOTE') {
-      return Object.assign(v, {
-        cards: this.table.map(c => c.text), mine: this.table.findIndex(c => c.author === me.id), myVote: this.votes[me.id] ?? null,
+    } else if (this.phase === 'VOTE') {
+      Object.assign(v, { mine: this.table.findIndex(c => c.author === me.id), myVote: this.votes[me.id] ?? null });
+    } else if (this.phase === 'RESULT') {
+      this.table.forEach(({ author }, k) => { v.board[k].mine = author === me.id; });
+      Object.assign(v, {
+        gain: this.gains[me.id] ?? 0,
+        // Dopo l'ultimo turno la mano non serve più.
+        hand: this.#last ? null : this.#hand(me.id),
+        swapped: this.swaps[me.id] ?? null,
+        ranking: this.ranking(),
       });
     }
+    return v;
+  }
+
+  screenPhase() {
+    if (this.phase === 'FINAL') return {};
+    const v = { round: this.round, rounds: this.settings.ROUNDS, text: SENTENCES[this.sentence] };
+    if (this.phase === 'PICK') return v;
+    if (this.phase === 'SHOW') return Object.assign(v, { cards: this.table.map(c => c.text), each: screensFor(this.table.length).each });
+    if (this.phase === 'VOTE') return Object.assign(v, { cards: this.table.map(c => c.text) });
     return Object.assign(v, {
       winners: this.#winners,
       shame: this.#shame,
-      board: this.table.map(({ text, author }, k) => ({
-        text, name: this.#author(author), rando: author === null, mine: author === me.id, votes: this.#votesFor(k), points: this.gains[author] ?? 0,
-      })),
-      gain: this.gains[me.id] ?? 0,
-      // Dopo l'ultimo turno la mano non serve più.
-      hand: this.#last ? null : this.#hand(me.id),
-      swapped: this.swaps[me.id] ?? null,
-      ranking: this.ranking(),
+      board: this.table.map(({ text, author }, k) => ({ text, name: this.#author(author), rando: author === null, votes: this.#votesFor(k), points: this.gains[author] ?? 0 })),
     });
   }
 

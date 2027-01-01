@@ -4,10 +4,10 @@
 export const RUSH_MS = 1200;
 export const END_MS = 5600;
 
-/** times e target in millesimi. Restituisce cosa segna il cronometro a un certo momento della rivelazione. */
-export function sweep(times, target) {
-  const first = Math.min(target, ...times);
-  const last = Math.max(target, ...times);
+/** times e goals sono liste di millesimi: gli stop di tutti e i tempi giusti. Restituisce cosa segna il cronometro a un certo momento della rivelazione. */
+export function sweep(times, goals) {
+  const first = Math.min(...goals, ...times);
+  const last = Math.max(...goals, ...times);
   const from = Math.max(0, first - Math.max(500, (last - first) * 0.15));
   return at => {
     if (at <= 0) return 0;

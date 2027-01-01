@@ -70,6 +70,9 @@
 .bug-option small { flex: none; font-size: 13px; font-weight: 700; }
 .bug-option[aria-pressed=true] { background: var(--skin); box-shadow: inset 0 0 0 4px var(--ink); }
 .bug-option.bug-own { background: none; border: 2px dashed var(--ink); }
+/* In tanti due colonne, per confrontarle tutte senza scorrere. */
+.bug-options.many { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.many .bug-option { flex-wrap: wrap; align-content: center; gap: 0 6px; min-height: 52px; padding: 5px 10px; font-size: 15px; line-height: 1.15; }
 
 /* ---------- rivelazione: la lista di prima, con una riga illuminata alla volta */
 

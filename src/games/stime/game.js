@@ -142,13 +142,19 @@ export class Stime extends Game {
     if (this.phase === 'FINAL') {
       return { questions: this.asked.map(k => QUESTIONS[k]).map(({ text, answer, unit, about, url }) => ({ text, answer, unit, about, url })) };
     }
-    const { topic, text, unit, about, answer, url } = this.question;
-    const v = { round: this.round, rounds: this.settings.ROUNDS, topic, text, unit, about };
+    const v = this.screenPhase();
     if (this.phase === 'GUESS') {
       if (withDrafts) v.draft = this.guesses[me.id] ?? null;
-      return v;
-    }
-    const results = this.results.map(({ id, ...row }) => ({ ...row, name: this.nameOf(id), mine: id === me.id }));
+    } else this.results.forEach(({ id }, k) => { v.results[k].mine = id === me.id; });
+    return v;
+  }
+
+  screenPhase() {
+    if (this.phase === 'FINAL') return {};
+    const { topic, text, unit, about, answer, url } = this.question;
+    const v = { round: this.round, rounds: this.settings.ROUNDS, topic, text, unit, about };
+    if (this.phase === 'GUESS') return v;
+    const results = this.results.map(({ id, ...row }) => ({ ...row, name: this.nameOf(id) }));
     const missing = this.players.filter(({ id, left }) => !left && !(id in this.guesses)).map(({ id }) => this.nameOf(id));
     return Object.assign(v, { answer, url, results, missing, ranking: this.ranking() });
   }

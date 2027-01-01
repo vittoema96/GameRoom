@@ -105,14 +105,10 @@ header .ropes { grid-column: 1 / -1; margin: 8px calc(-1 * var(--corner)) 0 0; }
 span.who { display: inline-block; max-width: 100%; padding: 1px 9px; border-radius: 8px; line-height: 1.4; vertical-align: middle; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .podium { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 6px 0 10px; }
 
-/* ---------- striscia dei giocatori */
+/* ---------- chi manca: sempre una riga sola, così le schermate non si spostano */
 
-.roster { flex: none; display: flex; flex-wrap: wrap; gap: 3px 4px; padding: 0; margin: -2px 0 -4px; list-style: none; }
-.roster li { display: flex; align-items: center; gap: 2px; max-width: 100%; height: 16px; font-size: 11px; }
-.roster .who { padding: 0 4px; border-width: 1px; border-radius: 5px; line-height: 14px; text-overflow: clip; opacity: .6; transition: opacity .2s; }
-.roster .done .who { opacity: 1; font-weight: 800; }
-.roster .gone .who { text-decoration: line-through; }
-.roster b { flex: none; min-width: 12px; height: 12px; padding: 0 3px; border-radius: 6px; font-size: 9px; line-height: 12px; text-align: center; color: var(--mat); background: var(--ink); }
+.roster { flex: none; display: flex; align-items: center; gap: 5px; height: 24px; margin: -2px 0 -4px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.roster .who { min-width: 0; padding: 0 7px; border-radius: 6px; font-size: 13px; }
 
 /* ---------- pausa: chi è pronto */
 
@@ -174,7 +170,13 @@ span.who { display: inline-block; max-width: 100%; padding: 1px 9px; border-radi
 .toggle i::before { content: ''; display: block; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); transition: transform .15s; }
 .toggle[aria-checked=true] i { background: var(--ink); }
 .toggle[aria-checked=true] i::before { background: var(--paper); transform: translateX(20px); }
+/* Gli interruttori uno accanto all'altro, che siano due o tre: dove il telefono non vibra la vibrazione non c'è. */
+.switches, .exits { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.switches .toggle { display: grid; justify-items: center; gap: 5px; padding: 9px 4px 10px; font-size: 15px; line-height: 1.1; }
+.exits .entry { min-height: 50px; gap: 8px; padding: 6px 12px; line-height: 1.15; }
 .menu-rules { display: grid; gap: 6px; padding: 4px 0; }
+.menu-rules .how { gap: 5px; }
+.menu-rules .how li { padding: 6px 12px; font-size: 15px; }
 .menu-rules h3 { font: 400 16px/1.3 var(--display); }
 .ask .sheet-body { padding-top: 20px; text-align: center; text-wrap: balance; }
 .ask h2 { font-size: 23px; }
@@ -189,6 +191,10 @@ span.who { display: inline-block; max-width: 100%; padding: 1px 9px; border-radi
 .ranking small { display: block; font-size: 13px; }
 .ranking li > b { font: 400 18px/1 var(--display); font-variant-numeric: tabular-nums; }
 .ranking .me { box-shadow: 0 0 0 3px var(--ink); }
+.ranking.long { gap: 4px; }
+.ranking.long li { min-height: 36px; padding-block: 2px; }
+/* In tanti chi è in fondo si vede subito: la sua riga resta sopra ai pulsanti finché non ci si arriva. */
+:is(.final, .overall) .long .me:not(.unknown) { position: sticky; bottom: calc(var(--end, 0px) + var(--throwing, 0px) + 6px); z-index: 2; }
 .ranking .first { color: var(--paper); background: var(--ink); }
 .ranking .first > i, .ranking .first > b { color: var(--mat); }
 .overall { text-align: center; }
@@ -291,6 +297,13 @@ body:has(.home, .lobby, .opening, .overall, .final) { background: var(--pattern)
 .who-picks b { font: 400 18px/1.1 var(--display); }
 .who-picks span { font-size: 13px; font-weight: 600; }
 .who-picks [aria-pressed=true] { color: var(--paper); background: var(--ink); }
+/* Chi sceglie, quanto si gioca e i pomodori: chiusi, perché di solito vanno bene così. */
+.evening { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 8px 14px; text-align: left; line-height: 1.25; }
+.evening span { flex: 1; }
+.evening small { display: block; margin-top: 1px; font-size: 13px; font-weight: 600; }
+.evening::after { content: '▾'; }
+.evening[aria-expanded=true]::after { content: '▴'; }
+.evening-box { display: grid; gap: 10px; }
 /* La scaletta: righe basse da trascinare. */
 .lineup { list-style: none; padding: 0; display: grid; gap: 8px; }
 .lineup:empty, .games:empty { display: none; }
@@ -319,19 +332,23 @@ body:has(.home, .lobby, .opening, .overall, .final) { background: var(--pattern)
 .closing .tool { width: 40px; min-height: 44px; }
 .surprise { display: block; fill: none; stroke: var(--ink); stroke-width: 6; stroke-linejoin: round; stroke-linecap: round; }
 .games { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-/* La scheda di un gioco è il suo manifesto: colori, carattere e copertina sono i suoi. */
-.game { --ray: 60px 60px; position: relative; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 12px; border-radius: 16px; background: var(--pattern); transition: opacity .2s, filter .2s; }
-.game .art { grid-row: 1 / 3; align-self: start; }
+/* La scheda di un gioco, coi suoi colori, il suo carattere e la sua copertina. Bassa, perché i giochi sono tanti: le regole e la copertina grande si aprono col «?». */
+.game { --ray: 28px 42px; position: relative; display: grid; grid-template-columns: 42px minmax(0, 1fr); align-content: center; gap: 6px 8px; align-items: center; min-height: 84px; padding: 8px 40px 8px 8px; border-radius: 14px; background: var(--pattern); transition: opacity .2s, filter .2s; }
+.game.touch { cursor: pointer; }
 .game .art svg { display: block; width: 100%; }
+/* Queste copertine escono dal loro riquadro: più piccole, non finiscono sotto al testo. */
+.game:is([data-skin=ruota], [data-skin=lastre], [data-skin=tasca], [data-skin=lumache]) .art svg { width: 74%; }
 .about { min-width: 0; line-height: 1.25; }
-.about > b { display: block; font: 400 25px/1.1 var(--display); }
-.about > span { display: block; margin-top: 3px; font-size: 14px; font-weight: 600; }
+.about > b { display: block; font: 400 16px/1.1 var(--display); }
+.about > span { display: block; margin-top: 3px; font-size: 12px; font-weight: 600; line-height: 1.2; }
 /* Un gioco per cui si è in troppo pochi: spento, ma i pulsanti restano vivi perché si può aggiungere lo stesso. */
 .game.short, .lineup .short { --pattern: #b9bdbb; color: #2b2f2d; }
 .short :is(.art, .grip) { filter: grayscale(1); opacity: .55; }
 .short :is(.want, .tool) { color: #2b2f2d; background: #fff; }
 .short .want[aria-pressed=true] { color: #fff; background: #2b2f2d; }
-.least { display: inline-block; margin-top: 5px; padding: 2px 8px; border-radius: 6px; font-size: 13px; font-style: normal; font-weight: 700; color: #fff; background: #2b2f2d; }
+.short.adds .want { background: none; }
+.short.adds .want::before { background: #fff; }
+.least { display: inline-block; margin-top: 4px; padding: 1px 6px; border-radius: 6px; font-size: 12px; font-style: normal; font-weight: 700; color: #fff; background: #2b2f2d; }
 .voters { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-height: 24px; margin-top: 4px; }
 .voters strong { margin-right: 4px; font-size: 14px; }
 .voters .who { padding: 0 7px; font-size: 12px; border-radius: 6px; }
@@ -340,24 +357,27 @@ body:has(.home, .lobby, .opening, .overall, .final) { background: var(--pattern)
 .want { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .want[aria-pressed=true] { color: var(--mat); background: var(--ink); }
 .want .icon { width: 18px; height: 18px; stroke-width: 4; }
-.rules { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; margin-top: 4px; padding: 0 4px; border: 2px solid currentColor; font-size: 15px; background: none; }
-.rules .icon { width: 19px; height: 19px; }
+/* L'area da toccare è più grande del segno che si vede. */
+.rules { position: absolute; top: 0; right: 0; width: 40px; min-height: 42px; padding: 0; display: grid; place-items: center; background: none; }
+.rules .icon { width: 21px; height: 21px; }
+.adds .tools { position: absolute; right: 0; bottom: 0; }
+.adds .want { flex: none; width: 40px; min-height: 42px; padding: 0; display: grid; place-items: center; background: none; }
+.adds .want::before { content: ''; position: absolute; width: 28px; height: 28px; border-radius: 50%; background: var(--paper); }
+.adds .want .icon { position: relative; width: 16px; height: 16px; }
+.votes { align-content: start; }
+.votes .voters, .votes .tools { grid-column: 1 / -1; margin: 0 -32px 0 0; }
+.votes .want { min-height: 44px; }
 .rules-sheet .sheet-body { justify-items: center; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
 .rules-sheet .art svg { display: block; width: 120px; }
 .rules-sheet h2 { font-size: 28px; }
 .rules-sheet .how { width: 100%; }
-/* Prova: i giochi su due colonne, dove c'è spazio. Tolto questo blocco, tornano su una. */
-@media (min-width: 351px) {
-  .games { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .game { --ray: 50% 52px; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto auto; gap: 6px; padding: 10px; text-align: center; }
-  .game .art { grid-row: auto; justify-self: center; width: 84px; }
-  .game .about { align-self: start; }
-  .game .about > b { font-size: 21px; }
-  .game .about > span { font-size: 13px; line-height: 1.2; text-wrap: balance; }
-  .game .voters { justify-content: center; }
-  .game .rules { margin-top: 0; font-size: 14px; }
-  .game .want { padding-inline: 6px; gap: 4px; }
-  .game .tool { flex: none; width: 44px; }
+@media (min-width: 351px) { .games { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
+/* Due schede su un telefono stretto: i nomi dei giochi non devono finire sotto al «?». */
+@media (min-width: 351px) and (max-width: 440px) {
+  .game { grid-template-columns: 34px minmax(0, 1fr); column-gap: 6px; padding: 8px 33px 8px 7px; }
+  .game .about > b { font-size: 14.5px; }
+  .votes .voters, .votes .tools { margin-right: -26px; }
+  .game:is([data-skin=sfumature], [data-skin=alveare]) .about > b { font-size: 11.5px; }
 }
 .how { list-style: none; padding: 0; display: grid; gap: 6px; }
 .how li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; font-weight: 700; line-height: 1.2; text-align: left; background: var(--paper); }
@@ -426,7 +446,7 @@ body:has(.home, .lobby, .opening, .overall, .final) { background: var(--pattern)
 
 /* ---------- disegno */
 
-.sheet { width: min(100%, 100dvh - 345px - 19px * var(--rows, 1)); min-width: 190px; align-self: center; }
+.sheet { width: min(100%, 100dvh - 370px); min-width: 190px; align-self: center; }
 .sheet { position: relative; }
 .sheet-hint { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 16%; font: 400 21px/1.2 var(--display); text-align: center; text-wrap: balance; color: var(--print); opacity: .75; pointer-events: none; }
 .pad { display: block; width: 100%; aspect-ratio: 1; border-radius: 10px; background: var(--fabric); touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
@@ -483,6 +503,11 @@ body { overflow-x: clip; }
 #toast { bottom: 88px; opacity: 0; visibility: hidden; transition: opacity .15s, visibility .15s; }
 #toast.show { opacity: 1; visibility: visible; }
 .offline::after { content: 'Connessione persa, riprovo…'; top: 12px; }
+
+/* ---------- gli ultimi 5 secondi: rosso e bianco insieme, così si vede anche nei giochi rossi */
+
+.alarm { position: fixed; inset: 0; z-index: 7; pointer-events: none; box-shadow: inset 0 0 0 6px #d4101c, inset 0 0 0 8px #fff, inset 0 0 44px 8px rgb(212 16 28 / .6); animation: alarm 1s infinite ease-in-out; }
+@keyframes alarm { 50% { opacity: .35; } }
 
 /* ---------- pomodori e reazioni: vedi throws.js */
 
@@ -557,8 +582,6 @@ body { overflow-x: clip; }
 }
 
 @media (max-width: 350px) {
-  .game { grid-template-columns: 92px minmax(0, 1fr); }
-  .want { padding: 0 8px; }
   .lineup .art { display: none; }
   .mode span { display: none; }
 }

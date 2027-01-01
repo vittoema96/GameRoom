@@ -84,7 +84,7 @@ export function wordField({ id, label, placeholder, button, maxLength, draft, se
 
 function roleScreen(terms) {
   const { role, impostors } = view;
-  const others = roster();
+  const others = roster(undefined, 'guardato');
   let seen = me().done;
   const back = h('div.imp-secret', { hidden: true });
   if (role.impostor) {

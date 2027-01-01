@@ -14,7 +14,7 @@ import { clearHit, offerThrows, takeHit } from '/throws.js';
  */
 
 /** Deve coincidere con PROTOCOL in src/room.js: chi ha aperta la pagina vecchia deve ricaricarla. */
-const PROTOCOL = 43;
+const PROTOCOL = 44;
 const DRAFT_MS = 700;
 const RETRY_MS = 1000;
 const UPDATING_MS = 5000;
@@ -263,27 +263,28 @@ export function tint(el, name) {
 /** Un giocatore, ovunque compaia: il nome in un rettangolo arrotondato del suo colore, lo stesso su tutti i telefoni. */
 export const who = name => tint(h('span', {}, name), name);
 
+/** Oltre queste lettere i nomi di chi manca non stanno in una riga, neanche se sono pochi. */
+const STRIP_LETTERS = 24;
+
 /**
- * Striscia dei giocatori: pieno chi ha confermato, sbiadito chi manca, con il numero di pezzi consegnati. who dice chi c'entra
- * in questa fase, se non tutti.
+ * Chi manca, in una riga sotto al titolo: coi nomi se sono al massimo tre, altrimenti quanti hanno già fatto. involved dice chi c'entra in
+ * questa fase, se non tutti; verb è quello che si è fatto, vedi progress; count sostituisce il conto, e vuoto lo toglie. Il conto lo legge chi
+ * deve ancora fare: dopo, lo dice già la scritta in fondo.
  */
-export function roster(involved = () => true) {
-  const list = h('ul.roster', { 'aria-label': 'Giocatori' });
-  let shown = '';
-  // I nomi si leggono interi e vanno a capo: foglio e maglietta lasciano il posto alle righe che servono davvero.
-  new ResizeObserver(() => {
-    if (list.isConnected) app.style.setProperty('--rows', Math.round((list.offsetHeight + 3) / 19));
-  }).observe(list);
+export function roster(involved = () => true, verb = 'risposto', count = () => (me().done || !involved(me()) ? '' : progress(verb, involved))) {
+  const line = h('p.roster');
+  let shown = null;
   return {
-    el: list,
+    el: line,
     update() {
-      const players = view.players.filter(involved);
-      const key = JSON.stringify(players);
+      const missing = view.players.filter(p => p.connected && !p.done && involved(p));
+      const named = missing.length > 0 && missing.length <= 3 && missing.reduce((sum, p) => sum + p.name.length, 0) <= STRIP_LETTERS;
+      const key = named ? JSON.stringify(missing.map(p => [p.name, view.colors[p.name]])) : count();
       if (key === shown) return;
       shown = key;
-      list.replaceChildren(...players.map(p => h(`li${p.done ? '.done' : ''}${p.connected ? '' : '.gone'}`, {
-        'aria-label': `${p.name}: ${!p.connected ? 'senza connessione' : p.done ? 'pronto' : 'non ancora pronto'}${p.count ? `, consegnati ${p.count}` : ''}`,
-      }, who(p.name), p.count ? h('b', {}, String(p.count)) : null)));
+      if (!named) line.textContent = key;
+      else if (missing.length === 1 && missing[0].id === view.me) line.textContent = 'Manchi solo tu';
+      else line.replaceChildren(missing.length === 1 ? 'Manca' : 'Mancano', ...missing.map(p => who(p.name)));
     },
   };
 }
@@ -322,12 +323,18 @@ const ALERTS = [
 ];
 let lastLeft = 0;
 
+/** Il bordo rosso degli ultimi secondi, per chi sta guardando la tastiera e non il timer. Sta fuori da #app e lascia passare i tocchi. */
+const ALARM_S = 5;
+const alarm = h('div.alarm', { hidden: true, 'aria-hidden': 'true' });
+document.body.append(alarm);
+
 function warn(left) {
   const before = lastLeft;
   lastLeft = left;
   // Chi ha già confermato non va disturbato, a meno che la schermata non accetti altro lavoro. Uno schermo comune avvisa finché manca qualcuno.
   const busy = view.screen ? !view.shows && view.players.some(p => p.connected && !p.done) : !me().done || screen.neverDone;
   if (view.paused || !busy) return;
+  alarm.hidden = !!view.screen || calm() || left <= 0 || left > ALARM_S;
   const alert = ALERTS.find(([at]) => before > at && left <= at && before - left < 2);
   if (!alert || (calm() && !(alert[0] >= 1 && alert[0] <= CALM_MS / 1000))) return;
   const [, sound, pulses] = alert;
@@ -350,6 +357,7 @@ function soundtrack() {
 }
 
 function tickClock() {
+  alarm.hidden = true;
   soundtrack();
   const el = app.querySelector('.clock');
   if (!el || !view?.totalMs) return;
@@ -484,10 +492,10 @@ export function score(gain, { lead = '', none = 'Niente punti' } = {}) {
 
 /**
  * Classifica dei giocatori, da righe { id, name, points } già in ordine. A pari punti il posto è lo stesso.
- * detail(riga) aggiunge una riga piccola sotto al nome.
+ * detail(riga) aggiunge una riga piccola sotto al nome. In tanti la propria riga resta attaccata al fondo finché scorrendo non ci si arriva.
  */
 export function ranking(rows, detail = () => null) {
-  return h('ol.ranking', {}, rows.map(r => {
+  return h(`ol.ranking${rows.length > 8 ? '.long' : ''}`, {}, rows.map(r => {
     const place = rows.findIndex(x => x.points === r.points) + 1;
     const more = detail(r);
     return h(`li${place === 1 && r.points ? '.first' : ''}${r.id === view.me ? '.me' : ''}`, {}, h('i', {}, String(place)),
@@ -517,6 +525,14 @@ export function finalScreen(...more) {
   };
 }
 
+/** Dice alla classifica quanto è alta la barra in fondo, che la copre: la propria riga si ferma lì sopra. */
+export function dock(footer) {
+  new ResizeObserver(() => {
+    if (footer.isConnected) app.style.setProperty('--end', `${footer.offsetHeight}px`);
+  }).observe(footer);
+  return footer;
+}
+
 /** Fine di un gioco, sempre in fondo allo schermo: l'host passa al prossimo della scaletta, o riporta tutti in lobby. */
 export function endBar() {
   const from = view.position;
@@ -525,7 +541,7 @@ export function endBar() {
   const stop = h('button.link', { type: 'button', onclick: toLobby });
   const wait = h('p.hint');
   return {
-    el: h('footer.end', {}, go, wait, stop),
+    el: dock(h('footer.end', {}, go, wait, stop)),
     update() {
       // Se qualcuno esce si può restare in troppo pochi per il prossimo: le scritte seguono.
       const { following, total } = view;

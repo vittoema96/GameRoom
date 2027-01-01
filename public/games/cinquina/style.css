@@ -41,7 +41,7 @@
 
 /* ---------- la cartella: verde piena al posto giusto, tondino giallo in un altro posto. Si distinguono anche senza i colori */
 
-.cin-guess { --cell: min(15.5vw, 62px, (100dvh - 330px - 19px * var(--rows, 1)) / 6); }
+.cin-guess { --cell: min(15.5vw, 62px, (100dvh - 355px) / 6); }
 .cin-ticket { align-self: center; border: 3px solid var(--ink); border-radius: 10px; overflow: hidden; background: var(--paper); }
 .cin-row { display: grid; grid-template-columns: repeat(5, var(--cell)); }
 .cin-row + .cin-row { border-top: 2px solid color-mix(in srgb, var(--ink) 30%, var(--paper)); }

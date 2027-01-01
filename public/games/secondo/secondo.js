@@ -12,9 +12,9 @@ export const secondo = {
   // Un ritmo regolare aiuterebbe a contare.
   quiet: ['PLAY'],
   how: [
-    ['timer', 'Escono dei secondi, per esempio 17, e parte un cronometro'],
+    ['timer', 'Escono 2 o 3 tempi, per esempio 9,5 e 15 secondi, e parte un cronometro'],
     ['hidden', 'Dopo 3 secondi sparisce: continua a contare a mente'],
-    ['stop', 'Fermalo quando credi che il tempo sia passato. Più sei vicino più punti fai, e conta anche battere gli altri'],
+    ['stop', 'Premi Stop a ogni tempo, in ordine. Com\'è andata lo vedi alla fine: più sei vicino più punti fai, e conta anche battere gli altri'],
   ],
 
   nickname: many => (many ? 'Orologi svizzeri' : 'Orologio svizzero'),
@@ -23,9 +23,9 @@ export const secondo = {
 
   key: v => [v.phase, v.round].join('/'),
 
-  announce: v => ({ PLAY: [`Round ${v.round}`, `Conta fino a ${v.target}`] })[v.phase],
+  announce: v => (v.phase === 'PLAY' ? [`Round ${v.round}`, v.goals.length > 1 ? `${v.goals.length} tempi da indovinare` : `Conta fino a ${plain(v.goals[0])}`] : undefined),
 
-  summary: ({ ROUNDS, MIN_SECONDS: a, MAX_SECONDS: b }) => `${ROUNDS} round, ${a === b ? a : `da ${Math.min(a, b)} a ${Math.max(a, b)}`} secondi`,
+  summary: ({ ROUNDS, STOPS, MIN_SECONDS: a, MAX_SECONDS: b }) => `${ROUNDS} round${STOPS > 1 ? `, fino a ${STOPS} tempi` : ''}, ${a === b ? a : `da ${Math.min(a, b)} a ${Math.max(a, b)}`} secondi`,
 };
 
 const title = () => `Round ${view.round} di ${view.rounds}`;
@@ -34,8 +34,10 @@ const seconds = ms => {
   const cents = Math.floor(ms / 10);
   return `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, '0')}`;
 };
+/** Un tempo da indovinare, senza zeri di troppo: 15, 9,5 o 13,25. */
+const plain = ms => (ms / 1000).toLocaleString('it-IT');
 /** Quanto manca o avanza: −1,20 o +0,35. */
-const gap = (ms, target) => (ms === target * 1000 ? 'esatto' : `${ms < target * 1000 ? '−' : '+'}${seconds(Math.abs(ms - target * 1000))}`);
+const gap = (ms, goal) => (ms === goal ? 'esatto' : `${ms < goal ? '−' : '+'}${seconds(Math.abs(ms - goal))}`);
 
 /** Le cifre del cronometro, ognuna nella sua casella perché non ballino. */
 function digits() {
@@ -54,12 +56,15 @@ function digits() {
 
 // ------------------------------------------------------------------ il cronometro
 
+const DOUBLE_MS = 400;
+
 /**
- * Tutto si misura qui, dall'istante in cui il cronometro parte su questo telefono a quello del tocco: la rete non conta. Finché
- * non ci si ferma niente sullo schermo si muove a ritmo, e non si vede chi si è già fermato.
+ * Tutto si misura qui, dall'istante in cui il cronometro parte su questo telefono a quello del tocco: la rete non conta. Il
+ * cronometro parte una volta sola, e ogni tocco vale per il tempo che viene dopo. Finché non si sono fermati tutti i tempi niente sullo
+ * schermo si muove a ritmo, non si vede chi ha già finito, e non si sa com'è andata.
  */
 function playScreen() {
-  const { round, target, leadMs, visibleMs } = view;
+  const { round, goals, leadMs, visibleMs } = view;
   let start = performance.now() - (view.totalMs - view.remainingMs) + leadMs;
   // Con lo schermo bloccato performance.now() può fermarsi, l'orologio del telefono no: al ritorno si recupera la differenza.
   const wall = () => Date.now() - performance.now();
@@ -72,42 +77,60 @@ function playScreen() {
   };
   document.addEventListener('visibilitychange', resync);
 
-  const others = roster();
+  const others = roster(undefined, '', () => '');
   const watch = digits();
   const display = h('div.sec-watch', {}, watch.el);
   const button = h('button.sec-stop', {
     type: 'button', disabled: true,
     // Conta quando il dito tocca, non quando si alza. click resta per tastiera e lettori di schermo.
-    onpointerdown: e => { if (!e.button) halt(e.timeStamp); },
-    onclick: e => halt(e.timeStamp),
+    onpointerdown: e => { if (!e.button) { touched = true; halt(e.timeStamp); } },
+    onclick: e => { if (!touched) halt(e.timeStamp); touched = false; },
     oncontextmenu: e => e.preventDefault(),
   }, 'Stop');
   const note = h('p.sec-note', { 'aria-live': 'polite' });
   const waiting = h('p.hint');
   const after = h('div.sec-after', { hidden: true }, waiting, others.el);
-  let mine = view.stopped;
+  const cells = goals.map(goal => ({ goal, did: h('small'), el: h('li', {}, h('strong', {}, plain(goal))) }));
+  for (const { el, did } of cells) el.append(did);
+  const sheet = h(`ol.sec-goals.of${goals.length}`, {}, cells.map(c => c.el));
+  const mine = [...view.stopped];
+  const finished = () => mine.length === goals.length;
+  /** Il clic che segue un tocco non è un altro tocco. */
+  let touched = false;
   let frame = 0;
   let count = 0;
 
   const halt = stamp => {
-    if (mine !== null) return;
+    if (finished()) return;
     const now = performance.now();
     // L'istante vero del tocco, se il browser lo dà sullo stesso orologio: la pagina può accorgersene un po' dopo.
     const ms = Math.round((stamp <= now && now - stamp < 1000 ? stamp : now) - start);
-    if (ms < visibleMs) return;
-    mine = Math.round(ms / 10) * 10;
-    cancelAnimationFrame(frame);
-    act('stop', { round, ms });
+    // Due tocchi così vicini sono un doppio tocco per sbaglio.
+    if (ms < visibleMs || ms - (mine.at(-1) ?? 0) < DOUBLE_MS) return;
+    act('stop', { round, index: mine.length, ms });
+    mine.push(Math.round(ms / 10) * 10);
     // Niente suono: chi è vicino capirebbe che qualcuno si è già fermato.
     buzz(60);
-    showMine();
+    if (finished()) showMine();
+    else paintGoals();
   };
+  /** Quale tempo tocca adesso. Quelli già fermati hanno solo la spunta. */
+  const paintGoals = () => cells.forEach(({ el, did }, k) => {
+    el.classList.toggle('now', k === mine.length);
+    el.classList.toggle('did', k < mine.length);
+    did.textContent = k < mine.length ? 'fatto' : goals.length > 1 && k === mine.length ? 'adesso' : '';
+  });
   const showMine = () => {
-    watch.set(seconds(mine));
+    cancelAnimationFrame(frame);
+    paintGoals();
+    cells.forEach(({ goal, el, did }, k) => { el.className = 'ended'; did.textContent = goals.length > 1 ? gap(mine[k], goal) : ''; });
+    watch.set(seconds(mine.at(-1)));
     display.className = 'sec-watch back';
     button.disabled = true;
     button.hidden = true;
-    note.textContent = mine === target * 1000 ? 'Esatto al centesimo!' : `${seconds(Math.abs(mine - target * 1000))} secondi ${mine < target * 1000 ? 'troppo presto' : 'troppo tardi'}`;
+    const miss = goals.reduce((sum, goal, k) => sum + Math.abs(mine[k] - goal), 0);
+    note.textContent = !miss ? 'Esatto al centesimo!' : goals.length > 1 ? `${seconds(miss)} secondi di errore in tutto`
+      : `${seconds(miss)} secondi ${mine[0] < goals[0] ? 'troppo presto' : 'troppo tardi'}`;
     after.hidden = false;
   };
   const step = () => {
@@ -132,18 +155,19 @@ function playScreen() {
     frame = requestAnimationFrame(step);
   };
   // Chi rientra a metà non deve rivedere il cronometro.
-  if (mine !== null) showMine();
+  paintGoals();
+  if (finished()) showMine();
   else {
     if (performance.now() - start > visibleMs) display.classList.add('gone', 'late');
     step();
   }
   return {
     el: h('section.sec-play', {}, header(title(), false),
-      h('div.sec-target', {}, h('p', {}, 'Ferma il cronometro a'), h('strong', {}, String(target)), h('p', {}, 'secondi')),
+      h('div.sec-target', {}, h('p', {}, goals.length > 1 ? 'Premi Stop a ogni tempo' : 'Ferma il cronometro a'), sheet, h('p', {}, 'secondi')),
       display, note, h('div.sec-pad', {}, button), after),
     update() {
       others.update();
-      waiting.textContent = progress('fermato il cronometro');
+      waiting.textContent = progress('finito');
     },
     close() {
       cancelAnimationFrame(frame);
@@ -154,50 +178,56 @@ function playScreen() {
 
 // ------------------------------------------------------------------ risultato
 
-/** Il cronometro riparte e ognuno compare quando si era fermato, con la riga del tempo giusto in mezzo; poi si riordina dal più vicino. */
+/**
+ * Il cronometro riparte: a ogni tempo giusto si accende la sua casella in cima, e gli stop di ognuno compaiono quando li aveva fatti. Poi le
+ * righe si riordinano dall'errore più piccolo.
+ */
 function resultScreen() {
-  const { target, results, missing } = view;
+  const { goals, results, missing } = view;
   // Da soli non c'è un ordine: i punti sono solo per la vicinanza.
   const split = results[0]?.order > 0;
-  const goal = target * 1000;
+  const many = goals.length > 1;
   const endAt = performance.now() + view.remainingMs;
   const past = () => view.totalMs - (endAt - performance.now());
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const reading = sweep(results.map(r => r.ms), goal);
+  const reading = sweep(results.flatMap(r => r.times), goals);
   const watch = digits();
   const display = h('div.sec-watch', {}, watch.el);
-  const note = h('div.sec-outcome', { 'aria-live': 'polite' }, h('p', {}, `Bisognava fermarsi a ${target} secondi`));
-  const row = (r, ...points) => h(`li${r.mine ? '.sec-own' : ''}${r.place === 0 && points.length ? '.best' : ''}`, {}, points.length ? h('i', {}, `${r.place + 1}º`) : null, who(r.name),
-    h('span.sec-time', {}, h('b', {}, seconds(r.ms)), h('small', {}, gap(r.ms, target))), points);
-  const line = { ms: goal, el: h('li.sec-line', {}, h('b', {}, `${target},00`)) };
-  const steps = [...results.map(r => ({ ...r, el: row(r) })), line].sort((a, b) => a.ms - b.ms);
-  const list = h('ol.sec-list', {}, steps.map(s => s.el));
-  const follow = steps.length > 8;
-  if (follow) display.classList.add('pinned');
+  const note = h('div.sec-outcome', { 'aria-live': 'polite' }, h('p', {}, many ? 'Bisognava fermarsi a questi tempi' : 'Bisognava fermarsi qui'));
+  const heads = goals.map(goal => ({ ms: goal, el: h('li', {}, h('strong', {}, plain(goal))) }));
+  const sheet = h(`ol.sec-goals.of${goals.length}`, {}, heads.map(x => x.el));
+  const steps = [...heads];
+  const cells = (r, hidden) => h('ol.sec-times', {}, goals.map((goal, k) => {
+    const ms = r.times[k];
+    const el = h('li', {}, ms === undefined ? '—' : [h('b', {}, seconds(ms)), h('small', {}, gap(ms, goal))]);
+    if (hidden && ms !== undefined) { el.classList.add('wait'); steps.push({ ms, el }); }
+    return el;
+  }));
+  const row = (r, ...points) => h(`li${r.mine ? '.sec-own' : ''}${r.place === 0 && points.length ? '.best' : ''}`, {},
+    h('div.sec-head', {}, points.length ? h('i', {}, `${r.place + 1}º`) : null, who(r.name), points), cells(r, !points.length));
+  // La propria riga per prima: le altre, in tanti, non stanno tutte sullo schermo.
+  const list = h('ol.sec-list', {}, [...results].sort((a, b) => b.mine - a.mine || a.name.localeCompare(b.name)).map(r => row(r)));
   let frame = 0;
 
   const finish = () => {
-    if (display.classList.contains('pinned')) window.scrollTo(0, 0);
-    display.classList.remove('pinned');
-    watch.set(seconds(goal));
-    display.classList.add('landed');
+    display.hidden = true;
+    for (const { el } of heads) el.classList.add('now');
     const mine = results.find(r => r.mine);
     note.replaceChildren(score(mine ? mine.order + mine.close : 0, { none: mine ? 'Niente punti' : 'Non ti sei fermato' }));
     list.replaceChildren(h('li.sec-legend', { hidden: !split }, 'Punti: posto + vicinanza'),
-      ...results.map(r => row(r, h('span.sec-points', {}, h('strong', {}, `+${number(r.order + r.close)}`), split ? h('small', {}, `${number(r.order)} + ${number(r.close)}`) : null))),
+      ...results.map(r => row(r, many ? h('span.sec-miss', {}, `errore ${seconds(r.miss)}`) : null,
+        h('span.sec-points', {}, h('strong', {}, `+${number(r.order + r.close)}`), split ? h('small', {}, `${number(r.order)} + ${number(r.close)}`) : null))),
       ...(missing.length ? [h('li.sec-missing', {}, 'Senza stop: ', missing.map(who))] : []));
-    list.classList.add('ranked');
   };
   const step = () => {
     const now = reading(past());
     watch.set(seconds(now));
     for (const s of steps) {
-      if (now < s.ms || s.el.classList.contains('in')) continue;
-      s.el.classList.add('in');
-      play(s === line ? 'hit' : 'pop');
-      if (s === line) display.classList.add('passed');
-      // In tanti la lista non sta sullo schermo: la si segue, col cronometro fermo in cima.
-      if (follow) s.el.scrollIntoView({ block: 'nearest' });
+      if (now < s.ms || s.seen) continue;
+      s.seen = true;
+      const head = heads.includes(s);
+      s.el.classList.add(head ? 'now' : 'in');
+      play(head ? 'hit' : 'pop');
     }
     frame = requestAnimationFrame(step);
   };
@@ -213,7 +243,7 @@ function resultScreen() {
     }
   }, Math.max(0, left));
   return {
-    el: h('section.sec-result', {}, header(title(), false), display, note, list),
+    el: h('section.sec-result', {}, header(title(), false), display, sheet, note, list),
     close() { cancelAnimationFrame(frame); clearTimeout(stop); },
   };
 }
@@ -222,6 +252,6 @@ function resultScreen() {
 
 function historyScreen() {
   const rounds = view.history.filter(r => r.best.length);
-  return finalScreen(rounds.length ? h('details.facts', {}, h('summary', {}, 'I più precisi, round per round'), h('ul', {}, rounds.map(({ target, best }) =>
-      h('li.sec-round', {}, h('b', {}, `${target} s`), best.map(({ name, ms }) => h('span', {}, who(name), ' ', seconds(ms))))))) : null);
+  return finalScreen(rounds.length ? h('details.facts', {}, h('summary', {}, 'I più precisi, round per round'), h('ul', {}, rounds.map(({ goals, best }) =>
+      h('li.sec-round', {}, h('b', {}, goals.map(plain).join(' · ')), best.map(({ name, miss }) => h('span', {}, who(name), miss ? ` errore ${seconds(miss)}` : ' esatto')))))) : null);
 }

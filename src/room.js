@@ -8,7 +8,7 @@ import { defaults, LENGTHS } from './settings.js';
  * Versione delle viste, delle azioni e dello stato salvato, da aumentare insieme a quella di public/room.js quando
  * cambiano. Chi ha la pagina vecchia aperta viene avvisato, e le partite salvate con un'altra versione si chiudono.
  */
-export const PROTOCOL = 43;
+export const PROTOCOL = 44;
 
 export const MAX_PLAYERS = 20;
 export const MAX_NAME = 14;

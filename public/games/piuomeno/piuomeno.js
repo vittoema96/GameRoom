@@ -5,6 +5,7 @@ import { act, draftSaver, finalScreen, header, number, progress, roster, score, 
 import { buzz, play } from '/sound.js';
 import { cover } from './cover.js';
 import { finale, music } from './music.js';
+import { tv } from './tv.js';
 
 /** Le schermate di Più o Meno. Le regole stanno in src/games/piuomeno. */
 export const piuomeno = {
@@ -27,6 +28,7 @@ export const piuomeno = {
     RESULT: resultScreen,
     FINAL: () => finalScreen(),
   },
+  tv,
 
   key: v => [v.phase, v.turn].join('/'),
 
@@ -44,10 +46,10 @@ const picker = () => view.players.find(p => p.id === view.picker) ?? { id: view.
 
 const LABELS = { [-2]: 'Molto di meno', [-1]: 'Di meno', 1: 'Di più', 2: 'Molto di più' };
 
-const turnLabel = () => `Turno ${view.turn} di ${view.turns}`;
+export const turnLabel = () => `Turno ${view.turn} di ${view.turns}`;
 /** Con più turni a testa: a che giro si è. In ogni giro scelgono tutti una volta. */
-const lapLabel = () => (view.laps > 1 ? h('p.hint', {}, `Giro ${view.lap} di ${view.laps}: scelgono tutti una volta`) : null);
-const question = () => h('div.pom-question', {}, h('small', {}, view.topic), h('p', {}, view.question),
+export const lapLabel = () => (view.laps > 1 ? h('p.hint', {}, `Giro ${view.lap} di ${view.laps}: scelgono tutti una volta`) : null);
+export const question = () => h('div.pom-question', {}, h('small', {}, view.topic), h('p', {}, view.question),
   h('small.pom-source', {}, `${view.source}. ${view.about}`));
 
 const TENS = Array.from({ length: 11 }, (_, k) => k * 10);
@@ -56,7 +58,7 @@ const TENS = Array.from({ length: 11 }, (_, k) => k * 10);
  * Il metro da 0 a 100 con la percentuale scelta e le quattro zone, degli stessi colori dei pulsanti. I numeri sotto sono i
  * punti in cui comincia «molto». La lancetta c'è solo nel risultato: move(valore) la sposta.
  */
-function meter(needle = false) {
+export function meter(needle = false) {
   const { pick, much } = view;
   const low = Math.max(0, pick - much);
   const high = Math.min(100, pick + much);
@@ -146,11 +148,11 @@ function waitScreen() {
 
 // ------------------------------------------------------------------ più o meno
 
-const chosen = (...said) => h('div.pom-chosen', {}, h('span', {}, ...said), h('b', {}, `${view.pick}%`));
+export const chosen = (...said) => h('div.pom-chosen', {}, h('span', {}, ...said), h('b', {}, `${view.pick}%`));
 
 /** Chi deve rispondere: tutti tranne chi ha scelto la percentuale. */
 const guessing = p => p.id !== view.picker;
-const answered = () => progress('risposto', guessing);
+export const answered = () => progress('risposto', guessing);
 
 function watchScreen() {
   const others = roster(guessing);
@@ -208,23 +210,17 @@ function suspense(pick, answer, turn) {
   return { sides, at: needle(answer / 100, ...spots) };
 }
 
-/** La lancetta corre, esita e si ferma sulla risposta, poi si vede chi ha indovinato. Chi rientra a metà riprende da dove sono gli altri. */
-function resultScreen() {
-  const { answer, pick, pickPoints, bets, turn } = view;
+/**
+ * La rivelazione, uguale sui telefoni e sullo schermo comune: la lancetta corre, esita e si ferma sulla risposta, poi parte onLand(vero se è
+ * appena successo). Chi rientra a metà riprende da dove sono gli altri.
+ */
+export function swing(onLand) {
+  const { answer, pick, turn } = view;
   const started = performance.now() - (view.totalMs - view.remainingMs) - HEAD_START_MS;
   const show = suspense(pick, answer, turn);
   const counter = h('b.pom-number.pom-spin', {}, '0%');
   const doubt = h('p.pom-doubt', { 'aria-hidden': 'true' });
   const gauge = meter(true);
-  const row = ({ bet, points, players }) => h(`li${points ? '.right' : ''}`, {},
-    h('b', {}, LABELS[bet]), h('span', {}, players.map(p => who(p.name))), h('em', {}, points ? `+${number(points)}` : '0'));
-  const own = mine() ? pickPoints : bets.find(b => b.players.some(p => p.id === view.me))?.points;
-  const outcome = h('div.pom-outcome', { hidden: true },
-    score(own, { none: own === undefined ? 'Non hai risposto' : 'Niente punti' }),
-    h('ul.pom-rows', {},
-      h(`li.picker${pickPoints ? '.right' : ''}`, {}, h('b', {}, `Ha detto ${pick}%`), h('span', {}, who(view.pickerName)), h('em', {}, pickPoints ? `+${number(pickPoints)}` : '0')),
-      bets.filter(b => b.players.length).sort((a, b) => b.points - a.points).map(row)),
-    answer === pick ? h('p.hint', {}, 'Percentuale esatta: gli altri restano a zero!') : null);
   let frame = 0;
   let notch = -1;
   let hold = -1;
@@ -248,16 +244,33 @@ function resultScreen() {
     if (moving) { frame = requestAnimationFrame(step); return; }
     counter.classList.add('landed');
     gauge.el.classList.add('landed');
-    outcome.hidden = false;
     doubt.hidden = true;
-    if (!frame) return;
+    onLand(frame > 0);
+  };
+  return { parts: [h('p.pom-lead', {}, 'La risposta vera è…'), counter, gauge.el, doubt], start: step, close: () => cancelAnimationFrame(frame) };
+}
+
+/** Chi ha detto cosa e quanto ha preso, e se la percentuale era esatta. */
+export function verdicts() {
+  const { answer, pick, pickPoints, bets } = view;
+  const row = ({ bet, points, players }) => h(`li${points ? '.right' : ''}`, {},
+    h('b', {}, LABELS[bet]), h('span', {}, players.map(p => who(p.name))), h('em', {}, points ? `+${number(points)}` : '0'));
+  return [h('ul.pom-rows', {},
+    h(`li.picker${pickPoints ? '.right' : ''}`, {}, h('b', {}, `Ha detto ${pick}%`), h('span', {}, who(view.pickerName)), h('em', {}, pickPoints ? `+${number(pickPoints)}` : '0')),
+    bets.filter(b => b.players.length).sort((a, b) => b.points - a.points).map(row)),
+  answer === pick ? h('p.hint', {}, 'Percentuale esatta: gli altri restano a zero!') : null];
+}
+
+function resultScreen() {
+  const { pickPoints, bets } = view;
+  const own = mine() ? pickPoints : bets.find(b => b.players.some(p => p.id === view.me))?.points;
+  const outcome = h('div.pom-outcome', { hidden: true }, score(own, { none: own === undefined ? 'Non hai risposto' : 'Niente punti' }), verdicts());
+  const show = swing(fresh => {
+    outcome.hidden = false;
+    if (!fresh) return;
     buzz(120);
     play(own ? 'right' : own === 0 ? 'wrong' : 'hit');
-  };
-  step();
-  return {
-    el: h('section.pom-result', {}, header(turnLabel(), false), question(), h('p.pom-lead', {}, 'La risposta vera è…'), counter,
-      gauge.el, doubt, outcome),
-    close: () => cancelAnimationFrame(frame),
-  };
+  });
+  show.start();
+  return { el: h('section.pom-result', {}, header(turnLabel(), false), question(), show.parts, outcome), close: show.close };
 }
