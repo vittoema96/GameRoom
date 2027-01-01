@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { facing, LANDED_MS, turned } from '../public/games/ruota/spin.js';
 import { GameError } from '../src/errors.js';
-import { gain, limitFor, REVEAL_MS } from '../src/games/ruota/game.js';
+import { gain, REVEAL_MS } from '../src/games/ruota/game.js';
 import { sliceAt, SLICES, SLOTS, TURN } from '../src/games/ruota/wheel.js';
 import { Room } from '../src/room.js';
+import { limitFor } from '../src/stakes.js';
 import { seeded } from './seeded.js';
 
 let now;
@@ -35,7 +36,7 @@ function pass(ms, online = [ada, leo, vi]) {
 /** Finito un gioco solo con questi punti, si arriva alle puntate. */
 function wheel(points = [3000, 1370, 5000]) {
   act(ada, 'choose', { games: ['secondo'] });
-  act(ada, 'closing', { on: true });
+  act(ada, 'closing', { games: ['ruota'] });
   room.start(ada);
   room.debugSkip();
   [ada, leo, vi].forEach((p, k) => { room.game.points[p.id] = points[k]; });
@@ -87,56 +88,56 @@ test('quanto si guadagna', () => {
 
 test('il finale non si sceglie con gli altri: lo accende l’host, e da solo non basta', () => {
   assert.ok(!view().games.some(g => g.id === 'ruota'));
-  assert.equal(view().closing.on, false);
+  assert.equal(view().closing.pick, null);
   refused(() => act(ada, 'choose', { games: ['ruota'] }));
-  refused(() => act(leo, 'closing', { on: true }));
-  act(ada, 'closing', { on: true });
+  refused(() => act(leo, 'closing', { games: ['ruota'] }));
+  act(ada, 'closing', { games: ['ruota'] });
   assert.match(view().problem, /almeno un gioco/);
   refused(() => room.start(ada));
   act(ada, 'choose', { games: ['secondo'] });
   room.start(ada);
   assert.deepEqual(view().playlist.map(g => g.id), ['secondo', 'ruota']);
-  refused(() => act(ada, 'closing', { on: false }));
+  refused(() => act(ada, 'closing', { games: [] }));
 });
 
 test('con la votazione anche il finale si vota, e serve più della metà', () => {
-  act(ada, 'closing', { on: true });
+  act(ada, 'closing', { games: ['ruota'] });
   act(ada, 'voting', { on: true });
-  assert.equal(view().closing.on, false, 'si riparte dai voti');
-  refused(() => act(ada, 'closing', { on: true }));
+  assert.equal(view().closing.pick, null, 'si riparte dai voti');
+  refused(() => act(ada, 'closing', { games: ['ruota'] }));
   act(leo, 'ballot', { games: ['ruota'] });
-  assert.deepEqual([view().closing.on, view().closing.voters, view().playlist], [false, [leo.id], []]);
+  assert.deepEqual([view().closing.pick, view().closing.games[0].voters, view().playlist], [null, [leo.id], []]);
   act(vi, 'ballot', { games: ['ruota'] });
-  assert.equal(view().closing.on, true);
+  assert.equal(view().closing.pick.id, 'ruota');
   assert.match(view().problem, /almeno un gioco/, 'da solo non basta');
   act(vi, 'ballot', { games: ['secondo', 'ruota'] });
   assert.equal(view().problem, null);
   room.join('Zoe');
-  assert.equal(view().closing.on, false, '2 su 4 non è più della metà');
+  assert.equal(view().closing.pick, null, '2 su 4 non è più della metà');
   act(ada, 'ballot', { games: ['ruota'] });
   room.start(ada);
   assert.deepEqual(view().playlist.map(g => g.id), ['secondo', 'ruota']);
   act(ada, 'closeGame', { from: 0 });
   room.lobby(ada);
-  assert.equal(view().closing.on, false, 'ogni serata si vota da capo');
+  assert.equal(view().closing.pick, null, 'ogni serata si vota da capo');
 });
 
 test('senza punti da rischiare la ruota si salta', () => {
   act(ada, 'choose', { games: ['secondo'] });
-  act(ada, 'closing', { on: true });
+  act(ada, 'closing', { games: ['ruota'] });
   room.start(ada);
   act(ada, 'closeGame', { from: 0 });
   assert.equal(view().following, null);
   act(ada, 'nextGame', { from: 0 });
   assert.equal(view().phase, 'LOBBY');
-  assert.ok(view().closing.on, 'resta accesa per la serata dopo');
+  assert.ok(view().closing.pick, 'resta accesa per la serata dopo');
 });
 
 test('il massimo è un quarto dei punti di chi è in testa, arrotondato a 50, e puntarlo conviene in media a tutti', () => {
-  assert.deepEqual([4000, 12_000, 24_000, 4850, 150, 10].map(limitFor), [1000, 3000, 6000, 1200, 50, 50]);
+  assert.deepEqual([4000, 12_000, 24_000, 4850, 150, 10].map(most => limitFor(most, 4)), [1000, 3000, 6000, 1200, 50, 50]);
   for (const most of [1000, 4850, 12_000, 40_000]) {
     for (const mine of [most, most / 2, most / 5]) {
-      const bet = Math.min(limitFor(most), mine);
+      const bet = Math.min(limitFor(most, 4), mine);
       assert.ok(SLICES.reduce((sum, s) => sum + gain(bet, s.value, mine), 0) > 0, `${mine} su ${most}`);
     }
   }
@@ -251,7 +252,7 @@ test('tante serate coi bot, salvate e riaperte a ogni passo: totali giusti, mai 
     ada = room.join('Ada');
     room.addBots(ada, 2 + (seed % 18));
     act(ada, 'choose', { games: ['secondo', 'stime'] });
-    act(ada, 'closing', { on: true });
+    act(ada, 'closing', { games: ['ruota'] });
     room.start(ada);
     let spun = null;
     while (!room.finale) {

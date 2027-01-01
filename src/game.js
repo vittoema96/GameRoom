@@ -18,8 +18,8 @@ const PAUSES = ['INTRO', 'BREAK'];
  */
 export class Game {
   /**
-   * Dati del gioco: nome, descrizione, quanti si deve essere almeno. Con closing è il finale della serata: sta sempre per ultimo, dopo
-   * almeno un gioco a punti, e finito quello si va subito alla classifica totale.
+   * Dati del gioco: nome, descrizione, quanti si deve essere almeno. Con closing è uno dei Gran Finali: se ne fa uno solo, sempre per
+   * ultimo e dopo almeno un gioco a punti, e finito quello si va subito alla classifica totale.
    */
   static INFO = { name: '', tagline: '', minPlayers: 2 };
   static SETTINGS = {};

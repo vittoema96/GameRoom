@@ -76,6 +76,7 @@
 
 /* ---------- presentazione di un gioco e schermata di base */
 
+.tv .tv-intro { min-height: 0; }
 .tv-cover { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: calc(70 * var(--u)); align-items: center; }
 .tv .tv-cover .poster { margin: 0; }
 .tv .tv-cover .poster svg { width: auto; max-width: 100%; height: calc(440 * var(--u)); margin: 0 auto calc(20 * var(--u)); }

@@ -1,4 +1,4 @@
-import { company, icon } from '/art.js';
+import { company, icon, surprise } from '/art.js';
 import { h } from '/dom.js';
 import { GAMES } from '/games/index.js';
 import { invitation } from '/invite.js';
@@ -189,7 +189,7 @@ function lobbyScreen() {
       fill.textContent = missing === 1 ? 'Aggiungi un bot' : `Aggiungi ${missing} bot`;
       status.textContent = empty && !voting && !host ? `${hostName()} sta scegliendo i giochi`
         : problem ?? (away.length ? `${names(away)} non ${away.length === 1 ? 'è' : 'sono'} in linea`
-          : host ? `Tutti in linea. Si gioca a ${names([...playlist, ...(view.closing?.on ? [view.closing] : [])].map(g => g.name))}`
+          : host ? `Tutti in linea. Si gioca a ${names([...playlist, ...(view.closing?.pick ? [view.closing.pick] : [])].map(g => g.name))}`
           : `Quando ci siete tutti, ${hostName()} fa partire i giochi.`);
     },
   };
@@ -283,7 +283,7 @@ function gamesPanel() {
   const othersTitle = h('h2', {}, 'Aggiungi');
   const posters = h('ol.games');
   // Il finale non si trascina: sta sempre in fondo.
-  const closer = view.closing && closingRow(view.closing);
+  const closer = view.closing && closingRow();
   const dialogs = h('div');
   const panels = new Map();
   const panel = id => {
@@ -320,7 +320,7 @@ function gamesPanel() {
 
   // Scelte e voti cambiano subito sul telefono: più tocchi di fila non devono aspettare il server.
   /** Il finale, se è acceso. */
-  const ending = () => (view.closing?.on ? [view.closing] : []);
+  const ending = () => (view.closing?.pick ? [view.closing.pick] : []);
   let ids = [];
   let mine = new Set();
   let sending = 0;
@@ -400,7 +400,7 @@ function gamesPanel() {
     row.append(grip, order, h('div.art', {}, GAMES[id].cover()), h('div.about', {}, h('b', {}, name), detail), tools);
     return [id, { row, grip, order, detail, tools }];
   }));
-  const cards = new Map(view.games.map(({ id, name, tagline }) => {
+  const cards = new Map([...view.games, ...(view.closing?.games ?? [])].map(({ id, name, tagline }) => {
     const few = h('em.least');
     const voters = h('div.voters');
     const tools = h('div.tools');
@@ -440,7 +440,7 @@ function gamesPanel() {
     voters.hidden = !view.voting;
     if (view.voting) paintVotes(game, voters, tools);
     else {
-      tools.replaceChildren(...(isHost() ? [h('button.want', { type: 'button', 'aria-label': `Aggiungi ${game.name}`, onclick: () => choose([...ids, game.id]) }, icon('plus'), 'Aggiungi')] : []));
+      tools.replaceChildren(...(isHost() ? [h('button.want', { type: 'button', 'aria-label': `Aggiungi ${game.name}`, onclick: () => (view.closing?.games.some(g => g.id === game.id) ? act('closing', { games: [game.id] }) : choose([...ids, game.id])) }, icon('plus'), 'Aggiungi')] : []));
     }
   };
   const paint = () => {
@@ -457,9 +457,12 @@ function gamesPanel() {
     place(posters, shownGames.map(g => cards.get(g.id).el));
     othersTitle.hidden = !lined.length || !shownGames.length;
     const evening = [...lined, ...ending()];
-    // Acceso chiude la scaletta. Da spento, votando o senza ancora un gioco sta in fondo a tutto, sotto il suo titolo.
-    closer?.paint(view.closing.on && !view.voting && ids.length > 0, arranging ? line : posters, posters);
-    if (closer && view.voting) paintVotes(view.closing, closer.voters, closer.tools);
+    closer?.paint(arranging || !view.voting && ids.length > 0 ? line : posters);
+    if (closer) {
+      const finals = closer.choosing() ? view.closing.games : [];
+      finals.forEach(paintCard);
+      place(closer.posters, finals.map(g => cards.get(g.id).el));
+    }
     title.textContent = view.voting ? 'A cosa volete giocare?' : lined.length && evening.length > 1 ? (timed(evening) ? `In scaletta, ${between(estimates(evening))} min` : 'In scaletta')
       : ids.length ? 'Si gioca a' : arranging ? 'Scegli i giochi' : 'Ancora nessun gioco';
     note.textContent = view.voting ? standing()
@@ -480,7 +483,7 @@ function gamesPanel() {
 
   let shown = '';
   return {
-    el: h('div.playlist', {}, modes, lengthTitle, lengthPicker, throwing, title, note, line, othersTitle, posters, closer?.el, dialogs),
+    el: h('div.playlist', {}, modes, lengthTitle, lengthPicker, throwing, title, note, line, othersTitle, posters, closer?.el, closer?.choices, dialogs),
     update() {
       for (const p of panels.values()) p.update();
       modes.hidden = throwing.hidden = !isHost();
@@ -488,7 +491,7 @@ function gamesPanel() {
       [...modes.children].forEach((b, k) => b.setAttribute('aria-pressed', String(view.voting === (k === 1))));
       if (!sending) {
         ids = view.playlist.map(g => g.id);
-        mine = new Set([...view.games, ...(view.closing ? [view.closing] : [])].filter(g => g.voters.includes(view.me)).map(g => g.id));
+        mine = new Set([...view.games, ...(view.closing?.games ?? [])].filter(g => g.voters.includes(view.me)).map(g => g.id));
       }
       const key = JSON.stringify([view.players.length, view.games, view.closing, ids, view.playlist, view.host, view.length, view.voting, view.voting && view.players, [...mine]]);
       if (key === shown || dragging) return;
@@ -498,39 +501,45 @@ function gamesPanel() {
   };
 }
 
-/** Il gran finale della serata, in fondo alla scaletta o dopo tutti i giochi: l'host lo mette o lo toglie, o si vota come gli altri giochi. */
-function closingRow({ id, name }) {
+/**
+ * Il Gran Finale: el è la riga di quello scelto, in fondo ai giochi della serata; choices sono quelli tra cui scegliere o votare, sotto a
+ * tutti i giochi. Se ne fa uno solo, quindi quando l'host l'ha scelto gli altri spariscono, e tornano togliendolo.
+ */
+function closingRow() {
+  const art = h('div.art');
+  const title = h('b');
   const detail = h('span');
-  const button = h('button', { type: 'button', onclick: () => act('closing', { on: !view.closing.on }) });
-  const tools = h('div.tools', {}, button);
-  const voters = h('div.voters');
-  const heading = h('h2', {}, 'Gran Finale');
-  const el = h('section.closing', {}, heading,
-    h('div.closing-row', { 'data-skin': id }, h('div.art', {}, GAMES[id].cover()), h('div.about', {}, h('b', {}, name), detail, voters), tools));
+  const close = h('button.tool', { type: 'button', onclick: () => act('closing', { games: [] }) }, icon('close'));
+  const tools = h('div.tools', {}, close);
+  const row = h('div.closing-row', {}, art, h('div.about', {}, title, detail), tools);
+  const el = h('section.closing', {}, row);
+  const note = h('p.note');
+  const posters = h('ol.games');
+  const random = h('div.closing-row', {}, h('div.art', {}, surprise()), h('div.about', {}, h('b', {}, 'A sorpresa'), h('span', {}, 'Quale sarà si scopre alla fine')),
+    h('div.tools', {}, h('button.want', { type: 'button', 'aria-label': 'Aggiungi un finale a sorpresa', onclick: () => act('closing', { games: view.closing.games.map(g => g.id) }) }, icon('plus'), 'Aggiungi')));
+  const choices = h('section.closing', {}, h('h2', {}, 'Gran Finale'), note, posters, random);
+  const choosing = () => view.voting || (isHost() && !view.closing.pick);
+  let shown = null;
   return {
-    el,
-    voters,
-    tools,
-    /** lined se sta tra i giochi scelti, sotto a lineup; altrimenti sotto ad all, con il suo titolo. */
-    paint(lined, lineup, all) {
-      const { on } = view.closing;
-      const above = lined ? lineup : all;
-      if (above.nextElementSibling !== el) {
-        const focused = document.activeElement === button;
-        above.after(el);
-        if (focused) button.focus();
+    el, choices, posters, choosing,
+    /** La riga sta subito sotto ad above. */
+    paint(above) {
+      const { pick } = view.closing;
+      if (above.nextElementSibling !== el) above.after(el);
+      el.hidden = !pick || view.voting;
+      choices.hidden = !choosing();
+      random.hidden = view.voting;
+      note.textContent = view.voting ? 'Se ne fa uno solo, se più della metà ne vota almeno uno: il più votato, e a pari voti si estrae.' : 'Uno solo, dopo tutti i giochi: in ballo ci sono i punti vinti prima.';
+      if (!pick) return;
+      if (shown !== pick.id) {
+        shown = pick.id;
+        row.dataset.skin = pick.id;
+        art.replaceChildren((GAMES[pick.id]?.cover ?? surprise)());
+        title.textContent = pick.name;
+        close.setAttribute('aria-label', `Togli: ${pick.name}`);
       }
-      heading.hidden = lined;
-      el.hidden = !on && !isHost() && !view.voting;
-      tools.hidden = !isHost() && !view.voting;
-      voters.hidden = !view.voting;
-      detail.textContent = `Si rischiano i punti vinti prima${timed([view.closing]) ? `. ${span(estimates([view.closing]))}\u00a0min` : ''}`;
-      if (view.voting) return;
-      if (button.parentElement !== tools) tools.replaceChildren(button);
-      // Gli stessi pulsanti degli altri giochi: «Aggiungi», e poi la × per toglierlo.
-      button.className = on ? 'tool' : 'want';
-      button.setAttribute('aria-label', on ? `Togli: ${name}` : `Aggiungi ${name}`);
-      button.replaceChildren(...(on ? [icon('close')] : [icon('plus'), 'Aggiungi']));
+      tools.hidden = !isHost();
+      detail.textContent = short(pick) ? least(pick) : `Gran Finale${timed([pick]) ? `, ${span(estimates([pick]))}\u00a0min` : ''}`;
     },
   };
 }

@@ -9,7 +9,7 @@ Ogni gioco si apre con il suo menu, che dice in breve come si gioca. Alla fine l
 in lobby. Ogni gioco mostra la sua classifica; se se ne fanno almeno due, alla fine c'è quella totale, che somma i
 punti di tutti i giochi così come sono: i nomi escono dall'ultimo al primo, coi soprannomi vinti nei singoli giochi.
 I giochi per cui si è in troppo pochi sono in grigio, in lobby: si aggiungono o si votano lo stesso, ma per partire deve arrivare qualcuno, o un bot. Se durante la serata si resta in pochi, quelli che non si possono più fare si saltano.
-L'host può chiudere la serata con la ruota, «O la va o la spacca»: sta sempre per ultima, dopo almeno un gioco, e ognuno rischia i punti già vinti.
+L'host può chiudere la serata con un Gran Finale, uno solo e sempre per ultimo, in cui si rischiano i punti già vinti. Lo sceglie, o lo lascia estrarre con «A sorpresa». Votando si fa se più della metà ne vuole almeno uno: vince il più votato, e a pari voti si estrae.
 Le domande già viste escono per ultime, anche in altre stanze, e in T-KO tornano disegni e slogan che hanno vinto nelle partite passate: se lo ricordano i telefoni.
 Durante i giochi ci si disturba a vicenda con pomodori e reazioni; l'host li spegne in lobby.
 Dopo ogni rivelazione c'è «Avanti»: quando l'hanno toccato tutti si va oltre senza aspettare la fine del tempo.
@@ -30,6 +30,9 @@ Dopo ogni rivelazione c'è «Avanti»: quando l'hanno toccato tutti si va oltre 
 | Cinquina, la parola di cinque lettere | da 1 a 20, bot compresi | [src/games/cinquina](src/games/cinquina/README.md) |
 | Mente Alveare, la risposta della maggioranza | da 3 a 20, bot compresi | [src/games/alveare](src/games/alveare/README.md) |
 | O la va o la spacca, la ruota finale | da 1 a 20, bot compresi | [src/games/ruota](src/games/ruota/README.md) |
+| Lastre di Vetro, finale | da 1 a 20, bot compresi | [src/games/lastre](src/games/lastre/README.md) |
+| Mani in Tasca, finale | da 3 a 20, bot compresi | [src/games/tasca](src/games/tasca/README.md) |
+| Gran Premio delle Lumache, finale | da 1 a 20, bot compresi | [src/games/lumache](src/games/lumache/README.md) |
 
 Un PC o una TV possono fare da **schermo comune**: dal sito, su uno schermo largo, «Schermo comune» in alto (o l'indirizzo con `/?schermo`) crea la stanza o si collega
 a una già aperta, anche a partita iniziata. Non è obbligatorio, e sui telefoni resta tutto com'è: solo la musica parte spenta, perché esce da lì, ma si riaccende dal menu. Se ne possono usare fino a 20, per esempio uno per casa giocando da lontano.
@@ -179,8 +182,9 @@ Quando cambiano viste, azioni o stato salvato va aumentato `PROTOCOL`, sia in `s
    Se il gioco dà punti, `standings()` li restituisce a fine partita. La classifica totale li somma senza ritoccarli: in ogni
    gioco una persona ne può fare al massimo circa 7000 (`MAX_POINTS` in `src/points.js`), contando tutti i round, in pochi come in
    tanti. Se l'host aggiunge round, ognuno vale meno. `this.memory` resta da una partita all'altra.
-   Con `closing: true` in `INFO` il gioco è il finale della serata, e ce n'è uno solo: sta sempre per ultimo, legge i punti già fatti da
+   Con `closing: true` in `INFO` il gioco è un Gran Finale: se ne fa uno solo per serata e sempre per ultimo, legge i punti già fatti da
    `this.earned`, può toglierne, e finito quello si passa da soli alla classifica totale.
+   Se si punta, la base è `Stakes` in `src/stakes.js`, con le schermate comuni in `public/stakes.js`.
 2. **Schermate:** `public/games/<gioco>/<gioco>.js`, un oggetto con `screens` (una funzione per fase), `key`, `announce` e
    `summary`, più `cover` (la copertina animata, un SVG), `music` (lo spartito, vedi `public/score.js`; con `quiet: ['PLAY']` in quelle fasi tace) e `how` (le regole in 3 o 4
    righe). La fase `INTRO`, cioè il menu del gioco, la mostra già `app.js`. Le pause usano `readyBar()`;

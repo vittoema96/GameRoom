@@ -1,0 +1,57 @@
+/* Gran Premio delle Lumache */
+
+@font-face { font-family: Sniglet; src: url(/vendor/sniglet.woff2) format('woff2'); font-display: block; }
+
+[data-skin=lumache] {
+  --mat: #d7ef9b;
+  --mat-deep: #c6e383;
+  --ink: #2c3a12;
+  --paper: #f4fbdc;
+  --red: #c23b22;
+  --blue: #2f6fb3;
+  --display: Sniglet, system-ui, sans-serif;
+  --pattern: repeating-linear-gradient(0deg, var(--mat-deep) 0 28px, transparent 28px 56px), var(--mat);
+}
+[data-skin=lumache] .logo { font-size: min(11vw, 46px); text-shadow: none; }
+[data-skin=lumache] .about > b { font-size: 18px; }
+
+:is(.derby, .lum-snail) { display: block; overflow: visible; }
+:is(.derby, .lum-snail) .slug { fill: #f3dcae; }
+:is(.derby, .lum-snail) :is(.slug, .shell, .horn, .whorl) { stroke: #2c3a12; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+:is(.derby, .lum-snail) :is(.horn, .whorl) { fill: none; }
+:is(.derby, .lum-snail) .tip { fill: #2c3a12; }
+.derby .lane, .derby .post { fill: none; stroke: #2c3a12; stroke-width: 4; stroke-linecap: round; }
+.derby .flag { fill: #c23b22; }
+.derby .racer { animation: lum-cover 7s infinite alternate ease-in-out; }
+.derby .r1 { animation-duration: 5s; }
+.derby .r2 { animation-duration: 9s; }
+@keyframes lum-cover { 50% { transform: translateX(34px) scaleX(1.12); } to { transform: translateX(86px); } }
+
+.lum-picks { display: grid; gap: 4px; }
+.lum-pick { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 3px 12px; text-align: left; }
+.lum-pick .lum-snail { flex: none; width: 46px; }
+.lum-pick b { margin-left: auto; font: 400 19px/1 var(--display); }
+.lum-pick[aria-pressed=true] { color: var(--paper); background: var(--ink); }
+.lum-pick[aria-pressed=true] .lum-snail { padding: 2px; border-radius: 8px; background: var(--mat); }
+
+.lum-track { list-style: none; padding: 0; display: grid; gap: 6px; }
+.lum-track li { padding: 5px 8px; border-radius: 10px; background: var(--paper); }
+.lum-track .won { background: #ffe27a; }
+.lum-label { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; font-size: 14px; }
+.lum-label em { font: 400 14px/1 var(--display); }
+.lum-label .who { padding: 0 6px; font-size: 11px; border-radius: 6px; }
+.lum-lane { --size: 52px; position: relative; height: calc(var(--size) * .78); border-bottom: 3px dashed var(--ink); border-right: 6px double var(--ink); }
+/* Nel carattere dei titoli, in piccolo, il 5 sembra una S. */
+[data-game=lumache] :is(.lum-label em, .lum-pick b, .stk-badge, .stk-results strong, .stk-totals b) { font-family: Archivo, system-ui, sans-serif; font-weight: 800; }
+/* --x va da 0 a 1: al traguardo il muso tocca la riga. */
+.lum-runner { position: absolute; bottom: 0; left: calc((100% - var(--size)) * var(--x, 0)); width: var(--size); }
+.running .lum-snail { transform-origin: 0 100%; animation: lum-creep 1s infinite ease-in-out; }
+.lum-place { position: absolute; left: 4px; bottom: 6px; font: 400 20px/1 var(--display); }
+@keyframes lum-creep { 50% { transform: scaleX(1.13) scaleY(.94); } }
+
+.lum-tv .lum-track { flex: 1; align-content: center; gap: calc(14 * var(--u)); }
+.lum-tv .lum-track li { padding: calc(10 * var(--u)) calc(22 * var(--u)); }
+.lum-tv .lum-label, .lum-tv .lum-label em { font-size: calc(32 * var(--u)); }
+.lum-tv .lum-label .who { font-size: calc(24 * var(--u)); }
+.lum-tv .lum-lane { --size: calc(104 * var(--u)); }
+.lum-tv .lum-place { font-size: calc(52 * var(--u)); }

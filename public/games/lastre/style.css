@@ -1,0 +1,64 @@
+/* Lastre di Vetro */
+
+@font-face { font-family: Bungee; src: url(/vendor/bungee.woff2) format('woff2'); font-display: block; }
+
+[data-skin=lastre] {
+  --mat: #10222e;
+  --mat-deep: #0b1822;
+  --ink: #d5fbff;
+  --paper: #1d3b4c;
+  --red: #ff7a8a;
+  --blue: #7ff0ff;
+  --display: Bungee, Impact, sans-serif;
+  --pattern: repeating-linear-gradient(115deg, var(--mat-deep) 0 26px, transparent 26px 52px), var(--mat);
+}
+[data-skin=lastre] .logo { font-size: min(11.5vw, 48px); }
+[data-skin=lastre] .about > b { font-size: 17px; }
+[data-game=lastre] .hurry .seconds { color: var(--red); }
+
+.icefall { display: block; overflow: visible; }
+.icefall .rope { fill: none; stroke: var(--ink); stroke-width: 5; stroke-linecap: round; }
+.icefall .pane { fill: #7ff0ffaa; stroke: var(--ink); stroke-width: 4; stroke-linejoin: round; }
+.icefall .crack { animation: las-crack 4s infinite; }
+.icefall .jumper { animation: las-jump 4s infinite; }
+.icefall .jumper rect { fill: #ffbd86; stroke: #0b1822; stroke-width: 4; }
+.icefall .jumper :is(circle, ellipse) { fill: #0b1822; }
+@keyframes las-crack { 0%, 42% { transform: none; opacity: 1; } 60%, 88% { transform: translateY(60px) rotate(4deg); opacity: 0; } 100% { opacity: 1; } }
+@keyframes las-jump { 0%, 12% { transform: none; } 24% { transform: translate(36px, -46px); } 36% { transform: translate(72px, 12px); } 50% { transform: translate(110px, -52px); } 64%, 92% { transform: translate(144px, 0); } 100% { transform: none; } }
+
+/* Il ponte: la fila più vicina è in basso ed è la più larga. */
+.las-screen { text-align: center; }
+.las-bridge { list-style: none; padding: 0; display: flex; flex-direction: column-reverse; gap: 10px; }
+.las-bridge li { position: relative; display: grid; justify-items: center; opacity: .45; }
+.las-bridge li:has(.hole), .las-bridge li:has(.landing), .las-bridge .next-row { opacity: 1; }
+.las-bridge em { font: 400 15px/1.3 var(--display); }
+.las-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.las-bridge li:nth-child(2) .las-row { width: 92%; }
+.las-bridge li:nth-child(3) .las-row { width: 84%; }
+.las-pane { position: relative; min-height: 84px; padding: 5px; display: grid; place-items: center; border: 3px solid var(--blue); border-radius: 8px; background: linear-gradient(120deg, #7ff0ff55 0 30%, #d5fbff88 30% 42%, #7ff0ff44 42%); }
+.las-pane.open { cursor: pointer; animation: las-glow 1.6s infinite; }
+.las-pane.chosen { background: var(--blue); animation: none; box-shadow: 0 0 0 3px var(--ink); }
+.las-pane.chosen::after { content: '✓'; font: 400 30px/1 var(--display); color: var(--mat); }
+.las-pane.hole { border-style: dashed; background: none; opacity: .5; }
+@keyframes las-glow { 50% { border-color: var(--ink); } }
+.las-crowd { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
+.las-crowd:empty { display: none; }
+.las-token { min-width: 25px; padding: 1px 3px; border-radius: 7px; font: 800 12px/19px Archivo, system-ui, sans-serif; text-align: center; }
+.landing .las-token { animation: las-land .5s 1.2s cubic-bezier(.3, 1.5, .5, 1) both; }
+.las-pane.shaking { animation: las-shake .16s infinite; }
+.las-pane.breaking { border-color: transparent; background: none; }
+.las-pane.breaking::before { content: ''; position: absolute; inset: 0; background: linear-gradient(120deg, #7ff0ff99, #d5fbff); clip-path: polygon(0 0, 30% 0, 22% 45%, 34% 0, 64% 0, 50% 55%, 70% 0, 100% 0, 100% 60%, 62% 64%, 100% 70%, 100% 100%, 55% 100%, 48% 66%, 40% 100%, 0 100%, 0 62%, 34% 56%, 0 50%); animation: las-fall 1s ease-in both; }
+.las-pane.breaking .las-crowd { animation: las-fall 1s .1s ease-in both; }
+@keyframes las-land { from { opacity: 0; transform: translateY(70px) scale(1.3); } }
+@keyframes las-shake { 25% { transform: translate(2px, -1px) rotate(.7deg); } 75% { transform: translate(-2px, 1px) rotate(-.7deg); } }
+@keyframes las-fall { to { opacity: 0; transform: translateY(90px) rotate(14deg) scale(.5); } }
+.las-groups { display: grid; gap: 6px; }
+.las-group { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; }
+@media (prefers-reduced-motion: reduce) { .las-pane.shaking, .las-pane.open { animation: none; } }
+
+.las-tv { min-height: 0; }
+.las-tv .las-bridge { flex: 1; justify-content: center; gap: calc(18 * var(--u)); }
+.las-tv .las-bridge em { font-size: calc(36 * var(--u)); }
+.las-tv .las-row { max-width: calc(1300 * var(--u)); }
+.las-tv .las-pane { min-height: calc(165 * var(--u)); }
+.las-tv .las-token { min-width: 2em; padding: 0 .2em; font-size: calc(34 * var(--u)); line-height: 1.5; }

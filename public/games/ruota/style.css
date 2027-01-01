@@ -67,23 +67,6 @@
 .ruo-wheel .followed rect { stroke: #fff; stroke-width: 3; }
 .ruo-wheel.landed { width: min(72%, 35dvh); }
 
-/* ---------- puntate */
-
-.ruo-note { font-weight: 600; text-align: center; text-wrap: balance; }
-.ruo-totals, .ruo-results { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
-.ruo-totals li, .ruo-results li { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 3px 12px 3px 8px; border-radius: 10px; background: var(--paper); }
-.ruo-totals .who, .ruo-results .who { min-width: 0; }
-.ruo-totals i { flex: none; width: 24px; font: 400 17px/1 var(--display); text-align: center; }
-.ruo-totals b { margin-left: auto; font: 400 18px/1 var(--display); }
-.ruo-totals .ruo-own, .ruo-results .ruo-own { box-shadow: inset 0 0 0 2px var(--ink); }
-/* La puntata resta a vista mentre si scorre la classifica. */
-.ruo-desk { position: sticky; bottom: var(--throwing, 0px); z-index: 2; display: grid; gap: 6px; margin: auto -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); padding: 8px 16px max(12px, env(safe-area-inset-bottom)); background: var(--mat); box-shadow: 0 -10px 12px -6px var(--mat); }
-.ruo-picker { display: grid; gap: 4px; }
-.ruo-amount { font: 400 46px/1 var(--display); text-align: center; }
-.ruo-slider { min-height: 44px; padding: 0; background: none; accent-color: var(--ink); touch-action: pan-y; }
-.ruo-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.ruo-chosen { min-height: 24px; font-weight: 700; text-align: center; text-wrap: balance; }
-
 /* ---------- segnalini */
 
 .ruo-bets { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
@@ -106,12 +89,6 @@
 .ruo-times.m25 { background: var(--m25); }
 .ruo-times.m0 { background: var(--m0); }
 .ruo-times.bust { font-size: 14px; color: #fff; background: var(--bust); }
-.ruo-results span:not(.who) { flex: none; width: 92px; display: grid; justify-items: end; }
-.ruo-results strong { font: 400 19px/1.1 var(--display); }
-.ruo-results small { font-size: 12px; font-weight: 600; line-height: 1.2; }
-.ruo-empty { flex: 1; display: grid; place-content: center; justify-items: center; gap: 10px; font-weight: 600; text-align: center; }
-.ruo-empty .roulette { width: min(60%, 240px); }
-.ruo-empty h2 { font-size: 28px; }
 
 /* I nomi lunghi devono leggersi interi. */
 @media (max-width: 350px) {

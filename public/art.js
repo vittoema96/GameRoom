@@ -80,3 +80,6 @@ export function burst() {
   });
   return svg('0 0 100 100', 'burst', `<polygon points="${points.join(' ')}"/>`);
 }
+
+/** Il finale a sorpresa: un pacco che non vede l'ora. */
+export const surprise = () => svg('0 0 64 64', 'surprise', '<path d="M8 26H56V38H8ZM13 38H51V58H13ZM32 26V58"/><path d="M32 26C14 24 16 8 24 10C30 12 32 20 32 26C32 20 34 12 40 10C48 8 50 24 32 26Z"/>');

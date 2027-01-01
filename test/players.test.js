@@ -61,7 +61,7 @@ test('una serata da soli, con la ruota in fondo', () => {
   const { room, people: [ada], view } = stage(1);
   const games = Object.keys(GAMES).filter(id => GAMES[id].INFO.minPlayers === 1 && !GAMES[id].INFO.closing);
   room.choose(ada, games);
-  room.setClosing(ada, true);
+  room.setClosing(ada, ['ruota']);
   room.start(ada);
   for (let k = 0; !room.finale; k++) {
     if (room.playing !== 'ruota') assert.equal(view().throwing, undefined, 'nessuno da disturbare');

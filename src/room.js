@@ -8,7 +8,7 @@ import { defaults, LENGTHS } from './settings.js';
  * Versione delle viste, delle azioni e dello stato salvato, da aumentare insieme a quella di public/room.js quando
  * cambiano. Chi ha la pagina vecchia aperta viene avvisato, e le partite salvate con un'altra versione si chiudono.
  */
-export const PROTOCOL = 42;
+export const PROTOCOL = 43;
 
 export const MAX_PLAYERS = 20;
 export const MAX_NAME = 14;
@@ -27,6 +27,8 @@ const LOBBY_KICK_MS = 10 * 60_000;
 /** I colori si danno a gruppi di dieci, dai più diversi tra loro: finito un gruppo si passa al successivo. Le tinte stanno in public/room.js. */
 const COLOR_GROUP = 10;
 const LOG_SIZE = 200;
+/** Il posto del finale in fondo alla serata, finché non si è estratto quale. */
+const SURPRISE = 'surprise';
 
 const BOT_NAMES = [
   'Rocky', 'Tyson', 'Carnera', 'Benvenuti', 'Foreman', 'Frazier', 'Holyfield', 'Marciano', 'Creed', 'Drago',
@@ -65,8 +67,10 @@ export class Room {
     this.colors = {};
     /** Id dei giochi scelti dall'host, in ordine: all'inizio nessuno. */
     this.playlist = [];
-    /** Se dopo la scaletta si fa anche il finale, cioè il gioco con closing in INFO. */
-    this.closing = false;
+    /** I Gran Finali tra cui estrarre quello che chiude la serata: nessuno, uno solo, o più d'uno per farlo a sorpresa. */
+    this.closing = [];
+    /** Quello estratto, da quando comincia. */
+    this.drawn = null;
     /** Quanto dura la partita, uguale per tutti i giochi, e le impostazioni che l'host ha cambiato a mano, per id del gioco. */
     this.length = 'medium';
     this.changes = {};
@@ -103,10 +107,16 @@ export class Room {
   get memory() { return (this.memories[this.playing] ??= {}); }
   /** Id del gioco in corso. */
   get playing() { return this.program[this.position]; }
-  /** Il gioco che chiude la serata, se c'è: sta sempre per ultimo, fuori dalla scaletta. */
-  get #closer() { return Object.keys(this.#games).find(id => this.#games[id].INFO.closing); }
-  /** Tutto quello che si gioca: la scaletta e, se acceso, il finale. */
-  get program() { return this.closing ? [...this.playlist, this.#closer] : this.playlist; }
+  /** I giochi che possono chiudere la serata: stanno fuori dalla scaletta e se ne fa uno solo. */
+  get #closers() { return Object.keys(this.#games).filter(id => this.#games[id].INFO.closing); }
+  /** Quello che la chiude, o SURPRISE finché non si sa. */
+  get #closer() { return this.drawn ?? (this.closing.length > 1 ? SURPRISE : this.closing[0]); }
+  /** Tutto quello che si gioca: la scaletta e, se c'è, il finale. */
+  get program() { return this.closing.length ? [...this.playlist, this.#closer] : this.playlist; }
+  /** Nome e minimo di giocatori di un gioco, anche del finale a sorpresa: per quello basta che uno si possa fare. */
+  #info(id) {
+    return id === SURPRISE ? { name: 'Gran Finale a sorpresa', minPlayers: Math.min(...this.closing.map(c => this.#games[c].INFO.minPlayers)) } : this.#games[id].INFO;
+  }
 
   newId(prefix) { return `${prefix}${this.nextId++}`; }
 
@@ -334,18 +344,17 @@ export class Room {
     this.event(`Scaletta: ${ids.map(id => this.#games[id].INFO.name).join(', ') || 'vuota'}`);
   }
 
-  /** I giochi che vanno in scaletta: tutti tranne il finale. */
-  #eligible(id) { return Object.hasOwn(this.#games, id) && id !== this.#closer; }
+  /** I giochi che vanno in scaletta: tutti tranne i finali. */
+  #eligible(id) { return Object.hasOwn(this.#games, id) && !this.#games[id].INFO.closing; }
 
-  /** L'host aggiunge o toglie il finale. Con la votazione lo decidono i voti. */
-  setClosing(by, on) {
+  /** L'host sceglie il finale: nessuno, uno, o più d'uno per farlo estrarre. Con la votazione lo decidono i voti. */
+  setClosing(by, ids) {
     this.requireHost(by);
     this.#requireLobby();
     if (this.voting) throw new GameError('I giochi li decide la votazione');
-    if (!this.#closer) throw new GameError('Gioco sconosciuto', 400);
-    if (this.closing === on) return;
-    this.closing = on;
-    this.event(`${this.#games[this.#closer].INFO.name}: ${on ? 'sì' : 'no'}`);
+    if (new Set(ids).size !== ids.length || !ids.every(id => this.#closers.includes(id))) throw new GameError('Finale non valido', 400);
+    this.closing = ids;
+    this.event(`Gran Finale: ${ids.map(id => this.#games[id].INFO.name).join(' o ') || 'no'}`);
   }
 
   /** L'host decide se i giochi li sceglie lui o si votano. */
@@ -369,7 +378,7 @@ export class Room {
     this.event(`Pomodori e reazioni: ${on ? 'sì' : 'no'}`);
   }
 
-  /** I giochi che un giocatore ha voglia di fare, finale compreso: anche tutti o nessuno. */
+  /** I giochi che un giocatore ha voglia di fare, finali compresi: anche tutti o nessuno. */
   vote(p, ids) {
     this.#requireLobby();
     if (!this.voting) throw new GameError("I giochi li sceglie l'host");
@@ -388,7 +397,7 @@ export class Room {
 
   /**
    * Si giocano quelli che vuole più della metà, dal più votato. Se non ci arriva nessuno il più votato, o tutti quelli a pari merito.
-   * Il finale invece si fa solo con la maggioranza.
+   * Il finale invece si fa solo se più della metà ne vuole almeno uno: vince il più votato, e a pari merito si estrae.
    */
   #countVotes() {
     if (!this.voting) return;
@@ -396,7 +405,10 @@ export class Room {
     const votes = Object.keys(this.#games).filter(id => this.#eligible(id)).map(id => [id, count(id)]).sort((a, b) => b[1] - a[1]);
     const needed = Math.max(1, Math.min(this.#majority, votes[0][1]));
     this.playlist = votes.filter(([, n]) => n >= needed).map(([id]) => id);
-    this.closing = !!this.#closer && count(this.#closer) >= this.#majority;
+    const closers = this.#closers;
+    const wanting = this.players.filter(p => this.ballots[p.id]?.some(id => closers.includes(id))).length;
+    const top = Math.max(0, ...closers.map(count));
+    this.closing = wanting >= this.#majority ? closers.filter(id => count(id) === top) : [];
   }
 
   changeSetting(by, gameId, key, value) {
@@ -475,7 +487,7 @@ export class Room {
   /** Perché in n non si possono fare questi giochi, o null. */
   #problem(ids, n) {
     if (!this.playlist.length) return this.voting ? 'Votate almeno un gioco' : 'Manca almeno un gioco';
-    const short = ids.map(id => this.#games[id].INFO).filter(({ minPlayers }) => n < minPlayers);
+    const short = ids.map(id => this.#info(id)).filter(({ minPlayers }) => n < minPlayers);
     if (!short.length) return null;
     const least = Math.max(...short.map(({ minPlayers }) => minPlayers));
     const names = short.length > 2 ? 'i giochi in grigio' : short.map(({ name }) => name).join(' e ');
@@ -483,6 +495,10 @@ export class Room {
   }
 
   #play() {
+    if (this.playing === SURPRISE) {
+      const fit = this.closing.filter(id => this.players.length >= this.#games[id].INFO.minPlayers);
+      this.drawn = fit[this.#rnd.int(fit.length)];
+    }
     for (const p of this.players) p.game = {};
     const G = this.#games[this.playing];
     this.game = new G(this, this.#settings(this.playing));
@@ -499,7 +515,7 @@ export class Room {
 
   /** La posizione del gioco che viene dopo quello in corso, o -1 se la serata finisce qui. Quelli per cui si è rimasti in troppo pochi si saltano. */
   get #following() {
-    return this.program.findIndex((id, k) => k > this.position && this.#staying >= this.#games[id].INFO.minPlayers && (id !== this.#closer || this.#atStake));
+    return this.program.findIndex((id, k) => k > this.position && this.#staying >= this.#info(id).minPlayers && (k < this.playlist.length || this.#atStake));
   }
 
   /** Senza punti il finale non ha senso: non ci sarebbe niente da rischiare. */
@@ -517,7 +533,7 @@ export class Room {
 
   /** Lo chiama il gioco quando finisce. Dopo il finale non c'è niente da aspettare: si va alla classifica totale. */
   gameOver() {
-    if (this.playing === this.#closer) this.#nextGame();
+    if (this.game.constructor.INFO.closing) this.#nextGame();
   }
 
   /** Dopo un gioco finito si passa al prossimo della scaletta. from evita che un doppio tocco ne salti uno. */
@@ -609,6 +625,7 @@ export class Room {
     for (const p of this.players) p.game = {};
     this.position = 0;
     this.game = null;
+    this.drawn = null;
     this.finale = null;
   }
 
@@ -634,7 +651,7 @@ export class Room {
       case 'start': return this.start(me);
       case 'choose': return this.choose(me, list(body.games));
       case 'voting': return this.setVoting(me, body.on === true);
-      case 'closing': return this.setClosing(me, body.on === true);
+      case 'closing': return this.setClosing(me, list(body.games));
       case 'throws': return this.setThrows(me, body.on === true);
       case 'ballot': return this.vote(me, list(body.games));
       case 'setting': return this.changeSetting(me, string(body.game), string(body.key), integer(body.value));
@@ -710,7 +727,7 @@ export class Room {
       players: this.players.filter(p => !p.left).map(p => this.#playerView(p, me)),
       position: this.position,
       // In lobby il finale sta a parte, in closing.
-      playlist: (game ? this.program : this.playlist).map(id => ({ id, name: this.#games[id].INFO.name })),
+      playlist: (game ? this.program : this.playlist).map(id => ({ id, name: this.#info(id).name })),
       game: game ? this.playing : null,
       notice: this.notice,
     };
@@ -724,7 +741,7 @@ export class Room {
     if (game?.over) {
       v.total = this.played.length + (this.#standings() ? 1 : 0) > 1;
       const following = this.#following;
-      v.following = following < 0 ? null : this.#games[this.program[following]].INFO.name;
+      v.following = following < 0 ? null : this.#info(this.program[following]).name;
     }
     return Object.assign(v, game ? look(game) : this.#lobbyView(me));
   }
@@ -737,9 +754,28 @@ export class Room {
       majority: this.#majority,
       length: this.length,
       problem: this.#problem(this.program, this.players.length),
-      missing: Math.max(0, ...this.program.map(id => this.#games[id].INFO.minPlayers - this.players.length)),
+      missing: Math.max(0, ...this.program.map(id => this.#info(id).minPlayers - this.players.length)),
       games: Object.keys(this.#games).filter(id => this.#eligible(id)).map(id => this.#gameView(id, me)),
-      closing: this.#closer ? { ...this.#gameView(this.#closer, me), on: this.closing } : null,
+      closing: this.#closingView(me),
+    };
+  }
+
+  /** I Gran Finali tra cui scegliere, e quello che si farà: pick è come un gioco, anche quando è a sorpresa, o null. */
+  #closingView(me) {
+    const games = this.#closers.map(id => this.#gameView(id, me));
+    if (!games.length) return null;
+    const chosen = games.filter(g => this.closing.includes(g.id));
+    return { games, on: this.closing, pick: chosen.length > 1 ? this.#surpriseView(chosen) : chosen[0] ?? null };
+  }
+
+  /** Dura dal minimo del più corto al massimo del più lungo, tra quelli che si possono fare in quanti si è. */
+  #surpriseView(chosen) {
+    const known = chosen.filter(g => g.estimate);
+    const range = estimates => (known.length ? { min: Math.min(...estimates.map(e => e.min)), max: Math.max(...estimates.map(e => e.max)) } : null);
+    return {
+      id: SURPRISE, ...this.#info(SURPRISE), resized: false, voters: [],
+      estimate: range(known.map(g => g.estimate)),
+      lengths: Object.fromEntries(LENGTHS.map(length => [length, range(known.map(g => g.lengths[length]))])),
     };
   }
 
@@ -783,10 +819,10 @@ export class Room {
   /** Stato completo, senza token, per le prove. */
   debugView() {
     const { game } = this;
-    const PHASES = this.playing ? this.#games[this.playing].PHASES : [];
+    const PHASES = this.#games[this.playing]?.PHASES ?? [];
     return {
       code: this.code,
-      game: this.playing ? this.#games[this.playing].INFO.name : null,
+      game: this.playing ? this.#info(this.playing).name : null,
       playlist: this.program,
       position: this.position,
       phase: game?.phase ?? (this.finale ? 'TOTAL' : 'LOBBY'),

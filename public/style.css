@@ -317,6 +317,7 @@ body:has(.home, .lobby, .opening, .overall, .final) { background: var(--pattern)
 .closing .about > span { font-size: 12px; line-height: 1.2; }
 .closing .tools { flex: none; }
 .closing .tool { width: 40px; min-height: 44px; }
+.surprise { display: block; fill: none; stroke: var(--ink); stroke-width: 6; stroke-linejoin: round; stroke-linecap: round; }
 .games { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 /* La scheda di un gioco è il suo manifesto: colori, carattere e copertina sono i suoi. */
 .game { --ray: 60px 60px; position: relative; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 12px; border-radius: 16px; background: var(--pattern); transition: opacity .2s, filter .2s; }
@@ -397,6 +398,31 @@ body:has(.home, .lobby, .opening, .overall, .final) { background: var(--pattern)
 .sheet-body { padding-bottom: 0; }
 .settings-foot { position: sticky; bottom: 0; display: grid; gap: 8px; margin: 0 -16px; padding: 8px 16px max(14px, env(safe-area-inset-bottom)); background: var(--mat); }
 .length { font-weight: 700; text-align: center; text-wrap: balance; }
+
+/* ---------- i Gran Finali: puntate e risultati, vedi stakes.js */
+
+.stk-note { font-weight: 600; text-align: center; text-wrap: balance; }
+.stk-totals, .stk-results { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.stk-totals li, .stk-results li { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 3px 12px 3px 8px; border-radius: 10px; background: var(--paper); }
+.stk-totals .who, .stk-results .who { min-width: 0; }
+.stk-totals i { flex: none; width: 24px; font: 400 17px/1 var(--display); text-align: center; }
+.stk-totals b { margin-left: auto; font: 400 18px/1 var(--display); }
+.stk-totals .stk-own, .stk-results .stk-own { box-shadow: inset 0 0 0 2px var(--ink); }
+/* La puntata resta a vista mentre si scorre la classifica. */
+.stk-desk { position: sticky; bottom: var(--throwing, 0px); z-index: 2; display: grid; gap: 6px; margin: auto -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); padding: 8px 16px max(12px, env(safe-area-inset-bottom)); background: var(--mat); box-shadow: 0 -10px 12px -6px var(--mat); }
+.stk-picker { display: grid; gap: 4px; }
+.stk-amount { font: 400 46px/1 var(--display); text-align: center; }
+.stk-slider { min-height: 44px; padding: 0; background: none; accent-color: var(--ink); touch-action: pan-y; }
+.stk-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stk-chosen { min-height: 24px; font-weight: 700; text-align: center; text-wrap: balance; }
+.stk-results span:not(.who) { flex: none; width: 92px; display: grid; justify-items: end; }
+.stk-results strong { font: 400 19px/1.1 var(--display); }
+.stk-results small { font-size: 12px; font-weight: 600; line-height: 1.2; }
+.stk-empty { flex: 1; display: grid; place-content: center; justify-items: center; gap: 10px; font-weight: 600; text-align: center; }
+.stk-empty svg { width: min(60%, 240px); }
+.stk-empty h2 { font-size: 28px; }
+.stk-badge { flex: none; margin-left: auto; min-width: 46px; padding: 4px 8px 5px; border-radius: 8px; font: 400 18px/1 var(--display); text-align: center; color: var(--mat); background: var(--ink); }
+.stk-badge.lost { color: var(--ink); background: none; }
 
 /* ---------- disegno */
 

@@ -1,0 +1,54 @@
+/* Mani in Tasca */
+
+@font-face { font-family: Bangers; src: url(/vendor/bangers.woff2) format('woff2'); font-display: block; }
+
+[data-skin=tasca] {
+  --mat: #2b1a4a;
+  --mat-deep: #221339;
+  --ink: #ffe98a;
+  --paper: #432c6e;
+  --red: #ff7d6b;
+  --blue: #9fd8ff;
+  --display: Bangers, Impact, sans-serif;
+  --pattern: radial-gradient(circle at 20px 24px, var(--ink) 0 1.5px, transparent 2px) 0 0 / 74px 82px, radial-gradient(circle at 56px 60px, var(--paper) 0 3px, transparent 3.5px) 0 0 / 74px 82px, var(--mat);
+}
+[data-skin=tasca] .logo { letter-spacing: .03em; }
+[data-game=tasca] .hurry .seconds { color: var(--red); }
+
+.heist { display: block; overflow: visible; }
+.heist .moon { fill: var(--ink); }
+.heist .house { fill: #7b5bb5; stroke: #170c2b; stroke-width: 4; stroke-linejoin: round; }
+.heist .window { stroke: #170c2b; stroke-width: 4; animation: tas-light 5s infinite step-end; }
+.heist .line { fill: none; stroke: #170c2b; stroke-width: 4; }
+.heist .sack { fill: #c99a5b; stroke: #170c2b; stroke-width: 4; stroke-linejoin: round; }
+.heist .body { fill: #f0e6ff; stroke: #170c2b; stroke-width: 4; }
+.heist .mask { fill: #170c2b; }
+.heist .eye { fill: #fff; }
+.heist .thief { animation: tas-sneak 5s infinite; }
+@keyframes tas-light { 0%, 100% { fill: #241640; } 58% { fill: #ffe98a; } 90% { fill: #241640; } }
+@keyframes tas-sneak { 0%, 8% { transform: none; } 20% { transform: translate(12px, -5px); } 32% { transform: translate(24px, 0); } 44% { transform: translate(36px, -5px); } 56% { transform: translate(44px, 0); } 62% { transform: translate(44px, -14px); } 76%, 100% { transform: none; } }
+
+.tas-choice { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 6px 12px; text-align: left; }
+.tas-choice .who { min-width: 0; }
+.tas-choice b { margin-left: auto; font: 400 18px/1 var(--display); }
+.tas-choice[aria-pressed=true] { color: var(--mat); background: var(--ink); }
+.tas-or { margin: 12px 0 8px; text-align: center; }
+.tas-list { display: grid; gap: 6px; }
+
+.tas-street { list-style: none; padding: 0; display: grid; gap: 8px; }
+.tas-house { display: grid; gap: 5px; padding: 9px 12px; border-left: 8px solid var(--red); border-radius: 10px; background: var(--paper); animation: tas-open .35s; }
+.tas-house.guarded { border-color: var(--ink); }
+.tas-house > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.tas-house small { font-weight: 600; }
+/* La casa c'è già, al buio: aprendosi non sposta le altre. */
+.tas-house.shut { border-color: transparent; background: var(--mat-deep); animation: none; }
+.tas-house.shut > * { visibility: hidden; }
+.tas-verdict { font: 400 19px/1.15 var(--display); letter-spacing: .02em; }
+.stk-totals .tas-change { margin-left: auto; font-weight: 800; }
+.stk-totals .tas-change + b { margin-left: 0; min-width: 62px; text-align: right; }
+@keyframes tas-open { from { transform: scale(.94); opacity: .3; } }
+
+.tas-tv .tas-street { flex: 1; min-height: 0; grid-template-columns: repeat(auto-fit, minmax(calc(540 * var(--u)), 1fr)); align-content: center; gap: calc(18 * var(--u)); }
+.tas-tv .tas-house { padding: calc(20 * var(--u)) calc(26 * var(--u)); font-size: calc(30 * var(--u)); }
+.tas-tv .tas-house small { font-size: 1em; }
+.tas-tv .tas-verdict { font-size: calc(42 * var(--u)); }

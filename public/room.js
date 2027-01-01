@@ -14,7 +14,7 @@ import { clearHit, offerThrows, takeHit } from '/throws.js';
  */
 
 /** Deve coincidere con PROTOCOL in src/room.js: chi ha aperta la pagina vecchia deve ricaricarla. */
-const PROTOCOL = 42;
+const PROTOCOL = 43;
 const DRAFT_MS = 700;
 const RETRY_MS = 1000;
 const UPDATING_MS = 5000;

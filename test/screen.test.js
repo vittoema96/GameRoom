@@ -61,7 +61,7 @@ for (const [id, G] of Object.entries(GAMES)) {
     const ada = room.join('Ada');
     room.addBots(ada, 4);
     room.choose(ada, [G.INFO.closing ? 'stime' : id]);
-    if (G.INFO.closing) room.setClosing(ada, true);
+    if (G.INFO.closing) room.setClosing(ada, [id]);
     room.start(ada);
     for (let steps = 0; room.game; steps++) {
       assert.ok(steps < 600);
