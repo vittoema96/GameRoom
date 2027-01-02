@@ -11,10 +11,10 @@ Le parole sono 2 in una partita corta, 3 in una media e 5 in una lunga; a mano d
 
 - **Colori:** casella verde piena se la lettera è al posto giusto, tondo giallo se c'è ma in un altro posto, grigia se non c'è. Una doppia è
   segnata due volte solo se è doppia anche nella parola.
-- **Punti:** 7000 divisi tra le parole (`stakeFor`), e per ogni parola (`SHARES`):
-  - 40% per le lettere scoperte con tutti i tentativi insieme, anche senza trovare la parola: una verde vale un quinto, una gialla la metà;
-  - 30% per i tentativi, solo a chi la trova: tutti fino al secondo, poi si scende fino a un quinto col sesto;
-  - 30% per l'ordine d'arrivo, solo a chi la trova. Da soli conta il tempo avanzato.
+- **Punti** con 3 parole (`worthOf`):
+  - lettere: 150 per ognuna scoperta al posto giusto con tutti i tentativi insieme, 75 se si sa solo che c'è. Contano anche senza trovare la parola;
+  - tentativi, solo a chi la trova: 150 per ogni tentativo avanzato;
+  - velocità, solo a chi la trova: 500 al primo, 250 al secondo, 125 al terzo. Da soli conta il tempo avanzato.
 - Un tentativo che non è nel vocabolario, o già fatto, non si consuma.
 - La parola e il suo codice non arrivano ai telefoni prima della fine: il confronto lo fa il server, e `knows` trattiene il codice.
 - Esce sempre la parola che i presenti hanno visto meno volte, anche in altre stanze: vedi «Domande già viste» nel README principale.

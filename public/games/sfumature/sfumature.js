@@ -1,28 +1,29 @@
 import { h } from '/dom.js';
-import { act, confirmBar, draftSaver, finalScreen, header, me, number, progress, roster, score, screen, toast, view, who } from '/room.js';
+import { act, confirmBar, draftSaver, finalScreen, header, me, number, parts, progress, roster, score, screen, toast, view, who } from '/room.js';
 import { play } from '/sound.js';
 import { palette } from './board.js';
 import { cover } from './cover.js';
+import { how, note } from './how.js';
 import { finale, music } from './music.js';
+import { timer } from './timer.js';
 import { apart, COLORS } from './palette.js';
+import { tv } from './tv.js';
 
 /** Le schermate di Sfumature. Le regole stanno in src/games/sfumature. */
 export const sfumature = {
   cover,
+  timer,
   music,
   finale,
   // Il tempo lo vede solo chi ha qualcosa da fare, ma la musica è la stessa per tutti.
   tense: ['WRITE', 'PLACE', 'HINT', 'AIM'],
-  how: [
-    ['hidden', 'Scegli un colore in segreto e descrivilo con una parola'],
-    ['bulb', 'Gli altri lo cercano sulla tavolozza, poi dai un altro indizio, anche di due parole'],
-    ['crown', 'Più ci si avvicina più punti si fanno, anche chi dà gli indizi'],
-    ['sliders', 'Spegni True Tone e luce notturna: cambiano i colori'],
-  ],
+  how,
+  note,
 
   nickname: many => (many ? "Occhi d'artista" : "Occhio d'artista"),
 
   screens: { WRITE: writeScreen, PLACE: turnScreen, HINT: turnScreen, AIM: turnScreen, RESULT: resultScreen, FINAL: collectionScreen },
+  tv,
 
   key: v => [v.phase, v.lap, v.beatNo].join('/'),
 
@@ -49,8 +50,8 @@ function chip(cell, ...label) {
 }
 
 /** Il campioncino del colore in corso, con gli indizi dati finora. */
-const clue = (cell, more = null) => chip(cell, h('small', {}, 'Indizio di ', who(view.author)), h('b', {}, view.word), view.hint ? h('span', {}, view.hint) : null, more);
-const title = () => `Colore ${view.turn} di ${view.turns}`;
+export const clue = (cell, more = null) => chip(cell, h('small', {}, 'Indizio di ', who(view.author)), h('b', {}, view.word), view.hint ? h('span', {}, view.hint) : null, more);
+export const title = () => `Colore ${view.turn} di ${view.turns}`;
 
 // ------------------------------------------------------------------ scegliere il colore e scrivere la parola
 
@@ -106,6 +107,9 @@ function turnScreen() {
 const guessing = p => p.name !== view.author;
 const theirs = () => view.others.filter(o => o.cell !== null);
 
+/** Perché si punta di nuovo. Chi non aveva puntato, o non ha avuto l'indizio, non deve cercare quello che non c'è. */
+const again = () => (view.myPins[0] === null ? 'Ultima occasione: metti la puntina' : `${view.hint ? 'Nuovo indizio' : 'Nessun nuovo indizio'}: sposta la puntina o lasciala lì`);
+
 function aimScreen() {
   const { beatNo, phase } = view;
   const shot = phase === 'AIM' ? 1 : 0;
@@ -120,7 +124,7 @@ function aimScreen() {
       if (moved || settled) paint();
     },
   });
-  const bar = confirmBar('Punta qui', () => (cell === null ? toast('Tocca prima un colore') : send(true)), () => send(false), { verb: 'puntato' });
+  const bar = confirmBar('Punta qui', () => (cell === null ? toast('Tocca prima un colore') : send(true)), () => send(false), { verb: 'puntato', involved: guessing });
   const paint = () => {
     board.enable(!me().done && !screen?.expired);
     const first = view.myPins[0];
@@ -131,7 +135,7 @@ function aimScreen() {
     bar.update(me().done, cell !== null);
   };
   return {
-    el: h('section.sfu-aim', {}, header(title()), others.el, clue(null).el, board.el, bar.el),
+    el: h('section.sfu-aim', {}, header(title()), others.el, clue(null).el, board.el, shot ? h('p.hint.sfu-wait', {}, again()) : null, bar.el),
     update() { others.update(); paint(); },
     // Un dito ancora giù conta.
     expire: () => board.enable(false),
@@ -186,7 +190,7 @@ function hintScreen() {
   return {
     // Il campo sta in alto: con la tastiera aperta si vede ancora un pezzo di tavolozza.
     el: h('section.sfu-aim', {}, header(title()), clue(cell).el,
-      h('div.sfu-field', {}, h('label', { for: 'sfu-hint' }, 'Correggili con un altro indizio'), h('div.sfu-send', {}, input, go)), board.el),
+      h('div.sfu-field', {}, h('label', { for: 'sfu-hint' }, 'Aiutali ad arrivare al tuo colore'), h('div.sfu-send', {}, input, go)), board.el),
     update: paint,
     expire: () => saver.flush(),
     close: () => saver.cancel(),
@@ -199,29 +203,19 @@ function hintScreen() {
 const SHRINK_MS = [900, 3600];
 const WIDEST = 0.75;
 
-function resultScreen() {
-  const { cell, results, missing, mine, giverGain, author } = view;
+/** Fa partire la rivelazione su una tavolozza; done arriva alla fine. Restituisce come fermarla. */
+export function reveal(board, card, done) {
+  const { cell, results } = view;
   const endAt = performance.now() + view.remainingMs;
   const past = () => view.totalMs - (endAt - performance.now());
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const sum = gains => gains.reduce((a, b) => a + b, 0);
-  const board = palette();
   board.pins(results.filter(r => r.pins.at(-1) !== null).map(r => ({ cell: r.pins.at(-1), name: r.name, kind: r.mine ? 'sfu-mine' : undefined })));
-  const card = clue(null);
-  const note = h('div.sfu-note', { 'aria-live': 'polite' }, h('p', {}, 'Il colore era…'));
-  const row = (name, own, points, detail) => h(`li${own ? '.sfu-own' : ''}`, {}, who(name), detail ? h('small', {}, detail) : null, h('b', {}, `+${number(points)}`));
-  const list = h('ul.sfu-list', { hidden: true },
-    row(author, mine, giverGain, 'per gli indizi'),
-    results.map(r => row(r.name, r.mine, sum(r.gains), r.gains.length > 1 ? r.gains.map(number).join(' + ') : null)),
-    missing.length ? h('li.sfu-missing', {}, 'Senza puntina: ', missing.map(who)) : null);
   let frame = 0;
   const finish = () => {
     board.light(other => other === cell);
     board.target(cell);
     card.reveal(cell);
-    const own = results.find(r => r.mine);
-    note.replaceChildren(score(mine ? giverGain : own ? sum(own.gains) : 0, { none: mine || own ? 'Niente punti' : 'Non hai puntato' }));
-    list.hidden = false;
+    done();
   };
   const step = () => {
     const at = Math.min(1, Math.max(0, (past() - SHRINK_MS[0]) / (SHRINK_MS[1] - SHRINK_MS[0])));
@@ -240,10 +234,28 @@ function resultScreen() {
     finish();
     if (left > 0) play(results.some(r => r.mine && r === results[0]) ? 'right' : 'hit');
   }, Math.max(0, left));
-  return {
-    el: h('section.sfu-result', {}, header(title(), false), card.el, board.el, note, list),
-    close() { cancelAnimationFrame(frame); clearTimeout(stop); },
-  };
+  return () => { cancelAnimationFrame(frame); clearTimeout(stop); };
+}
+
+export const sum = r => r.near + r.podio;
+
+function resultScreen() {
+  const { results, missing, mine, giverGain, author } = view;
+  const board = palette();
+  const card = clue(null);
+  const note = h('div.sfu-note', { 'aria-live': 'polite' }, h('p', {}, 'Il colore era…'));
+  const most = Math.max(...results.map(sum));
+  const row = (name, own, points, detail, split) => h(`li${own ? '.sfu-own' : ''}`, {}, who(name), detail ? h('small', {}, detail) : null, h('b', {}, `+${number(points)}`), split);
+  const list = h('ul.sfu-list', { hidden: true },
+    row(author, mine, giverGain, 'per gli indizi'),
+    results.map(r => row(r.name, r.mine, sum(r), null, parts([['vicinanza', r.near], ['podio', r.podio]], most))),
+    missing.length ? h('li.sfu-missing', {}, 'Senza puntina: ', missing.map(who)) : null);
+  const close = reveal(board, card, () => {
+    const own = results.find(r => r.mine);
+    note.replaceChildren(score(mine ? giverGain : own ? sum(own) : 0, { none: mine || own ? 'Niente punti' : 'Non hai puntato' }));
+    list.hidden = false;
+  });
+  return { el: h('section.sfu-result', {}, header(title(), false), card.el, board.el, note, list), close };
 }
 
 // ------------------------------------------------------------------ classifica

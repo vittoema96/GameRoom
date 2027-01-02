@@ -18,11 +18,10 @@
 }
 [data-skin=stella] .logo { font-size: min(17vw, 74px); letter-spacing: -.04em; color: var(--red); text-shadow: none; }
 [data-skin=stella].game { padding-top: 32px; }
-[data-skin=stella] .big { color: #fff; background: var(--red); }
-[data-skin=stella] .big:disabled { color: var(--ink); background: var(--paper); }
+[data-skin=stella] .big { color: #fff; --face: var(--red); }
+[data-skin=stella] .big:disabled { color: var(--ink); --face: var(--paper); }
 [data-skin=stella] :is(.big, .second)::after { content: none; }
 
-[data-skin=stella] .ropes i:nth-child(2) { background: var(--gold); }
 
 /* ---------- la copertina */
 
@@ -97,6 +96,8 @@
 .one-row.wrong > span { text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: var(--red); }
 .one-row.right { background: #ffe08a; border-color: var(--ink); transform: scale(1.02); animation: one-pop .35s cubic-bezier(.2, 1.6, .4, 1); }
 .one-voters { min-height: 24px; margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 14px; }
+.one-fast { display: inline-flex; align-items: center; gap: 3px; }
+.one-fast small { font-size: inherit; font-weight: 700; }
 .one-voters .who { padding: 0 7px; border-radius: 6px; font-size: 13px; }
 .one-source { display: grid; gap: 4px; font-size: 14px; }
 .one-source a { display: flex; align-items: center; min-height: 40px; color: var(--blue); font-weight: 600; text-underline-offset: 3px; }
@@ -119,3 +120,33 @@
   .one-row { padding: 5px 12px; }
   .one-row > span { font-size: 15px; }
 }
+
+/* ---------- schermo comune */
+
+.one-tv { min-height: 0; }
+.one-tv-stage { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: calc(48 * var(--u)); align-items: center; }
+.one-tv-review { min-width: 0; display: grid; gap: calc(30 * var(--u)); }
+.one-tv-say { font: 400 calc(54 * var(--u))/1.2 var(--display); text-align: center; }
+.tv .one-card { border-radius: calc(28 * var(--u)); }
+.tv .one-subject { gap: calc(24 * var(--u)); padding: calc(20 * var(--u)) calc(34 * var(--u)); }
+.tv .one-subject p { min-height: calc(110 * var(--u)); gap: calc(6 * var(--u)); }
+.tv .one-subject small { font-size: calc(26 * var(--u)); }
+.tv .one-subject b { font-size: calc(40 * var(--u)); }
+.tv .one-hidden:empty { height: calc(34 * var(--u)); border-radius: calc(10 * var(--u)); }
+.tv .one-photo { width: calc(110 * var(--u)); height: calc(110 * var(--u)); border-radius: calc(18 * var(--u)); font-size: calc(60 * var(--u)); }
+.tv .one-author { gap: calc(18 * var(--u)); padding: calc(24 * var(--u)) calc(34 * var(--u)) 0; font-size: calc(32 * var(--u)); }
+.tv .one-avatar { width: calc(70 * var(--u)); height: calc(70 * var(--u)); }
+.tv .one-rating { font-size: calc(56 * var(--u)); }
+.tv .one-text { padding: calc(18 * var(--u)) calc(34 * var(--u)) calc(36 * var(--u)); font-size: calc(46 * var(--u)); }
+.tv .one-options { gap: calc(18 * var(--u)); }
+.tv .one-row { padding: calc(22 * var(--u)) calc(32 * var(--u)); border-width: calc(4 * var(--u)); border-radius: calc(22 * var(--u)); }
+.tv .one-row > span { font-size: calc(42 * var(--u)); }
+.tv .one-voters { min-height: calc(52 * var(--u)); margin-top: calc(12 * var(--u)); gap: calc(8 * var(--u)); font-size: calc(28 * var(--u)); }
+.tv .one-voters .who { padding: calc(2 * var(--u)) calc(14 * var(--u)); border-radius: calc(12 * var(--u)); font-size: calc(28 * var(--u)); }
+.tv .one-note { min-height: calc(60 * var(--u)); font-size: calc(36 * var(--u)); }
+
+/* ---------- il tempo che scorre e il pulsante principale, a tema */
+
+[data-skin=stella] .track > i { height: calc(18 * var(--t)); background: url(/games/stella/star.svg) 0 50% / calc(20 * var(--t)) calc(18 * var(--t)) repeat-x; border-radius: 0; }
+[data-skin=stella] .big { padding-inline: 46px; }
+[data-skin=stella] .big::before { content: ''; position: absolute; left: 14px; top: 50%; width: 26px; height: 26px; margin-top: -13px; background: url(/games/stella/star.svg) 50% / contain no-repeat; }

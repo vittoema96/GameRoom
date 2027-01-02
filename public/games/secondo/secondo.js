@@ -1,25 +1,26 @@
 import { h } from '/dom.js';
-import { act, finalScreen, header, number, progress, roster, score, view, who } from '/room.js';
+import { act, finalScreen, header, number, parts, progress, roster, score, view, who } from '/room.js';
 import { buzz, play } from '/sound.js';
+import { absent, footer, heading, squeeze } from '/tv-parts.js';
 import { cover } from './cover.js';
+import { how } from './how.js';
 import { music } from './music.js';
+import { timer } from './timer.js';
 import { END_MS, sweep } from './reveal.js';
 
 /** Le schermate di Al Secondo. Le regole stanno in src/games/secondo. */
 export const secondo = {
   cover,
+  timer,
   music,
   // Un ritmo regolare aiuterebbe a contare.
   quiet: ['PLAY'],
-  how: [
-    ['timer', 'Escono 2 o 3 tempi, per esempio 9,5 e 15 secondi, e parte un cronometro'],
-    ['hidden', 'Dopo 3 secondi sparisce: continua a contare a mente'],
-    ['stop', 'Premi Stop a ogni tempo, in ordine. Com\'è andata lo vedi alla fine: più sei vicino più punti fai, e conta anche battere gli altri'],
-  ],
+  how,
 
   nickname: many => (many ? 'Orologi svizzeri' : 'Orologio svizzero'),
 
-  screens: { PLAY: playScreen, RESULT: resultScreen, FINAL: historyScreen },
+  screens: { PLAY: playScreen, RESULT: () => resultScreen(), FINAL: historyScreen },
+  tv: { PLAY: tvPlay, RESULT: () => resultScreen(true) },
 
   key: v => [v.phase, v.round].join('/'),
 
@@ -118,7 +119,7 @@ function playScreen() {
   const paintGoals = () => cells.forEach(({ el, did }, k) => {
     el.classList.toggle('now', k === mine.length);
     el.classList.toggle('did', k < mine.length);
-    did.textContent = k < mine.length ? 'fatto' : goals.length > 1 && k === mine.length ? 'adesso' : '';
+    did.textContent = k < mine.length ? 'fatto' : goals.length > 1 ? `${k + 1}º Stop` : '';
   });
   const showMine = () => {
     cancelAnimationFrame(frame);
@@ -163,7 +164,7 @@ function playScreen() {
   }
   return {
     el: h('section.sec-play', {}, header(title(), false),
-      h('div.sec-target', {}, h('p', {}, goals.length > 1 ? 'Premi Stop a ogni tempo' : 'Ferma il cronometro a'), sheet, h('p', {}, 'secondi')),
+      h('div.sec-target', {}, h('p', {}, goals.length > 1 ? `Premi Stop ${goals.length} volte` : 'Ferma il cronometro a'), sheet, h('p', {}, 'secondi')),
       display, note, h('div.sec-pad', {}, button), after),
     update() {
       others.update();
@@ -180,9 +181,9 @@ function playScreen() {
 
 /**
  * Il cronometro riparte: a ogni tempo giusto si accende la sua casella in cima, e gli stop di ognuno compaiono quando li aveva fatti. Poi le
- * righe si riordinano dall'errore più piccolo.
+ * righe si riordinano dall'errore più piccolo. Con tv è per lo schermo comune.
  */
-function resultScreen() {
+function resultScreen(tv = false) {
   const { goals, results, missing } = view;
   // Da soli non c'è un ordine: i punti sono solo per la vicinanza.
   const split = results[0]?.order > 0;
@@ -203,22 +204,28 @@ function resultScreen() {
     if (hidden && ms !== undefined) { el.classList.add('wait'); steps.push({ ms, el }); }
     return el;
   }));
-  const row = (r, ...points) => h(`li${r.mine ? '.sec-own' : ''}${r.place === 0 && points.length ? '.best' : ''}`, {},
-    h('div.sec-head', {}, points.length ? h('i', {}, `${r.place + 1}º`) : null, who(r.name), points), cells(r, !points.length));
+  const row = (r, miss = null, points = null, most = 0) => h(`li${r.mine ? '.sec-own' : ''}${r.place === 0 && points ? '.best' : ''}`, {},
+    h('div.sec-head', {}, points ? h('i', {}, `${r.place + 1}º`) : null, who(r.name), miss, points), cells(r, !points),
+    points && split ? parts([['vicinanza', r.close], ['podio', r.order]], most) : null);
   // La propria riga per prima: le altre, in tanti, non stanno tutte sullo schermo.
-  const list = h('ol.sec-list', {}, [...results].sort((a, b) => b.mine - a.mine || a.name.localeCompare(b.name)).map(r => row(r)));
+  const list = h(`ol.sec-list${results.length > 8 ? '.many' : ''}`, {}, [...results].sort((a, b) => b.mine - a.mine || a.name.localeCompare(b.name)).map(r => row(r)));
   let frame = 0;
 
   const finish = () => {
     display.hidden = true;
-    for (const { el } of heads) el.classList.add('now');
+    for (const x of heads) x.el.classList.add('now');
     const mine = results.find(r => r.mine);
-    note.replaceChildren(score(mine ? mine.order + mine.close : 0, { none: mine ? 'Niente punti' : 'Non ti sei fermato' }));
-    list.replaceChildren(h('li.sec-legend', { hidden: !split }, 'Punti: posto + vicinanza'),
-      ...results.map(r => row(r, many ? h('span.sec-miss', {}, `errore ${seconds(r.miss)}`) : null,
-        h('span.sec-points', {}, h('strong', {}, `+${number(r.order + r.close)}`), split ? h('small', {}, `${number(r.order)} + ${number(r.close)}`) : null))),
-      ...(missing.length ? [h('li.sec-missing', {}, 'Senza stop: ', missing.map(who))] : []));
+    note.replaceChildren(tv ? absent('Senza stop: ', missing) ?? '' : score(mine ? mine.order + mine.close : 0, { none: mine ? 'Niente punti' : 'Non ti sei fermato' }));
+    const most = Math.max(...results.map(r => r.order + r.close));
+    list.replaceChildren(...results.map(r => row(r, many ? h('span.sec-miss', {}, `errore ${seconds(r.miss)}`) : null,
+        h('span.sec-points', {}, h('strong', {}, `+${number(r.order + r.close)}`)), most)),
+      ...(missing.length && !tv ? [h('li.sec-missing', {}, 'Senza stop: ', missing.map(who))] : []));
+    if (tv) squeeze(el, '.sec-tv-body');
   };
+  const foot = tv ? footer(undefined, false) : null;
+  const el = tv ? h('section.sec-tv', {}, heading(title()), h('div.sec-tv-top', {}, display, sheet), note, h('div.sec-tv-body', {}, list), foot.el)
+    : h('section.sec-result', {}, header(title(), false), display, sheet, note, list);
+  if (tv) squeeze(el, '.sec-tv-body');
   const step = () => {
     const now = reading(past());
     watch.set(seconds(now));
@@ -243,9 +250,22 @@ function resultScreen() {
     }
   }, Math.max(0, left));
   return {
-    el: h('section.sec-result', {}, header(title(), false), display, sheet, note, list),
+    el,
+    update: foot?.update,
     close() { cancelAnimationFrame(frame); clearTimeout(stop); },
   };
+}
+
+// ------------------------------------------------------------------ schermo comune
+
+/** I tempi da indovinare e nient'altro: niente che si muova o dica quanto è passato, né chi ha già finito. */
+function tvPlay() {
+  const { goals } = view;
+  const foot = footer();
+  const el = h('section.sec-tv', {}, heading(title()), h('div.sec-tv-goals', {}, h('p', {}, goals.length > 1 ? `Premete Stop ${goals.length} volte` : 'Fermate il cronometro a'),
+    h(`ol.sec-goals.of${goals.length}`, {}, goals.map(goal => h('li', {}, h('strong', {}, plain(goal))))), h('p', {}, 'secondi'), h('p.sec-tv-say', {}, 'Si conta a mente, guardando il telefono')), foot.el);
+  squeeze(el);
+  return { el, update: foot.update };
 }
 
 // ------------------------------------------------------------------ classifica

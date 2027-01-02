@@ -5,6 +5,7 @@ import { act, clock, confirmBar, cutShort, draftSaver, endBar, header, me, progr
 import { play } from '/sound.js';
 import { shareToggle, sync } from './archive.js';
 import { cover } from './cover.js';
+import { how } from './how.js';
 import { finale, music } from './music.js';
 import { shirt } from './shirt.js';
 import { tv } from './tv.js';
@@ -14,12 +15,7 @@ export const tko = {
   cover,
   music,
   finale,
-  how: [
-    ['pen', 'Disegna quello che ti pare'],
-    ['speech', 'Scrivi slogan assurdi'],
-    ['tee', 'Fai una maglietta con i pezzi degli altri'],
-    ['crown', 'Votate: chi vince resta sul ring e affronta la prossima'],
-  ],
+  how,
 
   /** L'archivio risponde alla stanza a ogni vista, e nel menu si può restarne fuori. */
   sync,
@@ -112,16 +108,21 @@ function drawScreen() {
 
 // ------------------------------------------------------------------ pausa: si riparte quando sono tutti pronti
 
+/** Cosa è finito e cosa comincia, uguale sullo schermo comune. */
+export const between = () => ({
+  SLOGANS: ['Disegni finiti!', 'Ora si scrivono gli slogan'],
+  MATCH: ['Slogan finiti!', `Ora ognuno compone ${view.shirts === 1 ? 'la sua maglietta' : 'le sue magliette'} con disegni e slogan degli altri`],
+  LOOK: ['Magliette pronte!', 'Ora si sale sul ring: vince la più votata'],
+})[view.next];
+
 function breakScreen() {
   if (view.next === 'DRAW' || view.next === 'FINALS') return podiumScreen();
   const { next, code } = view;
-  const [title, text, work] = {
-    SLOGANS: ['Disegni finiti!', 'Adesso si scrivono gli slogan.',
-      () => h('div.mine', {}, view.myDrawings.map(d => dye(h('div.thumb', {}, picture(code, d.id)), d.fabric)))],
-    MATCH: ['Slogan finiti!', `Adesso ognuno compone ${view.shirts === 1 ? 'la sua maglietta' : 'le sue magliette'} con disegni e slogan degli altri.`,
-      () => h('p.total', {}, h('b', {}, String(view.written)), 'slogan in tutto')],
-    LOOK: ['Magliette pronte!', 'Adesso si sale sul ring: vince la più votata.',
-      () => h('div.mine', {}, view.myShirts.map(s => shirt(code, s)))],
+  const [title, text] = between();
+  const work = {
+    SLOGANS: () => h('div.mine', {}, view.myDrawings.map(d => dye(h('div.thumb', {}, picture(code, d.id)), d.fabric))),
+    MATCH: () => h('p.total', {}, h('b', {}, String(view.written)), 'slogan in tutto'),
+    LOOK: () => h('div.mine', {}, view.myShirts.map(s => shirt(code, s))),
   }[next];
   const bar = readyBar();
   return {
@@ -183,7 +184,7 @@ function sloganScreen() {
     plus.textContent = closed ? 'Tempo scaduto!' : 'Aggiungi';
     plus.classList.toggle('unready', !typed());
     el.classList.toggle('closed', closed);
-    count.textContent = texts.length ? `${texts.length} slogan` : '';
+    count.textContent = texts.length ? `I tuoi slogan: ${texts.length}` : '';
     others.update();
   };
   paint();
@@ -410,7 +411,7 @@ function podiumScreen() {
   const result = view.results.at(-1);
   const bar = readyBar(false);
   return {
-    el: h(`section.final${fresh()}`, {}, h('p.title', {}, `Round ${result.round}: ${single(result) ? 'la vincitrice' : 'le vincitrici'}`), winners(result), score(view.gain),
+    el: h(`section.final${fresh()}`, {}, h('p.title', {}, `Round ${result.round}: ${single(result) ? 'la vincitrice' : 'le vincitrici'}`), winners(result), score(view.gain, { from: [['magliette', view.why.shirts], ['disegni', view.why.drawings], ['slogan', view.why.slogans], ['titoli', view.why.titles]] }),
       view.semifinals ? [h('h2', {}, 'E ora le semifinali'), bracket(view.semifinals), h('p.hint', {}, 'Le due premiate di ogni round. Se una ha fatto doppietta, passa anche la seconda in classifica.')]
         : h('p.hint', {}, `Tra poco comincia il round ${result.round + 1}, con disegni e slogan nuovi.`), bar.list, beaten([result]), bar.el),
     update: bar.update,
@@ -421,7 +422,7 @@ function podiumScreen() {
 function finalScreen() {
   const { champion, results, standings } = view;
   const end = endBar();
-  const top = champion ? [h('p.title', {}, 'La campionessa'), h('div.winners.double', {}, card(champion, 'Vince la finale!', '600 punti a chi l\'ha composta')), roundWinners(results)]
+  const top = champion ? [h('p.title', {}, 'La campionessa'), h('div.winners.double', {}, card(champion, 'Vince la finale!', '500 punti a chi l\'ha composta')), roundWinners(results)]
     // Con un round solo le vincitrici si scoprono adesso.
     : view.stopped ? roundWinners(results) : [h('p.title', {}, single(results[0]) ? 'E la vincitrice è…' : 'E le vincitrici sono…'), winners(results[0])];
   return {

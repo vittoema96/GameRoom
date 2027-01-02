@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { GameError } from '../src/errors.js';
 import { END_MS, sweep } from '../public/games/secondo/reveal.js';
-import { closePoints, LEAD_MS, missBy, orderPoints, REVEAL_MS, stakeFor, stopsIn } from '../src/games/secondo/game.js';
+import { closePoints, LEAD_MS, missBy, REVEAL_MS, stopsIn } from '../src/games/secondo/game.js';
 import { Room } from '../src/room.js';
 import { seeded } from './seeded.js';
 
@@ -46,9 +46,7 @@ function pass(ms, online = people) {
 test('i punti per la vicinanza calano in proporzione al tempo richiesto', () => {
   assert.deepEqual([10_000, 9000, 11_000, 8000, 12_000, 3000].map(ms => closePoints([ms], [10_000], 500)), [500, 250, 250, 0, 0, 0]);
   assert.equal(closePoints([22_000], [20_000], 500), 250);
-  assert.equal(closePoints([20_010], [20_000], 500), 490, 'solo il centesimo esatto dà tutto');
-  assert.deepEqual([0, 1, 2, 3].map(k => orderPoints(k, 4, 500)), [500, 330, 170, 0]);
-  for (const rounds of [3, 7, 20]) assert.ok(Math.abs(2 * stakeFor(rounds) * rounds - 7000) <= 200);
+  assert.equal(closePoints([20_010], [20_000], 500), 475, 'solo il centesimo esatto dà tutto');
 });
 
 test('vince chi si avvicina di più, prima o dopo il tempo giusto', () => {
@@ -57,7 +55,7 @@ test('vince chi si avvicina di più, prima o dopo il tempo giusto', () => {
   [9000, 10_500, 12_000, 10_000].forEach((ms, k) => stop(people[k], ms));
   assert.equal(phase(), 'RESULT');
   assert.deepEqual(room.game.results.map(r => [r.times[0], r.place]), [[10_000, 0], [10_500, 1], [9000, 2], [12_000, 3]]);
-  assert.deepEqual(points(), [170 + 250, 330 + 380, 0, 1000]);
+  assert.deepEqual(points(), [125 + 225, 225 + 350, 0, 900]);
   assert.deepEqual(view(people[0]).results.map(r => r.mine), [false, false, true, false]);
 });
 
@@ -105,7 +103,7 @@ test('chi non preme non prende punti, e il round finisce da solo', () => {
   stop(people[0], 10_000);
   pass(6200);
   assert.equal(phase(), 'RESULT');
-  assert.deepEqual(points(), [1000, 0, 0, 0]);
+  assert.deepEqual(points(), [900, 0, 0, 0]);
   assert.deepEqual(view(people[0]).missing, ['Leo', 'Vi', 'Zoe']);
   pass(REVEAL_MS + 8200);
   assert.equal(room.game.round, 2);
@@ -157,9 +155,9 @@ test('con più tempi ogni tocco vale per il successivo, e si finisce con l\'ulti
   const { results, missing } = view(ada);
   assert.deepEqual(results.map(r => [r.name, r.miss, r.place]), [['Ada', 0, 0], ['Leo', 1250, 1], ['Vi', 28_250, 2]]);
   assert.deepEqual(missing, ['Zoe']);
-  assert.equal(results[0].order + results[0].close, 1000);
+  assert.equal(results[0].order + results[0].close, 900);
   // Un tempo esatto su tre vale un terzo della vicinanza.
-  assert.equal(results[2].close, 170);
+  assert.equal(results[2].close, 150);
 });
 
 test('la vicinanza si divide tra i tempi del round', () => {
@@ -167,7 +165,7 @@ test('la vicinanza si divide tra i tempi del round', () => {
   assert.equal(closePoints([10_000, 20_000], goals, 500), 500);
   assert.equal(closePoints([9000, 22_000], goals, 500), 250);
   assert.equal(closePoints([10_000], goals, 500), 250);
-  assert.equal(closePoints([10_000, 20_010], goals, 500), 490);
+  assert.equal(closePoints([10_000, 20_010], goals, 500), 475);
   assert.equal(missBy([9000], goals), 21_000);
 });
 
@@ -182,7 +180,7 @@ test('i bot si fermano al loro tempo e non prima', () => {
   }
   for (let k = 0; k < 100 && phase() !== 'FINAL'; k++) pass(10_000, [people[0]]);
   assert.equal(phase(), 'FINAL');
-  assert.ok(points().every(p => p >= 0 && p <= 7000));
+  assert.ok(points().every(p => p >= 0 && p <= 6400));
 });
 
 test('la partita salvata riparte uguale a ogni passo', () => {

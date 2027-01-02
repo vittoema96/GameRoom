@@ -111,11 +111,10 @@ test('un colore intero: due puntine, un indizio in mezzo, e i punti', () => {
   assert.equal(phase(), 'RESULT');
   const v = view(a);
   assert.equal(v.cell, cell);
-  const { gains } = v.results.find(r => r.mine);
-  assert.deepEqual(gains, [1130, 1130]);
-  assert.equal(points(a), 2260);
+  const { near, podio } = v.results.find(r => r.mine);
+  assert.deepEqual([near, podio, points(a)], [1000, 1000, 2000]);
   const far = closeness((cell + 240) % CELLS, cell);
-  assert.ok(Math.abs(v.giverGain - 2400 * (5 + far) / 6) <= 10);
+  assert.ok(Math.abs(v.giverGain - 1000 * (5 + far) / 6) <= 12.5);
   assert.equal(points(author()), v.giverGain);
 });
 
@@ -167,8 +166,8 @@ test('con un indizio solo si punta una volta', () => {
   people.forEach(p => write(p));
   guessers().forEach(p => pin(p, room.game.current.cell));
   assert.equal(phase(), 'RESULT');
-  assert.equal(points(guessers()[0]), 2270);
-  assert.equal(points(author()), 2400);
+  assert.equal(points(guessers()[0]), 2000);
+  assert.equal(points(author()), 1000);
 });
 
 test('se chi ha dato l\'indizio esce, gli altri finiscono il suo colore', () => {
@@ -201,7 +200,7 @@ test('tocchi in ritardo e caselle inventate sono rifiutati', () => {
   refused(() => write(a));
 });
 
-test('con la casella sempre esatta una partita vale circa 9200 punti, in pochi e in tanti, con ogni durata', () => {
+test('con la casella sempre esatta una partita vale 6000 punti cercando e 1000 con gli indizi, in pochi e in tanti, con ogni durata', () => {
   for (const count of [2, 4, 11, 20]) {
     for (const [ROUNDS, CUES] of [[1, 1], [1, 2], [2, 1], [2, 2], [4, 2]]) {
       const r = new Room('TEST', () => now, seeded(3));
@@ -218,9 +217,9 @@ test('con la casella sempre esatta una partita vale circa 9200 punti, in pochi e
         if (game.phase === 'WRITE') game.debugAutofill();
         else r.debugSkip();
       }
-      // Ogni puntina e ogni indizio si arrotondano alla decina: si può sbagliare di 5 punti l'uno.
-      const rounding = 5 * ROUNDS * (CUES * (count - 1) + 1);
-      for (const { points: total } of r.game.standings()) assert.ok(Math.abs(total - 9200) <= rounding, `${count} ${ROUNDS} ${CUES}: ${total}`);
+      // Le due metà di ogni colore e ogni indizio si arrotondano a 25: si può sbagliare di 12,5 punti l'uno.
+      const rounding = 12.5 * ROUNDS * (2 * (count - 1) + 1);
+      for (const { points: total } of r.game.standings()) assert.ok(Math.abs(total - 7000) <= rounding, `${count} ${ROUNDS} ${CUES}: ${total}`);
     }
   }
 });

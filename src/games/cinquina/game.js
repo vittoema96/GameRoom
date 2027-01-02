@@ -1,7 +1,7 @@
 import { GameError } from '../../errors.js';
 import { Game } from '../../game.js';
 import { integer, string } from '../../input.js';
-import { MAX_POINTS, tens } from '../../points.js';
+import { podium, rounded, stakeFor } from '../../points.js';
 import { setting } from '../../settings.js';
 import { known } from './dictionary.js';
 import { WORDS } from './words.js';
@@ -10,13 +10,19 @@ export const LETTERS = 5;
 export const TRIES = 6;
 /** Quanto ci mette la parola a scoprirsi, prima del tempo per guardare il risultato. */
 export const REVEAL_MS = 3500;
-/** Come si dividono i punti di una parola: le lettere trovate, i tentativi risparmiati e chi ci arriva prima. */
-export const SHARES = { found: 0.4, tries: 0.3, speed: 0.3 };
 /** Ogni quanto prova una parola un bot, in millesimi. */
 const BOT_PACE = [7000, 22_000];
 
-/** Punti in palio a parola. */
-export const stakeFor = rounds => tens(MAX_POINTS / rounds);
+/**
+ * Quanto vale una parola: ogni lettera al posto giusto (metà se si sa solo che c'è), ogni tentativo avanzato, e a chi ci arriva prima il podio
+ * con quello che resta.
+ */
+export function worthOf(rounds) {
+  const stake = stakeFor(rounds);
+  const letter = Math.max(50, Math.round(stake * 0.07 / 50) * 50);
+  const spare = rounded(stake * 0.07);
+  return { letter, spare, podio: Math.max(100, Math.floor((stake - LETTERS * letter - (TRIES - 1) * spare) / 100) * 100) };
+}
 
 /**
  * Il confronto tra un tentativo e la parola giusta, un segno per lettera: "o" al posto giusto, "x" in un altro posto, "-" assente.
@@ -51,12 +57,6 @@ export function found(rows) {
   return (placed.size + elsewhere / 2) / LETTERS;
 }
 
-/** Quanto valgono i tentativi, da 0 a 1: tutto fino al secondo, che è già fortuna, poi si scende. */
-export const thrift = tries => Math.min(1, (TRIES + 1 - tries) / (TRIES - 1));
-
-/** Quanto vale la velocità, da 0 a 1: l'ordine d'arrivo, o da soli il tempo avanzato. place parte da 0. */
-export const speed = (place, players, left) => (players > 1 ? (players - 1 - place) / (players - 1) : left);
-
 /** Cinquina. Ogni parola: GUESS (tutti cercano la stessa, ognuno per conto suo) e RESULT. */
 export class Cinquina extends Game {
   static INFO = { name: 'Cinquina', tagline: 'Una parola, sei tentativi', minPlayers: 1 };
@@ -73,6 +73,8 @@ export class Cinquina extends Game {
   static SHOWS = ['RESULT'];
 
   static lengths() { return { short: { ROUNDS: 2 }, medium: { ROUNDS: 3 }, long: { ROUNDS: 5 } }; }
+
+  static worth({ ROUNDS }) { return worthOf(ROUNDS); }
 
   static QUICK = { GUESS_SECONDS: 90, RESULT_SECONDS: 4 };
 
@@ -155,7 +157,8 @@ export class Cinquina extends Game {
   }
 
   #score() {
-    const stake = stakeFor(this.settings.ROUNDS);
+    const { letter, spare, podio } = worthOf(this.settings.ROUNDS);
+    const { length } = this.players;
     const solvers = this.players.filter(({ id }) => this.#solved(id)).map(({ id }) => this.rows[id].at(-1).ms);
     this.results = this.players.filter(({ id }) => id in this.rows).map(({ id }) => {
       const rows = this.rows[id];
@@ -164,9 +167,10 @@ export class Cinquina extends Game {
       const place = solvers.filter(other => other < ms).length;
       return {
         id, solved, ms,
-        found: tens(stake * SHARES.found * found(rows)),
-        tries: solved ? tens(stake * SHARES.tries * thrift(rows.length)) : 0,
-        speed: solved ? tens(stake * SHARES.speed * speed(place, this.players.length, Math.max(0, 1 - ms / this.phaseMs))) : 0,
+        found: rounded(LETTERS * letter * found(rows)),
+        tries: solved ? spare * (TRIES - rows.length) : 0,
+        // Da soli non c'è un podio: conta il tempo avanzato.
+        speed: !solved ? 0 : length > 1 ? podium(place, length, podio) : rounded(podio * Math.max(0, 1 - ms / this.phaseMs)),
       };
     }).sort((a, b) => total(b) - total(a) || a.ms - b.ms);
     for (const r of this.results) this.points[r.id] += total(r);
@@ -238,17 +242,27 @@ export class Cinquina extends Game {
     if (this.phase === 'FINAL') {
       return { history: this.history.map(({ word, solvers }) => ({ word, solvers: solvers.map(({ id, tries }) => ({ name: this.nameOf(id), tries })) })) };
     }
-    const v = { round: this.round, rounds: this.settings.ROUNDS, tries: TRIES };
-    const plain = id => (this.rows[id] ?? []).map(({ word, marks }) => ({ word, marks }));
+    const v = this.screenPhase();
     if (this.phase === 'GUESS') {
-      Object.assign(v, { rows: plain(me.id), solved: this.#solved(me.id) });
+      Object.assign(v, { rows: this.#plain(me.id), solved: this.#solved(me.id) });
       // Degli altri si vedono solo i colori, e solo quando si è finito: le lettere direbbero la parola a chi non l'ha trovata.
-      if (me.game.done) v.others = this.players.filter(p => p !== me && !p.left).map(p => ({ name: p.name, marks: plain(p.id).map(r => r.marks) }));
+      if (me.game.done) v.others = this.players.filter(p => p !== me && !p.left).map(p => ({ name: p.name, marks: this.#plain(p.id).map(r => r.marks) }));
       return v;
     }
-    const results = this.results.map(({ id, ...r }) => ({ ...r, name: this.nameOf(id), mine: id === me.id, rows: plain(id) }));
+    v.results.forEach((r, k) => { r.mine = this.results[k].id === me.id; });
+    return v;
+  }
+
+  #plain(id) { return (this.rows[id] ?? []).map(({ word, marks }) => ({ word, marks })); }
+
+  /** Mentre si cerca si sa solo quanti tentativi ha fatto ognuno: anche i soli colori aiuterebbero chi non ha finito. */
+  screenPhase() {
+    if (this.over) return {};
+    const v = { round: this.round, rounds: this.settings.ROUNDS, tries: TRIES };
+    if (this.phase === 'GUESS') return Object.assign(v, { used: this.players.map(({ id, name }) => ({ name, tries: this.rows[id]?.length ?? 0 })) });
+    const results = this.results.map(({ id, ...r }) => ({ ...r, name: this.nameOf(id), rows: this.#plain(id) }));
     const missing = this.players.filter(({ id, left }) => !left && !(id in this.rows)).map(({ id }) => this.nameOf(id));
-    return Object.assign(v, { word: this.word, results, missing, ranking: this.ranking() });
+    return Object.assign(v, { word: this.word, results, missing });
   }
 
   debugView() {

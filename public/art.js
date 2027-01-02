@@ -38,7 +38,6 @@ const ICONS = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.7a2.6 2.6 0 115 .8c-.5 1.4-2.5 1.5-2.5 3.2M12 16.8h.01"/>',
   door: '<path d="M13 4H5v16h8M10 12h11M17 8l4 4-4 4"/>',
   timer: '<circle cx="12" cy="14" r="7.5"/><path d="M12 14V10M9.5 2.5h5M12 2.5v4"/>',
-  hidden: '<path d="M3 12c5-8 13-8 18 0-5 8-13 8-18 0zM4 20L20 4"/>',
   tomato: '<path d="M12 8c-5-3-9 0-9 5a9 8 0 0018 0c0-5-4-8-9-5z"/><path d="M12 8l-4-3M12 8l4-3M12 8V3"/>',
   tv: '<rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
   expand: '<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>',
@@ -80,6 +79,9 @@ export function burst() {
   });
   return svg('0 0 100 100', 'burst', `<polygon points="${points.join(' ')}"/>`);
 }
+
+/** La corona di chi vince. */
+export const crown = () => svg('0 0 64 40', 'crown', '<path d="M4 36L8 8L22 22L32 4L42 22L56 8L60 36Z"/><circle cx="32" cy="27" r="4.5"/>');
 
 /** Il finale a sorpresa: un pacco che non vede l'ora. */
 export const surprise = () => svg('0 0 64 64', 'surprise', '<path d="M8 26H56V38H8ZM13 38H51V58H13ZM32 26V58"/><path d="M32 26C14 24 16 8 24 10C30 12 32 20 32 26C32 20 34 12 40 10C48 8 50 24 32 26Z"/>');

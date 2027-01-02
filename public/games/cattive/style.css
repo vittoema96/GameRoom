@@ -131,16 +131,17 @@ button.cat-card { transition: transform .12s, box-shadow .12s; }
   .cat-options .cat-card { min-height: 48px; font-size: 16px; }
 }
 
-/* ---------- telefoni bassi: le regole sono lunghe e chi è pronto deve restare in vista */
+/* Nella presentazione l'avvertenza c'è già, nel sottotitolo. */
+[data-skin=cattive] .opening .how-note { display: none; }
+
+/* ---------- telefoni bassi: chi è pronto deve restare in vista */
 
 @media (max-height: 880px) {
   [data-skin=cattive] .opening .logo { font-size: min(14.5vw, 62px) !important; }
   [data-skin=cattive] .opening .poster svg { width: min(44%, 15dvh); }
-  [data-skin=cattive] .opening .how li { padding: 5px 10px; font-size: 14px; line-height: 1.15; }
 }
 @media (max-height: 700px) {
-  [data-skin=cattive] .opening .poster svg { width: 5.5dvh; }
-  [data-skin=cattive] .opening .how li { padding: 3px 9px; font-size: 13px; }
+  [data-skin=cattive] .opening .poster svg { width: 9dvh; }
 }
 
 /* ---------- lo schermo comune: misure in --u, vedi /tv.css */
@@ -181,3 +182,11 @@ button.cat-card { transition: transform .12s, box-shadow .12s; }
 .tv .cat-board.crowd b { font-size: calc(27 * var(--u)); }
 /* Le lettere gotiche escono dalla riga: senza questo spazio la schermata sembra piena e si rimpicciolisce. */
 [data-skin=cattive] .tv-room strong { line-height: 1.5; }
+
+/* ---------- il tempo che scorre e il pulsante principale, a tema */
+
+[data-skin=cattive] .track > i { height: calc(7 * var(--t)); background: repeating-linear-gradient(60deg, var(--card) 0 7px, #c9a36a 7px 10px); }
+[data-skin=cattive] .big { border-radius: 9px; padding-inline: 46px; box-shadow: -5px 4px 0 -1px #a31d33, 0 0 0 3px var(--card-ink); transform: rotate(-1deg); }
+[data-skin=cattive] .big:active:not(:disabled) { transform: rotate(-1deg) scale(.96); }
+[data-skin=cattive] .big::before { content: ''; position: absolute; left: 12px; top: 50%; width: 26px; height: 26px; margin-top: -13px; border-radius: 50%; background: linear-gradient(var(--card) 0 0) 50% 5px / 4px 10px no-repeat, linear-gradient(var(--card) 0 0) 50% 18px / 4px 4px no-repeat, #c8213a; }
+[data-skin=cattive] .big::after { content: none; }

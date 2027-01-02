@@ -38,9 +38,18 @@
 
 /* ---------- in testa a ogni schermata */
 
-.imp-next { margin-top: -4px; font-size: 14px; font-weight: 600; opacity: .85; }
+/* Di chi è il turno, e il giro: chi ha già fatto è sbiadito, chi tocca adesso è più alto. */
+.imp-stage { display: grid; gap: 12px; padding: 14px 14px 16px; border-radius: 16px; background: var(--paper); }
+.imp-now { display: grid; gap: 4px; justify-items: center; font-weight: 700; text-align: center; }
+.imp-now .who { padding: 4px 18px 6px; border-radius: 12px; font: 400 27px/1.15 var(--display); }
+.imp-lap { list-style: none; padding: 0; width: 100%; display: flex; align-items: center; gap: 5px; }
+.imp-lap:has(li:nth-child(11)) { gap: 3px; }
+.imp-lap li { flex: 1; min-width: 0; height: 20px; border-radius: 6px; background: var(--who); color: #1c1712; font-size: 13px; font-weight: 800; line-height: 20px; text-align: center; }
+.imp-lap li:not(:empty) { flex: 1 0 22px; }
+.imp-lap .did { opacity: .3; }
+.imp-lap .now { height: 30px; line-height: 30px; box-shadow: 0 0 0 3px var(--ink); }
 .imp-stakes { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; font-weight: 700; }
-.imp-stakes span { padding: 3px 10px; border: 1.5px solid currentColor; border-radius: 99px; }
+.imp-stakes span { padding: 3px 7px; border: 1.5px solid currentColor; border-radius: 99px; }
 .imp-peek { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; border: 2px dashed var(--ink); background: none; text-align: left; }
 .imp-peek small { flex: none; font-size: 13px; font-weight: 600; }
 .imp-peek b { min-width: 0; font-size: 14px; text-align: right; overflow-wrap: anywhere; }
@@ -74,7 +83,6 @@
 .imp-words { display: grid; gap: 1px; min-width: 0; max-width: 100%; }
 .imp-words i { font-style: normal; font-size: 17px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 .imp-words .none { font-weight: 500; opacity: .7; }
-.imp-writing { padding: 8px 0; font-weight: 600; text-align: center; }
 .imp-dots i { display: inline-block; width: 5px; height: 5px; margin-left: 4px; border-radius: 50%; background: currentColor; animation: imp-dot 1.2s infinite; }
 .imp-dots i:nth-child(2) { animation-delay: .2s; } .imp-dots i:nth-child(3) { animation-delay: .4s; }
 @keyframes imp-dot { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-6px); } }
@@ -125,3 +133,61 @@
 
 /* Sul fondo rosso i secondi rossi non si leggerebbero: stanno su un tondino chiaro. */
 [data-game=impostore] .hurry .seconds { padding: 4px 6px; margin: -4px 0; text-align: center; background: var(--ink); border-radius: 10px; }
+
+/* ---------- schermo comune, anche di Falso d'Autore */
+
+.imp-tv { min-height: 0; }
+.imp-tv-line { flex: none; display: flex; align-items: center; justify-content: space-between; gap: calc(30 * var(--u)); font-size: calc(36 * var(--u)); font-weight: 600; }
+.tv .imp-stage { flex: 1; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: calc(40 * var(--u)); padding: calc(18 * var(--u)) calc(34 * var(--u)); border-radius: calc(26 * var(--u)); }
+.tv .imp-now { display: flex; align-items: center; gap: calc(22 * var(--u)); white-space: nowrap; }
+.tv .imp-now .who { padding: calc(6 * var(--u)) calc(30 * var(--u)) calc(10 * var(--u)); border-radius: calc(18 * var(--u)); font-size: calc(56 * var(--u)); }
+.tv .imp-lap { gap: calc(10 * var(--u)); }
+.tv .imp-lap li { height: calc(38 * var(--u)); border-radius: calc(10 * var(--u)); }
+.tv .imp-lap .now { height: calc(58 * var(--u)); box-shadow: 0 0 0 calc(5 * var(--u)) var(--ink); }
+.imp-tv-line:has(.imp-stage) { flex-direction: column; align-items: stretch; }
+.tv .imp-stakes { flex: none; gap: calc(14 * var(--u)); font-size: calc(30 * var(--u)); }
+.tv .imp-stakes span { padding: calc(6 * var(--u)) calc(22 * var(--u)); border-width: calc(3 * var(--u)); }
+.imp-tv-scene { flex: 1; min-height: 0; }
+.imp-tv-words { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(520 * var(--u)), 1fr)); gap: calc(20 * var(--u)); align-content: center; padding: 0; list-style: none; }
+.imp-tv-words li { display: flex; flex-direction: column; align-items: start; gap: calc(10 * var(--u)); min-height: calc(230 * var(--u)); padding: calc(20 * var(--u)) calc(24 * var(--u)); border-radius: calc(24 * var(--u)); background: var(--paper); }
+.imp-tv-scene .now { box-shadow: 0 0 0 calc(6 * var(--u)) var(--ink); }
+.imp-tv-scene .gone { opacity: .5; }
+.imp-tv-scene .gone .who { text-decoration: line-through; }
+.imp-tv-scene .safe { opacity: .45; }
+.imp-tv-words:has(li:nth-child(7)):not(.many) li { min-height: calc(170 * var(--u)); }
+.imp-tv-words:has(li:nth-child(7)):not(.many) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tv .imp-words { gap: calc(2 * var(--u)); }
+.tv .imp-words i { font-size: calc(42 * var(--u)); }
+.tv .imp-dots i { width: calc(14 * var(--u)); height: calc(14 * var(--u)); margin-left: calc(8 * var(--u)); }
+.imp-tv-words.many { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(12 * var(--u)); }
+.imp-tv-words.many li { min-height: calc(130 * var(--u)); gap: calc(5 * var(--u)); padding: calc(12 * var(--u)) calc(16 * var(--u)); }
+.imp-tv-words.many .imp-words { display: flex; flex-wrap: wrap; gap: 0 calc(14 * var(--u)); }
+.imp-tv-words.many .imp-words i { font-size: calc(30 * var(--u)); }
+.imp-tv-words li > * { flex: none; }
+.tv .imp-verdict { display: flex; }
+.imp-votes { display: grid; gap: 7px; }
+.tv .imp-votes { gap: calc(16 * var(--u)); }
+.tv .imp-tally { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(14 * var(--u)); }
+.tv .imp-tally li { padding: calc(16 * var(--u)) calc(26 * var(--u)); border-radius: calc(20 * var(--u)); }
+.tv .imp-tally .who { font-size: calc(32 * var(--u)); }
+.tv .imp-tally b { font-size: calc(32 * var(--u)); }
+.tv .imp-tally small { margin-top: calc(6 * var(--u)); font-size: calc(25 * var(--u)); }
+.tv .imp-rest { font-size: calc(26 * var(--u)); }
+.tv .imp-out { gap: calc(22 * var(--u)); padding: 0; font-size: calc(44 * var(--u)); }
+.tv .imp-out h1 { padding: calc(16 * var(--u)) calc(56 * var(--u)) calc(22 * var(--u)); border-radius: calc(28 * var(--u)); font-size: calc(110 * var(--u)); }
+.tv .imp-out .hint { padding: 0; font-size: calc(40 * var(--u)); }
+.tv .imp-stamp { padding: calc(18 * var(--u)) calc(48 * var(--u)) calc(22 * var(--u)); border-radius: calc(24 * var(--u)); font-size: calc(76 * var(--u)); }
+.imp-tv-end { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(30 * var(--u)); align-items: center; }
+.tv .imp-secret.told { gap: calc(4 * var(--u)); padding: calc(20 * var(--u)) calc(30 * var(--u)) calc(24 * var(--u)); border-radius: calc(28 * var(--u)); }
+.tv .imp-secret small { font-size: calc(28 * var(--u)); }
+.tv .imp-secret strong { font-size: calc(76 * var(--u)); }
+.tv .imp-secret p { font-size: calc(32 * var(--u)); }
+.imp-tv-who { display: grid; gap: calc(14 * var(--u)); }
+.tv .imp-culprits { gap: calc(12 * var(--u)); font-size: calc(40 * var(--u)); }
+.tv .imp-try { font-size: calc(32 * var(--u)); }
+
+/* ---------- il tempo che scorre e il pulsante principale, a tema */
+
+[data-skin=impostore] .track > i { height: calc(8 * var(--t)); background: repeating-linear-gradient(60deg, var(--ink) 0 5px, #c39a74 5px 7px); }
+[data-skin=impostore] .big { border-radius: 0; background: radial-gradient(circle at 50% 10px, var(--face) 9.5px, #0000 10.5px) 0 0 / 20px 20px round no-repeat, radial-gradient(circle at 50% 10px, var(--face) 9.5px, #0000 10.5px) 0 100% / 20px 20px round no-repeat, linear-gradient(var(--face) 0 0) 50% / 100% calc(100% - 20px) no-repeat; }
+[data-skin=impostore] .big::after { content: none; }

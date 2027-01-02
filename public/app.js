@@ -8,7 +8,8 @@ import { request } from '/net.js';
 import { act, dock, enter, hostName, isHost, number, ranking, readyBar, screen, tint, toast, view, who } from '/room.js';
 import { play } from '/sound.js';
 import { theme } from '/theme.js';
-import { describeTv, joinTv, tvHome, tvSession } from '/tv.js';
+import { forgetTv, describeTv, joinTv, tvHome, tvSession } from '/tv.js';
+import { nightTrack } from '/tv-parts.js';
 
 /**
  * Ingresso, scelta dei giochi, stanza e classifica totale, con l'identità della Game Room. Dentro un gioco le schermate e
@@ -67,7 +68,7 @@ function goHome(message) {
 
 // ------------------------------------------------------------------ ingresso
 
-/** L'ingresso. Chi arriva da un invito scrive solo il nome: la stanza c'è già, crearne un'altra non c'entra. */
+/** L'ingresso. Chi arriva da un invito scrive solo il nome, o fa da schermo comune: la stanza c'è già, crearne un'altra non c'entra. */
 function homeScreen() {
   const invited = (new URLSearchParams(location.search).get('room') ?? '').toUpperCase();
   let savedName = '';
@@ -75,16 +76,20 @@ function homeScreen() {
   const name = h('input', { id: 'name', maxLength: 14, value: savedName, autocomplete: 'nickname', placeholder: 'Come ti chiami?' });
   const code = h('input.code', { id: 'code', maxLength: 4, value: invited, autocomplete: 'off', autocapitalize: 'characters', placeholder: 'ABCD' });
   let going = false;
-  const go = async (path, body) => {
+  const go = async (path, body, enter = joined => { setSession(joined); connect(); }) => {
     // Un doppio tocco creerebbe due stanze, o direbbe che il nome è già preso: da noi.
     if (going) return;
+    if (body.room === '') {
+      toast('Scrivi il codice della stanza');
+      code.focus();
+      return;
+    }
     going = true;
     try {
       const joined = await request('POST', path, { name: name.value, ...body });
       try { localStorage.setItem('game-room-name', name.value.trim()); } catch { /* facoltativo */ }
-      setSession(joined);
       if (location.search) history.replaceState(null, '', '/');
-      connect();
+      enter(joined);
     } catch (e) {
       // Invito scaduto: si torna all'ingresso normale, con il nome già scritto.
       if (invited && e.status === 404) {
@@ -95,18 +100,19 @@ function homeScreen() {
         return;
       }
       toast(e.status ? e.message : 'Il server non risponde');
-      if (!name.value.trim()) name.focus();
+      if (path !== '/api/watch' && !name.value.trim()) name.focus();
     } finally {
       going = false;
     }
   };
   const join = h(invited ? 'button.big' : 'button.second', { type: 'submit' }, 'Entra');
   const create = h('button.big', { type: 'button', onclick: () => go('/api/create', {}) }, 'Crea una stanza');
+  const toTv = h('button.to-tv', { type: 'button', title: 'Da un PC o una TV: la partita in grande, mentre si gioca dai telefoni',
+    onclick: () => (invited ? go('/api/watch', { room: invited }, joined => watch({ ...joined, screen: true })) : openTv()) }, icon('tv'), 'Schermo comune');
   return h('form.home', { onsubmit: e => { e.preventDefault(); go('/api/join', { room: code.value }); } }, musicButton(),
     h('div.poster', {}, company(), h('h1.logo', {}, 'Game Room'), h('p.tagline', {}, invited ? `Ti hanno invitato nella stanza ${invited}` : 'Una stanza, tanti giochi')),
     h('label', { for: 'name' }, 'Il tuo nome'), name,
-    invited ? join : [create, h('p.either', {}, 'oppure'), h('label', { for: 'code' }, 'Codice della stanza'), h('div.join', {}, code, join),
-      h('button.to-tv', { type: 'button', title: 'Da un PC o una TV: la partita in grande, mentre si gioca dai telefoni', onclick: openTv }, icon('tv'), 'Schermo comune')]);
+    invited ? [join, toTv] : [create, h('p.either', {}, 'oppure'), h('label', { for: 'code' }, 'Codice della stanza'), h('div.join', {}, code, join), toTv]);
 }
 
 /** Da un PC o una TV: lo schermo grande per tutti, che non è un giocatore. */
@@ -212,11 +218,13 @@ function nightReveal(count) {
 
 /** Dopo l'ultimo gioco, se se ne sono fatti almeno due: i nomi escono dall'ultimo al primo, coi soprannomi vinti nei giochi. */
 function totalScreen() {
-  const { games, rows, sinceMs } = view;
+  const { games, ids, rows, sinceMs } = view;
   const winners = rows.filter(r => r.points === rows[0].points).map(r => r.name);
   const podium = h('div.podium', {}, winners.map(name => tint(h('h1', {}, name), name)));
   const list = ranking(rows, r => [r.won.length ? h('b', {}, r.won.map(id => GAMES[id].nickname(false)).join(' · ')) : null,
-    h('span', {}, games.map((name, k) => `${name} ${number(r.each[k])}`).join(' · '))]);
+    h('span.each', {}, ids.map((id, k) => h('span', { title: games[k] }, h('i', { 'data-skin': id, role: 'img', 'aria-label': games[k] }, GAMES[id].cover()), number(r.each[k]))))]);
+  list.classList.add('medals');
+  for (const li of list.children) li.classList.add(['gold', 'silver', 'bronze'][li.firstChild.textContent - 1] ?? 'none');
   const footer = dock(h('footer.end'));
   const back = h('button.big', { type: 'button', onclick: () => act('lobby') }, 'Torna alla lobby');
   const wait = h('p.hint');
@@ -257,6 +265,8 @@ function totalScreen() {
 
 /** Un gioco per cui si è in troppo pochi si mette in scaletta lo stesso, ma in grigio: per partire bisogna che arrivi qualcuno. */
 const short = game => view.players.length < game.minPlayers;
+/** Il finale a sorpresa, nella lista come gli altri. L'id è quello che usa la stanza. */
+const SURPRISE = { id: 'surprise', name: 'A sorpresa', tagline: 'Quale sarà si scopre alla fine', minPlayers: 1 };
 const least = game => `Da ${game.minPlayers} giocatori`;
 
 /** Le durate arrivano solo quando si è abbastanza: dipendono da quanti sono in linea. */
@@ -283,7 +293,7 @@ function gamesPanel() {
   const othersTitle = h('h2', {}, 'Aggiungi');
   const posters = h('ol.games');
   // Il finale non si trascina: sta sempre in fondo.
-  const closer = view.closing && closingRow();
+  const closer = view.closing && closingPanel();
   const dialogs = h('div');
   const panels = new Map();
   const panel = id => {
@@ -409,14 +419,14 @@ function gamesPanel() {
     row.append(grip, order, h('div.art', {}, GAMES[id].cover()), h('div.about', {}, h('b', {}, name), detail), tools);
     return [id, { row, grip, order, detail, tools }];
   }));
-  const cards = new Map([...view.games, ...(view.closing?.games ?? [])].map(({ id, name, tagline }) => {
+  const cards = new Map([...view.games, ...(view.closing?.games ?? []), SURPRISE].map(({ id, name, tagline }) => {
     const few = h('em.least');
     const voters = h('div.voters');
     const tools = h('div.tools');
     // Si tocca tutta la scheda; il pulsante dice cosa succede, e serve a tastiera e lettori di schermo.
-    const el = h('li.game', { 'data-skin': id, onclick: e => { if (!e.target.closest('button')) tools.querySelector('.want')?.click(); } }, h('div.art', {}, GAMES[id].cover()),
+    const el = h('li.game', { 'data-skin': id, onclick: e => { if (!e.target.closest('button')) tools.querySelector('.want')?.click(); } }, h('div.art', {}, (GAMES[id]?.cover ?? surprise)()),
       h('div.about', {}, h('b', {}, name), h('span', {}, tagline), few), voters, tools,
-      h('button.rules', { type: 'button', 'aria-label': `Come si gioca a ${name}`, title: 'Come si gioca', 'aria-haspopup': 'dialog', onclick: () => showRules({ id, name }, GAMES[id]) }, icon('help')));
+      GAMES[id] && h('button.rules', { type: 'button', 'aria-label': `Come si gioca a ${name}`, title: 'Come si gioca', 'aria-haspopup': 'dialog', onclick: () => showRules({ id, name, worth: [...view.games, ...(view.closing?.games ?? [])].find(g => g.id === id)?.worth }, GAMES[id]) }, icon('help')));
     return [id, { el, few, voters, tools }];
   }));
 
@@ -442,19 +452,24 @@ function gamesPanel() {
     tools.replaceChildren(...[h('button.want', { type: 'button', 'aria-pressed': String(wanted), 'aria-label': `Vota ${game.name}`, onclick: () => vote(game.id) },
       wanted ? [icon('check'), 'Votato'] : 'Vota'), settings(game)].filter(Boolean));
   };
+  const adder = (game, onclick) => h('button.want', { type: 'button', 'aria-label': `Aggiungi ${game.name}`, onclick }, icon('plus'));
+  /** Il pulsante di un finale: lo sceglie al posto di quello di prima, o lo toglie se è già scelto. */
+  const finalist = game => {
+    if (view.closing.pick?.id !== game.id) return adder(game, () => act('closing', { games: game === SURPRISE ? view.closing.games.map(g => g.id) : [game.id] }));
+    return h('button.want', { type: 'button', 'aria-pressed': 'true', 'aria-label': `Togli ${game.name}`, onclick: () => act('closing', { games: [] }) }, icon('check'));
+  };
   const paintCard = game => {
     const { el, few, voters, tools } = cards.get(game.id);
     el.classList.toggle('short', short(game));
     el.classList.toggle('votes', view.voting);
     el.classList.toggle('adds', !view.voting && isHost());
     el.classList.toggle('touch', view.voting || isHost());
+    el.classList.toggle('picked', !view.voting && isHost() && view.closing?.pick?.id === game.id);
     few.hidden = !short(game);
     few.textContent = least(game);
     voters.hidden = !view.voting;
     if (view.voting) paintVotes(game, voters, tools);
-    else {
-      tools.replaceChildren(...(isHost() ? [h('button.want', { type: 'button', 'aria-label': `Aggiungi ${game.name}`, onclick: () => (view.closing?.games.some(g => g.id === game.id) ? act('closing', { games: [game.id] }) : choose([...ids, game.id])) }, icon('plus'))] : []));
-    }
+    else tools.replaceChildren(...(isHost() ? [view.games.some(g => g.id === game.id) ? adder(game, () => choose([...ids, game.id])) : finalist(game)] : []));
   };
   const paint = () => {
     if (dragging) return;
@@ -470,14 +485,16 @@ function gamesPanel() {
     place(posters, shownGames.map(g => cards.get(g.id).el));
     othersTitle.hidden = !lined.length || !shownGames.length;
     const evening = [...lined, ...ending()];
-    closer?.paint(arranging || !view.voting && ids.length > 0 ? line : posters);
     if (closer) {
-      const finals = closer.choosing() ? view.closing.games : [];
+      const finals = closer.games();
       finals.forEach(paintCard);
       place(closer.posters, finals.map(g => cards.get(g.id).el));
+      closer.update();
     }
+    // La durata di tutta la serata la vedono tutti, non solo chi sceglie.
+    const playing = [...ids.map(find), ...ending()];
     title.textContent = view.voting ? 'A cosa volete giocare?' : lined.length && evening.length > 1 ? (timed(evening) ? `In scaletta, ${between(estimates(evening))} min` : 'In scaletta')
-      : ids.length ? 'Si gioca a' : arranging ? 'Scegli i giochi' : 'Ancora nessun gioco';
+      : ids.length ? (!arranging && timed(playing) ? `Si gioca, ${between(estimates(playing))} min` : 'Si gioca a') : arranging ? 'Scegli i giochi' : 'Ancora nessun gioco';
     note.textContent = view.voting ? standing()
       : !arranging ? '' : lined.length > 1 ? 'Trascina i giochi per cambiare ordine.' : '';
     note.hidden = !note.textContent;
@@ -496,7 +513,7 @@ function gamesPanel() {
 
   let shown = '';
   return {
-    el: h('div.playlist', {}, setup, box, title, note, line, othersTitle, posters, closer?.el, closer?.choices, dialogs),
+    el: h('div.playlist', {}, setup, box, title, note, line, othersTitle, posters, closer?.el, dialogs),
     update() {
       for (const p of panels.values()) p.update();
       setup.hidden = !isHost();
@@ -516,44 +533,25 @@ function gamesPanel() {
 }
 
 /**
- * Il Gran Finale: el è la riga di quello scelto, in fondo ai giochi della serata; choices sono quelli tra cui scegliere o votare, sotto a
- * tutti i giochi. Se ne fa uno solo, quindi quando l'host l'ha scelto gli altri spariscono, e tornano togliendolo.
+ * Il Gran Finale, sempre in fondo a tutti i giochi: le schede tra cui scegliere o votare. Se ne fa uno solo: quello scelto resta al suo posto,
+ * segnato, e si toglie ritoccandolo. Chi non sceglie vede solo quello.
  */
-function closingRow() {
-  const art = h('div.art');
-  const title = h('b');
-  const detail = h('span');
-  const close = h('button.tool', { type: 'button', onclick: () => act('closing', { games: [] }) }, icon('close'));
-  const tools = h('div.tools', {}, close);
-  const row = h('div.closing-row', {}, art, h('div.about', {}, title, detail), tools);
-  const el = h('section.closing', {}, row);
+function closingPanel() {
   const note = h('p.note');
   const posters = h('ol.games');
-  const random = h('div.closing-row', {}, h('div.art', {}, surprise()), h('div.about', {}, h('b', {}, 'A sorpresa'), h('span', {}, 'Quale sarà si scopre alla fine')),
-    h('div.tools', {}, h('button.want', { type: 'button', 'aria-label': 'Aggiungi un finale a sorpresa', onclick: () => act('closing', { games: view.closing.games.map(g => g.id) }) }, icon('plus'), 'Aggiungi')));
-  const choices = h('section.closing', {}, h('h2', {}, 'Gran Finale'), note, posters, random);
-  const choosing = () => view.voting || (isHost() && !view.closing.pick);
-  let shown = null;
+  const el = h('section.closing', {}, h('h2', {}, 'Gran Finale'), note, posters);
   return {
-    el, choices, posters, choosing,
-    /** La riga sta subito sotto ad above. */
-    paint(above) {
-      const { pick } = view.closing;
-      if (above.nextElementSibling !== el) above.after(el);
-      el.hidden = !pick || view.voting;
-      choices.hidden = !choosing();
-      random.hidden = view.voting;
+    el, posters,
+    /** I finali da mostrare. */
+    games() {
+      const { games, pick } = view.closing;
+      if (view.voting) return games;
+      if (!isHost()) return pick ? [pick] : [];
+      return games.length > 1 ? [...games, SURPRISE] : games;
+    },
+    update() {
+      el.hidden = !this.games().length;
       note.textContent = view.voting ? 'Se ne fa uno solo, se più della metà ne vota almeno uno: il più votato, e a pari voti si estrae.' : 'Uno solo, dopo tutti i giochi: in ballo ci sono i punti vinti prima.';
-      if (!pick) return;
-      if (shown !== pick.id) {
-        shown = pick.id;
-        row.dataset.skin = pick.id;
-        art.replaceChildren((GAMES[pick.id]?.cover ?? surprise)());
-        title.textContent = pick.name;
-        close.setAttribute('aria-label', `Togli: ${pick.name}`);
-      }
-      tools.hidden = !isHost();
-      detail.textContent = short(pick) ? least(pick) : `Gran Finale${timed([pick]) ? `, ${span(estimates([pick]))}\u00a0min` : ''}`;
     },
   };
 }
@@ -564,8 +562,8 @@ function introScreen() {
   const { name, tagline } = view.intro;
   const bar = readyBar();
   return {
-    el: h('section.opening', {}, h('div.poster', {}, game.cover(), h('h1.logo', {}, name), h('p.tagline', {}, tagline)),
-      howTo(game), bar.list, bar.el),
+    el: h('section.opening', {}, nightTrack(), h('div.poster', {}, game.cover(), h('h1.logo', {}, name), h('p.tagline', {}, tagline)),
+      howTo(game, view.worth), bar.list, bar.el),
     update: bar.update,
   };
 }
@@ -668,6 +666,7 @@ async function showInvite(box) {
 
 const invitedTo = params.get('room')?.toUpperCase();
 if (session && invitedTo && invitedTo !== session.room) setSession(null);
+if (invitedTo && invitedTo !== tvSession()?.room) forgetTv();
 // Su un browser troppo vecchio il messaggio c'è già: vedi check.js.
 if (!window.tooOld) {
   if (tvSession()) watch(tvSession());

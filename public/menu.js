@@ -1,6 +1,7 @@
-import { icon } from '/art.js';
+import { icon, svg } from '/art.js';
 import { h } from '/dom.js';
 import { musicToggle } from '/music.js';
+import { number } from '/room.js';
 import { buzzToggle, soundToggle } from '/sound.js';
 
 /**
@@ -25,13 +26,18 @@ export function ask({ title, text, yes, no: stay = 'Annulla', run }) {
   no.focus();
 }
 
-/** Come funziona un gioco, in poche righe con un'icona. */
-export const howTo = game => h('ol.how', {}, game.how.map(([name, text]) => h('li', {}, icon(name), h('span', {}, text))));
+/**
+ * Come funziona un gioco, in tre figure: il titolo basta per giocare, il dettaglio dice punti ed eccezioni. Se è una funzione riceve worth, i
+ * punti di questa partita già scritti come si leggono. Sotto, se c'è, un'avvertenza.
+ */
+export const howTo = ({ how, note }, worth = {}) => h('div.how', {},
+  h('ol', {}, how.map(([title, detail, figure]) => h('li', {}, svg('0 0 160 106', 'figure', figure), h('div', {}, h('b', {}, title), h('p', {}, typeof detail === 'function' ? detail(Object.fromEntries(Object.entries(worth).map(([key, n]) => [key, Array.isArray(n) ? n.map(number) : number(n)]))) : detail))))),
+  note ? h('p.how-note', {}, note) : null);
 
 /** Le istruzioni di un gioco in un foglio con i suoi colori, da aprire in lobby senza spostare le schede. */
-export function showRules({ id, name }, game) {
+export function showRules({ id, name, worth }, game) {
   const dialog = sheet('.rules-sheet', { 'data-skin': id, 'aria-labelledby': 'rules-title' },
-    h('div.art', {}, game.cover()), h('h2', { id: 'rules-title' }, name), howTo(game),
+    h('div.art', {}, game.cover()), h('h2', { id: 'rules-title' }, name), howTo(game, worth),
     h('button.big', { type: 'button', onclick: () => dialog.close() }, 'Ho capito'));
 }
 
@@ -43,7 +49,7 @@ let panel = null;
 let shown = '';
 
 /**
- * Il contenuto cambia con la vista: { code, name, game, actions }, dove actions sono le voci sotto agli interruttori,
+ * Il contenuto cambia con la vista: { code, name, game, worth, actions }, dove worth sono i punti per le regole e actions sono le voci sotto agli interruttori,
  * { icon, text, run }. remote se la musica esce da uno schermo comune. Con null il pulsante sparisce.
  */
 export function setMenu(next) {
@@ -55,7 +61,7 @@ export function setMenu(next) {
 }
 
 function fill() {
-  const { code, name, game, actions, remote } = entries;
+  const { code, name, game, worth, actions, remote } = entries;
   const key = JSON.stringify([code, name, actions.map(a => a.text), remote]);
   if (key === shown) return;
   shown = key;
@@ -64,7 +70,7 @@ function fill() {
     h('div.settings-head', {}, h('h2', { id: 'menu-title' }, 'Menu'), h('p', {}, 'Stanza ', h('b', {}, code))),
     h('div.switches', {}, soundToggle(), musicToggle(), buzzToggle()),
     remote ? h('p.hint', {}, 'La musica esce già dallo schermo comune. Se giochi da lontano, riaccendila qui.') : null,
-    game ? h('div.menu-rules', {}, h('h3', {}, `Come si gioca a ${name}`), howTo(game)) : null,
+    game ? h('div.menu-rules', {}, h('h3', {}, `Come si gioca a ${name}`), howTo(game, worth)) : null,
     game?.option?.(),
     h('div.exits', {}, actions.map(act)),
     h('button.big', { type: 'button', onclick: () => panel.close() }, game ? 'Torna al gioco' : 'Torna alla stanza'),

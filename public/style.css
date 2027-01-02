@@ -43,7 +43,7 @@ h1, h2 { font-family: var(--display); font-weight: 400; line-height: 1.05; text-
 h1 { font-size: 25px; }
 h2 { font-size: 18px; }
 
-/* ---------- pulsanti: etichette di stoffa cucite. Inchiostro = azione principale, carta = tutto il resto */
+/* ---------- pulsanti. Inchiostro = azione principale, carta = tutto il resto */
 
 button, input, textarea, select { font: inherit; color: inherit; border: 0; border-radius: 10px; }
 button {
@@ -64,10 +64,13 @@ button:disabled { cursor: default; }
 .icon { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 .big, .second { width: 100%; min-height: 60px; font: 400 20px/1.1 var(--display); }
-.big { color: var(--mat); background: var(--ink); }
-.big::after, .second::after { content: ''; position: absolute; inset: 5px; border: 2px dashed currentColor; border-radius: 6px; opacity: .55; pointer-events: none; }
-.launch .big:disabled { color: var(--ink); background: color-mix(in srgb, var(--ink) 14%, var(--mat)); box-shadow: none; }
-.big.unready { color: var(--paper); background: color-mix(in srgb, var(--ink) 50%, var(--mat)); }
+/* --face è il colore del pulsante principale: ogni gioco gli dà la sua forma, e questi stati valgono per tutti. */
+.big { --face: var(--ink); color: var(--mat); background: var(--face); }
+:is(.big, .second)::after { content: ''; position: absolute; inset: 5px; border: 2px solid currentColor; border-radius: 6px; opacity: .45; }
+:is([data-skin=tko], [data-skin=room]) :is(.big, .second)::after { border-style: dashed; opacity: .55; }
+:is(.big, .second)::before, :is(.big, .second)::after { pointer-events: none; }
+.launch .big:disabled { color: var(--ink); --face: color-mix(in srgb, var(--ink) 14%, var(--mat)); box-shadow: none; }
+.big.unready { color: var(--paper); --face: color-mix(in srgb, var(--ink) 50%, var(--mat)); }
 .small { min-height: 44px; font-size: 15px; }
 .square { flex: none; width: 60px; min-height: 60px; padding: 0; display: grid; place-items: center; }
 .link { min-height: 44px; background: none; text-decoration: underline; text-underline-offset: 3px; }
@@ -81,7 +84,7 @@ footer { margin-top: auto; text-align: center; }
 .actions { display: flex; gap: 8px; }
 .waiting { min-height: 60px; display: flex; align-items: center; justify-content: center; gap: 12px; font-weight: 700; text-wrap: balance; }
 
-/* ---------- timer: tre corde che si ritirano */
+/* ---------- timer: le corde del ring di T-KO, o il filo di ogni gioco (.track), che si ritirano verso sinistra */
 
 /* A destra ci sono il pulsante del menu e quello per lanciare, che restano fermi mentre la pagina scorre. */
 body { --corner: 50px; }
@@ -95,6 +98,14 @@ header .ropes { grid-column: 1 / -1; margin: 8px calc(-1 * var(--corner)) 0 0; }
 .ropes i { height: 4px; border-radius: 2px; background: var(--red); transform: scaleX(var(--left, 1)); transform-origin: left; transition: transform .2s linear; }
 .ropes i:nth-child(2) { background: var(--paper); }
 .ropes i:nth-child(3) { background: var(--blue); }
+/* Il filo di un gioco: --t è la sua unità. L'immagine in punta (.tip) lo segue, .base resta ferma all'inizio. */
+.track { --t: 1px; position: relative; height: calc(20 * var(--t)); }
+header .track { grid-column: 1 / -1; margin: 8px calc(-1 * var(--corner)) 0 0; }
+.track > i { position: absolute; left: 0; right: calc(15 * var(--t)); top: 50%; border-radius: 99px; translate: 0 -50%; clip-path: inset(0 calc(100% - 100% * var(--left, 1)) 0 0); transition: clip-path .2s linear; }
+/* Spostato con left e non con transform: una copia larga quanto il filo uscirebbe dallo schermo, e i telefoni rimpicciolirebbero la pagina. */
+.track .tip { position: absolute; inset-block: 0; left: calc((100% - 15 * var(--t)) * var(--left, 1)); transition: left .2s linear; }
+.track svg { position: absolute; left: 0; top: 50%; width: calc(30 * var(--t)); height: calc(30 * var(--t)); translate: -50% -50%; overflow: visible; }
+.track > .base { z-index: 1; translate: -25% -50%; }
 .hurry .seconds { color: #b8101a; animation: hurry 1s infinite; }
 .paused .seconds { opacity: .4; }
 @keyframes hurry { 50% { transform: scale(1.18); } }
@@ -124,17 +135,27 @@ span.who { display: inline-block; max-width: 100%; padding: 1px 9px; border-radi
 .ready { position: sticky; bottom: var(--throwing, 0px); z-index: 2; margin: auto -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); padding: 8px 16px max(6px, env(safe-area-inset-bottom)); background: var(--mat); }
 .ready .clock { display: grid; grid-template-columns: 1fr 2.2ch; align-items: center; gap: 12px; margin-bottom: 8px; font: 400 26px/1 var(--display); }
 .ready .seconds { grid-area: 1 / 2; font-size: 26px; }
-.ready .ropes { grid-area: 1 / 1; }
+.ready :is(.ropes, .track) { grid-area: 1 / 1; }
 .ready .hint { padding: 6px 0; font-size: 14px; }
-.ready [aria-pressed=true] { color: var(--ink); background: var(--paper); }
+.ready [aria-pressed=true] { color: var(--ink); --face: var(--paper); }
 /* «Avanti», dopo una rivelazione: il posto è lo stesso di «Pronto». */
 .next { position: sticky; bottom: var(--throwing, 0px); z-index: 2; margin: auto -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); padding: 8px 16px max(12px, env(safe-area-inset-bottom)); background: var(--mat); box-shadow: 0 -10px 12px -6px var(--mat); animation: fade .3s both; }
 /* Finché non serve lascia il suo posto: comparendo non sposta niente e non copre l'ultima riga. */
 .next[hidden] { display: block !important; visibility: hidden; animation: none; }
-.next .big:disabled { color: var(--ink); background: var(--paper); font-size: 17px; overflow-wrap: anywhere; }
+.next .big:disabled { color: var(--ink); --face: var(--paper); font-size: 17px; overflow-wrap: anywhere; }
 
 /* ---------- punti appena fatti e posto: sempre subito sotto l'esito */
 
+/* Da dove vengono i punti: un filo sottile sotto alla riga, lungo quanto valgono. Il totale resta la cosa più grande. */
+.parts { flex: none; width: 100%; }
+.score .parts { max-width: 340px; }
+.parts > div { display: flex; gap: 3px; min-width: min-content; max-width: 100%; }
+.parts span { flex: 1 0 auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; padding-top: 3px; border-top: 4px solid var(--part, #f2b632); font-size: 11.5px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
+.parts .part2 { --part: #4fb4dc; }
+.parts .part3 { --part: #ef8a70; }
+.parts span:first-child { border-radius: 2px 0 0 2px; }
+.parts span:last-child { border-radius: 0 2px 2px 0; }
+.parts b { font: 400 13px/1.3 var(--display); }
 .score { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; font-weight: 700; text-align: center; }
 .gain { padding: 7px 16px 8px; border-radius: 10px; font: 400 19px/1.1 var(--display); color: var(--mat); background: var(--ink); animation: gain .35s cubic-bezier(.2, 1.6, .4, 1); }
 .gain.none { padding-inline: 0; color: var(--ink); background: none; }
@@ -175,8 +196,10 @@ span.who { display: inline-block; max-width: 100%; padding: 1px 9px; border-radi
 .switches .toggle { display: grid; justify-items: center; gap: 5px; padding: 9px 4px 10px; font-size: 15px; line-height: 1.1; }
 .exits .entry { min-height: 50px; gap: 8px; padding: 6px 12px; line-height: 1.15; }
 .menu-rules { display: grid; gap: 6px; padding: 4px 0; }
-.menu-rules .how { gap: 5px; }
-.menu-rules .how li { padding: 6px 12px; font-size: 15px; }
+.menu-rules .how, .menu-rules .how ol { gap: 5px; }
+.menu-rules .how li { --figure: 88px; gap: 10px; padding: 4px 8px 4px 4px; }
+.menu-rules .how b { font-size: 14.5px; }
+.menu-rules .how li p { margin-top: 2px; font-size: 13px; line-height: 1.2; }
 .menu-rules h3 { font: 400 16px/1.3 var(--display); }
 .ask .sheet-body { padding-top: 20px; text-align: center; text-wrap: balance; }
 .ask h2 { font-size: 23px; }
@@ -197,12 +220,45 @@ span.who { display: inline-block; max-width: 100%; padding: 1px 9px; border-radi
 :is(.final, .overall) .long .me:not(.unknown) { position: sticky; bottom: calc(var(--end, 0px) + var(--throwing, 0px) + 6px); z-index: 2; }
 .ranking .first { color: var(--paper); background: var(--ink); }
 .ranking .first > i, .ranking .first > b { color: var(--mat); }
+/* ---------- chi vince: il personaggio del gioco con la corona */
+
+.crowned { position: relative; align-self: center; width: min(150px, 19dvh); margin: 22px 0 -10px; }
+.crowned > svg:first-child { display: block; width: 100%; }
+/* In tanti a pari punti i nomi prendono il suo posto: la classifica deve restare in vista. */
+.crowned:has(+ .podium h1:nth-child(3)) { display: none; }
+.crown { position: absolute; left: 50%; top: -24px; width: 50px; margin-left: -25px; rotate: -7deg; overflow: visible; animation: crown .6s .3s cubic-bezier(.3, 1.5, .5, 1) both; }
+.crown path { fill: #ffd34d; stroke: #1a1208; stroke-width: 4; stroke-linejoin: round; }
+.crown circle { fill: #ff5f4a; }
+@keyframes crown { from { translate: 0 -60px; opacity: 0; } }
+.crowned + .podium { position: relative; z-index: 1; }
+.crowned ~ .nickname { align-self: center; max-width: 100%; padding: 4px 18px 6px; border-radius: 99px; color: var(--mat); background: var(--ink); }
+
+/* ---------- a che punto è la serata, nel menu di ogni gioco */
+
+.night { min-height: 40px; padding-right: var(--corner); display: flex; align-items: center; gap: 10px; }
+.night b { flex: none; font: 400 17px/1.05 var(--display); white-space: nowrap; }
+.night div { flex: 1; min-width: 0; display: flex; gap: 6px; }
+.night i { flex: 0 1 34px; min-width: 0; aspect-ratio: 1; display: grid; place-items: center; border-radius: 9px; background: var(--mat); opacity: .8; }
+.night svg { width: 76%; height: 76%; }
+.night .was { opacity: .35; filter: grayscale(1); }
+.night .now { opacity: 1; box-shadow: 0 0 0 3px var(--ink); }
+/* Le copertine piccole restano ferme: quella che si muove è una sola. */
+:is(.night, .each) :is(svg, svg *) { animation: none !important; }
+
+.night ~ .poster svg { width: min(50%, 21dvh); }
+
 .overall { text-align: center; }
 .overall .title { margin-top: 6px; font: 400 20px/1 var(--display); }
 .overall h1 { max-width: 100%; padding: 8px 20px 12px; font-size: 34px; border-radius: 14px; transform: rotate(-3deg); overflow-wrap: anywhere; }
 
 .overall .ranking small > * { display: block; }
 .overall .ranking small > b { font-size: 14px; }
+.overall .ranking .each { display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 3px; font-weight: 700; }
+.each span { display: flex; align-items: center; gap: 4px; }
+.ranking .each i { width: 21px; height: 21px; display: grid; place-items: center; border-radius: 6px; background: var(--mat); }
+.each svg { width: 17px; height: 17px; }
+.medals :is(.gold, .silver, .bronze) > i { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; color: #3b2205 !important; background: #ffd34d; box-shadow: inset 0 0 0 2px #3b220544; }
+.medals .silver > i { background: #d8dee8; } .medals .bronze > i { background: #e39a5f; }
 .overall .ranking li, .overall .podium { transition: opacity .2s; }
 /* Un posto ancora da scoprire: il riquadro c'è già, così la pagina non salta. */
 .overall li.unknown { opacity: .45; box-shadow: none; }
@@ -235,7 +291,10 @@ span.who { display: inline-block; max-width: 100%; padding: 1px 9px; border-radi
 
 /* ---------- ingresso */
 
-/* La trama sta solo dove si presenta o si celebra qualcosa, non dietro a chi lavora. */
+/* La trama è piena dove si presenta o si celebra qualcosa, e appena accennata mentre si gioca. */
+body[data-skin]::before { content: ''; position: fixed; inset: 0; z-index: -1; background: var(--pattern); opacity: .45; }
+/* La sua trama è la barra rossa di un browser: sta bene solo in cima a una copertina. */
+body:is([data-skin=room], [data-skin=stella])::before { content: none; }
 body:has(.home, .lobby, .opening, .overall, .final) { background: var(--pattern); background-attachment: fixed; }
 .home { justify-content: center; }
 .poster { text-align: center; margin-bottom: 10px; }
@@ -320,16 +379,11 @@ body:has(.home, .lobby, .opening, .overall, .final) { background: var(--pattern)
 .lineup .about > span { margin-top: 1px; font-size: 12px; line-height: 1.2; }
 .lineup .tools { gap: 4px; }
 .lineup .tool { width: 40px; min-height: 44px; }
-/* Il gran finale: come una riga della scaletta, ma sta fermo in fondo a tutti i giochi. */
+/* Il gran finale: schede come gli altri giochi, in fondo a tutti. */
 .closing { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.closing-row { --ray: 60px 50%; display: flex; align-items: center; gap: 10px; min-height: 76px; padding: 8px 10px; border-radius: 14px; background: var(--pattern); }
-.closing .art { flex: none; width: 56px; }
-.closing .art svg { display: block; width: 100%; }
-.closing .about { flex: 1; }
-.closing .about > b { font-size: 18px; }
-.closing .about > span { font-size: 12px; line-height: 1.2; }
-.closing .tools { flex: none; }
-.closing .tool { width: 40px; min-height: 44px; }
+.game[data-skin=surprise] { background: var(--paper); }
+.game[data-skin=surprise] .want::before { background: var(--mat); }
+.game.picked { box-shadow: 0 0 0 3px #fff; }
 .surprise { display: block; fill: none; stroke: var(--ink); stroke-width: 6; stroke-linejoin: round; stroke-linecap: round; }
 .games { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 /* La scheda di un gioco, coi suoi colori, il suo carattere e la sua copertina. Bassa, perché i giochi sono tanti: le regole e la copertina grande si aprono col «?». */
@@ -363,6 +417,8 @@ body:has(.home, .lobby, .opening, .overall, .final) { background: var(--pattern)
 .adds .tools { position: absolute; right: 0; bottom: 0; }
 .adds .want { flex: none; width: 40px; min-height: 42px; padding: 0; display: grid; place-items: center; background: none; }
 .adds .want::before { content: ''; position: absolute; width: 28px; height: 28px; border-radius: 50%; background: var(--paper); }
+.adds .want[aria-pressed=true] { color: var(--mat); }
+.adds .want[aria-pressed=true]::before { background: var(--ink); }
 .adds .want .icon { position: relative; width: 16px; height: 16px; }
 .votes { align-content: start; }
 .votes .voters, .votes .tools { grid-column: 1 / -1; margin: 0 -32px 0 0; }
@@ -379,8 +435,16 @@ body:has(.home, .lobby, .opening, .overall, .final) { background: var(--pattern)
   .votes .voters, .votes .tools { margin-right: -26px; }
   .game:is([data-skin=sfumature], [data-skin=alveare]) .about > b { font-size: 11.5px; }
 }
-.how { list-style: none; padding: 0; display: grid; gap: 6px; }
-.how li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; font-weight: 700; line-height: 1.2; text-align: left; background: var(--paper); }
+/* Le regole di un gioco: tre figure, ognuna con un titolo e un dettaglio. */
+.how, .how ol { display: grid; gap: 6px; }
+.how ol { list-style: none; padding: 0; }
+.how li { --figure: 118px; display: grid; grid-template-columns: var(--figure) minmax(0, 1fr); align-items: center; gap: 12px; padding: 6px 12px 6px 6px; border-radius: 12px; text-align: left; text-wrap: balance; background: var(--paper); }
+.how b { display: block; font-size: 16px; font-weight: 800; line-height: 1.15; }
+.how li p { margin-top: 3px; font-size: 14px; line-height: 1.25; }
+.how-note { font-size: 13px; font-weight: 600; line-height: 1.25; text-align: center; text-wrap: balance; }
+.figure { display: block; width: 100%; border-radius: 8px; }
+.figure text { font-family: Archivo, sans-serif; font-weight: 800; text-anchor: middle; }
+.figure .logo-type { font-family: var(--display); font-weight: 400; }
 
 /* ---------- menu di un gioco */
 
@@ -388,11 +452,9 @@ body:has(.home, .lobby, .opening, .overall, .final) { background: var(--pattern)
 .opening .poster { margin: auto 0 0; }
 .opening .poster svg { width: min(56%, 25dvh); }
 .opening .tagline { margin-top: 4px; }
-.opening .how { gap: 5px; }
-.opening .how li { padding: 6px 12px; }
 .opening .crew { margin-bottom: auto; padding-top: 4px; }
 .opening .how li { animation: how .4s calc(var(--n, 0) * .18s + .3s) cubic-bezier(.2, 1.4, .4, 1) both; }
-.opening .how li:nth-child(2) { --n: 1; } .opening .how li:nth-child(3) { --n: 2; } .opening .how li:nth-child(4) { --n: 3; }
+.opening .how li:nth-child(2) { --n: 1; } .opening .how li:nth-child(3) { --n: 2; }
 @keyframes how { from { opacity: 0; transform: translateX(-24px); } }
 
 .settings { width: 100%; max-width: 480px; max-height: 92dvh; margin: auto auto 0; padding: 0; border: 0; border-radius: 18px 18px 0 0; color: var(--ink); background: var(--mat); overflow: auto; overscroll-behavior: contain; }
@@ -422,18 +484,24 @@ body:has(.home, .lobby, .opening, .overall, .final) { background: var(--pattern)
 /* ---------- i Gran Finali: puntate e risultati, vedi stakes.js */
 
 .stk-note { font-weight: 600; text-align: center; text-wrap: balance; }
-.stk-totals, .stk-results { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
-.stk-totals li, .stk-results li { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 3px 12px 3px 8px; border-radius: 10px; background: var(--paper); }
-.stk-totals .who, .stk-results .who { min-width: 0; }
-.stk-totals i { flex: none; width: 24px; font: 400 17px/1 var(--display); text-align: center; }
-.stk-totals b { margin-left: auto; font: 400 18px/1 var(--display); }
-.stk-totals .stk-own, .stk-results .stk-own { box-shadow: inset 0 0 0 2px var(--ink); }
+.stk-results { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.stk-results li { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 3px 12px 3px 8px; border-radius: 10px; background: var(--paper); }
+.stk-results .who { min-width: 0; }
+.stk-results .stk-own { box-shadow: inset 0 0 0 2px var(--ink); }
 /* La puntata resta a vista mentre si scorre la classifica. */
 .stk-desk { position: sticky; bottom: var(--throwing, 0px); z-index: 2; display: grid; gap: 6px; margin: auto -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); padding: 8px 16px max(12px, env(safe-area-inset-bottom)); background: var(--mat); box-shadow: 0 -10px 12px -6px var(--mat); }
+.stk-scene { flex: 1; display: grid; align-content: center; pointer-events: none; }
 .stk-picker { display: grid; gap: 4px; }
 .stk-amount { font: 400 46px/1 var(--display); text-align: center; }
 .stk-slider { min-height: 44px; padding: 0; background: none; accent-color: var(--ink); touch-action: pan-y; }
 .stk-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stk-fate { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin: 2px 0; text-align: center; }
+.stk-fate div { display: grid; align-content: space-between; padding: 5px 4px 6px; border-radius: 10px; background: var(--paper); }
+.stk-fate dt { font-size: 12px; font-weight: 700; line-height: 1.2; }
+.stk-fate dd { margin: 0; font: 400 19px/1.2 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stk-fate:has(div:nth-child(4)) dd { font-size: min(4.4vw, 18px); }
+.stk-fate .down dd { color: var(--red); }
+.stk-fate .up dd::before { content: '↑ '; } .stk-fate .down dd::before { content: '↓ '; }
 .stk-chosen { min-height: 24px; font-weight: 700; text-align: center; text-wrap: balance; }
 .stk-results span:not(.who) { flex: none; width: 92px; display: grid; justify-items: end; }
 .stk-results strong { font: 400 19px/1.1 var(--display); }
@@ -502,6 +570,8 @@ body { overflow-x: clip; }
 }
 #toast { bottom: 88px; opacity: 0; visibility: hidden; transition: opacity .15s, visibility .15s; }
 #toast.show { opacity: 1; visibility: visible; }
+/* All'ingresso sta sotto al codice, che altrimenti coprirebbe. */
+body:has(.home) #toast { bottom: 24px; }
 .offline::after { content: 'Connessione persa, riprovo…'; top: 12px; }
 
 /* ---------- gli ultimi 5 secondi: rosso e bianco insieme, così si vede anche nei giochi rossi */
@@ -562,15 +632,33 @@ body { overflow-x: clip; }
 
 /* ---------- telefoni bassi: regole e chi è pronto devono stare nel menu del gioco senza scorrere */
 
+@media (max-height: 850px) {
+  .opening .poster svg { width: min(56%, 17dvh); }
+  .opening .night ~ .poster svg { width: min(50%, 12dvh); }
+  .opening .how li { --figure: 110px; }
+}
 @media (max-height: 700px) {
   .opening .poster { margin-bottom: 4px; }
   .opening .poster svg { width: min(56%, 17dvh); margin-bottom: 2px; }
+  .opening .night ~ .poster svg { width: min(50%, 9dvh); }
+  .night { min-height: 36px; }
+  .stk-scene > svg { max-height: 27dvh; }
   .opening .logo { font-size: min(13vw, 50px) !important; }
   .opening .tagline { margin-top: 2px; font-size: 15px; }
-  .opening .how { gap: 4px; }
-  .opening .how li { padding: 4px 10px; font-size: 14px; line-height: 1.15; }
+  .opening .how, .opening .how ol { gap: 4px; }
+  .opening .how li { --figure: 88px; gap: 10px; padding: 4px 8px 4px 4px; }
+  .opening .how b { font-size: 14.5px; }
+  .opening .how li p { margin-top: 2px; font-size: 12.5px; line-height: 1.2; }
+  .opening .how-note { font-size: 12px; }
   .opening .crew { gap: 7px 6px; }
   .opening .crew .who { padding: 2px 9px; font-size: 13px; }
+}
+@media (max-height: 600px) {
+  .opening .poster svg { width: 7.5dvh; margin-bottom: 0; }
+  .opening .night ~ .poster svg { width: 6dvh; }
+  .opening .logo { font-size: min(11vw, 36px) !important; }
+  .opening .how li { --figure: 76px; }
+  .opening .how li p { font-size: 12px; line-height: 1.15; }
 }
 
 /* ---------- telefoni stretti */

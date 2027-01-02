@@ -1,22 +1,21 @@
 import { h } from '/dom.js';
 import { HOLDS, LAND_MS } from '/needle.js';
-import { act, confirmBar, draftSaver, finalScreen, header, me, number, roster, score, screen, tint, toast, view, who } from '/room.js';
+import { act, confirmBar, draftSaver, finalScreen, header, me, number, parts, roster, score, screen, tint, toast, view, who } from '/room.js';
 import { buzz, play } from '/sound.js';
 import { cover } from './cover.js';
+import { how } from './how.js';
 import { finale, music } from './music.js';
+import { timer } from './timer.js';
 import { place, reveal } from './reveal.js';
 import { tv } from './tv.js';
 
 /** Le schermate di Stime. Le regole stanno in src/games/stime. */
 export const stime = {
   cover,
+  timer,
   music,
   finale,
-  how: [
-    ['bulb', 'Esce una domanda che ha per risposta un numero'],
-    ['pen', 'Tutti sparano la loro stima, in segreto'],
-    ['crown', 'Più ti avvicini più punti fai, e conta anche battere gli altri'],
-  ],
+  how,
 
   nickname: () => 'Occhio di falco',
 
@@ -33,6 +32,8 @@ export const stime = {
 const MAX_DIGITS = 12;
 export const title = () => `Domanda ${view.round} di ${view.rounds}`;
 export const card = () => h('div.sti-card', {}, h('small', {}, view.topic), h('p', {}, view.text), h('small.sti-source', {}, view.about));
+/** Il barattolo mentre si stima: riempie il vuoto e tiene compagnia. */
+export const jar = () => h('div.sti-jar', { 'aria-hidden': 'true' }, cover());
 
 /** Un numero lungo a parole, per accorgersi di uno zero di troppo: «2,75 milioni». Vuoto sotto il milione. */
 function spoken(n) {
@@ -80,7 +81,7 @@ function guessScreen() {
     bar.update(done, value() !== null);
   };
   return {
-    el: h('section.sti-write', {}, header(title()), others.el, card(),
+    el: h('section.sti-write', {}, header(title()), others.el, card(), jar(),
       h('div.sti-field', {}, h('label', { for: 'sti-guess' }, 'La tua stima'), input, h('b', {}, view.unit), words), bar.el),
     update() { others.update(); paint(); },
     expire: () => saver.flush(),
@@ -211,23 +212,23 @@ export function spin(onLand) {
 }
 
 /** Una stima: posto e punti ci sono solo a lancetta ferma. */
-export function row(r, split = null) {
-  const ranked = split !== null;
+export function row(r, most = null) {
+  const ranked = most !== null;
   return h(`li${r.mine ? '.sti-own' : ''}${ranked && r.place === 0 ? '.best' : ''}`, {}, ranked ? h('i', {}, `${r.place + 1}º`) : null, who(r.name),
     h(`b${r.value >= 1e7 ? '.long' : ''}`, {}, number(r.value)),
-    ranked ? h('span.sti-points', {}, h('strong', {}, `+${number(r.order + r.close)}`), split ? h('small', {}, `${number(r.order)} + ${number(r.close)}`) : null) : null);
+    ranked ? h('span.sti-points', {}, h('strong', {}, `+${number(r.order + r.close)}`)) : null,
+    most && r.close + r.order ? parts([['vicinanza', r.close], ['podio', r.order]], most) : null);
 }
 
 /** Sul telefono: la lista si riordina dalla stima più vicina, con i punti. */
 function resultScreen() {
   const { results, missing } = view;
-  // Da soli non c'è un ordine: i punti sono solo per la vicinanza.
-  const split = results[0]?.order > 0;
   const show = spin(() => {
     const mine = results.find(r => r.mine);
     show.note.replaceChildren(score(mine ? mine.order + mine.close : 0, { none: mine ? 'Niente punti' : 'Non hai risposto' }));
     list.classList.add('ranked');
-    list.replaceChildren(h('li.sti-legend', { hidden: !split }, 'Punti: posto + vicinanza'), ...results.map(r => row(r, split)),
+    const most = Math.max(...results.map(r => r.order + r.close));
+    list.replaceChildren(...results.map(r => row(r, most)),
       ...(missing.length ? [h('li.sti-missing', {}, 'Senza stima: ', missing.map(who))] : []),
       h('li.sti-link', {}, h('a', { href: view.url, target: '_blank', rel: 'noopener noreferrer' }, `Fonte: ${view.about}`)));
   });

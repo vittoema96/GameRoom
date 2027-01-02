@@ -1,30 +1,31 @@
 import { h } from '/dom.js';
-import { act, finalScreen, header, me, number, progress, roster, score, screen, toast, view, who } from '/room.js';
+import { act, finalScreen, header, me, number, parts, progress, roster, score, screen, toast, view, who } from '/room.js';
 import { buzz, play } from '/sound.js';
+import { absent, footer, heading, squeeze } from '/tv-parts.js';
 import { cover } from './cover.js';
+import { how, note } from './how.js';
 import { keyboard } from './keyboard.js';
 import { KIND, SPOKEN } from './marks.js';
 import { finale, music } from './music.js';
+import { timer } from './timer.js';
 
 const LETTERS = 5;
 
 /** Le schermate di Cinquina. Le regole stanno in src/games/cinquina. */
 export const cinquina = {
   cover,
+  timer,
   music,
   finale,
   // Chi ha finito non vede più il tempo, ma la musica è la stessa per tutti.
   tense: ['GUESS'],
-  how: [
-    ['pen', 'Trova la parola di 5 lettere, uguale per tutti: hai 6 tentativi'],
-    ['check', 'Casella verde: la lettera è al posto giusto. Tondo giallo: c\'è, ma in un altro posto'],
-    ['timer', 'Più punti se ci arrivi prima e con meno tentativi. Valgono anche le lettere trovate'],
-    ['bulb', 'Niente plurali né verbi coniugati. Gli accenti non contano'],
-  ],
+  how,
+  note,
 
   nickname: many => (many ? 'Vocabolari viventi' : 'Vocabolario vivente'),
 
-  screens: { GUESS: guessScreen, RESULT: resultScreen, FINAL: historyScreen },
+  screens: { GUESS: guessScreen, RESULT: () => resultScreen(), FINAL: historyScreen },
+  tv: { GUESS: tvGuess, RESULT: () => resultScreen(true) },
 
   key: v => [v.phase, v.round].join('/'),
 
@@ -137,13 +138,32 @@ function guessScreen() {
   };
 }
 
+/** Sullo schermo comune: quanti tentativi ha fatto ognuno, senza lettere né colori, che aiuterebbero chi cerca ancora. */
+function tvGuess() {
+  const foot = footer(() => progress('finito'), false);
+  const list = h('ul.cin-tv-race');
+  const el = h('section.cin-tv', {}, heading(title()), h('p.tv-lead', {}, `Una parola di ${LETTERS} lettere, uguale per tutti: avete ${view.tries} tentativi.`), list, foot.el);
+  squeeze(el);
+  return {
+    el,
+    update() {
+      const { used, players, tries: total } = view;
+      list.classList.toggle('many', used.length > 10);
+      list.replaceChildren(...used.map(({ name, tries: n }) => h(`li${players.find(p => p.name === name)?.done ? '.done' : ''}`, {}, who(name),
+        h('div', { role: 'img', 'aria-label': tries(n) }, Array.from({ length: total }, (_, k) => h(`i${k < n ? '.on' : ''}`))))));
+      foot.update();
+    },
+  };
+}
+
 // ------------------------------------------------------------------ risultato
 
 /** Ogni quanto si scopre una lettera: l'ultima arriva prima di REVEAL_MS. */
 const LETTER_MS = 450;
 const LEAD_MS = 600;
 
-function resultScreen() {
+/** Uguale sui telefoni e, con tv, sullo schermo comune. */
+function resultScreen(tv = false) {
   const { word, results, missing } = view;
   const past = view.totalMs - view.remainingMs;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -152,24 +172,27 @@ function resultScreen() {
   const own = results.find(r => r.mine);
   const sum = r => r.found + r.tries + r.speed;
   const note = h('div.cin-note', { 'aria-live': 'polite' }, h('p', {}, 'La parola era…'));
-  // Le tre voci hanno un nome: numeri nudi non direbbero da dove vengono i punti.
-  const detail = r => [['lettere', r.found], ['tentativi', r.tries], ['velocità', r.speed]].filter(([, n]) => n).map(([name, n]) => h('span', {}, `${name} ${number(n)}`));
+  const most = Math.max(...results.map(sum));
   const list = h('ol.cin-list', { hidden: true }, results.map(r => h(`li${r.mine ? '.cin-own' : ''}`, {}, mini(r.rows),
-    h('div', {}, who(r.name), h('p', {}, r.solved ? `${tries(r.rows.length)} in ${clockTime(r.ms)}` : 'Non trovata'), h('small', {}, detail(r))),
-    h('b', {}, `+${number(sum(r))}`))),
-  missing.length ? h('li.cin-missing', {}, 'Senza tentativi: ', missing.map(who)) : null);
+    h('div', {}, who(r.name), h('p', {}, r.solved ? `${tries(r.rows.length)} in ${clockTime(r.ms)}` : 'Non trovata')),
+    h('b', {}, `+${number(sum(r))}`), parts([['lettere', r.found], ['tentativi', r.tries], ['velocità', r.speed]], most))),
+  missing.length && !tv ? h('li.cin-missing', {}, 'Senza tentativi: ', missing.map(who)) : null);
   const show = k => { cells[k].textContent = word[k].toUpperCase(); cells[k].className = 'cin-right'; };
   const finish = () => {
-    note.replaceChildren(score(own ? sum(own) : 0, { none: own ? 'Niente punti' : 'Non hai provato' }));
+    note.replaceChildren(tv ? absent('Senza tentativi: ', missing) ?? '' : score(own ? sum(own) : 0, { none: own ? 'Niente punti' : 'Non hai provato' }));
     list.hidden = false;
+    if (tv) squeeze(el, '.cin-list');
   };
+  const foot = tv ? footer(undefined, false) : null;
+  const el = h(`section.${tv ? 'cin-tv' : 'cin-result'}`, {}, tv ? heading(title()) : header(title(), false), answer, note, list, foot?.el);
   // Chi rientra a metà trova già scoperto quello che si è perso.
   const timers = [...cells.map((_, k) => [LEAD_MS + k * LETTER_MS, () => show(k), 'pop']), [LEAD_MS + LETTERS * LETTER_MS, finish, own?.solved ? 'right' : 'hit']].map(([at, run, sound]) => {
     if (still || at <= past) { run(); return 0; }
     return setTimeout(() => { run(); play(sound); }, at - past);
   });
   return {
-    el: h('section.cin-result', {}, header(title(), false), answer, note, list),
+    el,
+    update: foot?.update,
     close: () => timers.forEach(clearTimeout),
   };
 }

@@ -640,10 +640,13 @@ test('il gioco si può chiudere in qualunque momento, anche in finale', () => {
   assert.equal(view().champion, null);
 });
 
-test('a fine round si vedono i propri punti e il posto', () => {
+test('a fine round si vedono solo i propri punti, del round', () => {
   begin(4, 'RESULT');
   while (room.game.phase !== 'BREAK') room.debugSkip();
   const views = people.map(p => view(p));
-  for (const v of views) assert.equal(v.gain, v.ranking.find(r => r.id === v.me).points);
+  for (const v of views) {
+    assert.equal(v.gain, room.game.standings().find(r => r.id === v.me).points);
+    assert.ok(!('ranking' in v));
+  }
   assert.ok(views.some(v => v.gain > 0));
 });

@@ -1,20 +1,21 @@
 import { GameError } from '../../errors.js';
 import { Game } from '../../game.js';
 import { integer, string, tidy } from '../../input.js';
-import { tens } from '../../points.js';
+import { rounded } from '../../points.js';
 import { shuffle } from '../../random.js';
 import { setting } from '../../settings.js';
 import { isSecret } from './match.js';
 
 export const MAX_GUESS = 40;
-/** I punti qui sotto valgono con queste parole a partita: con più parole ognuna vale meno, così il totale resta simile. */
-const USUAL_ROUNDS = 2;
-/** A ogni innocente se vincono loro, e a chi vota un impostore, diviso per quanti sono: con più impostori si vota più volte. */
-export const INNOCENT_POINTS = 1000;
-export const VOTE_POINTS = 400;
+/**
+ * I punti qui sotto valgono con una parola a partita: con più parole ognuna vale meno, così il totale resta simile.
+ * A ogni innocente se vincono loro, e a chi vota un impostore, diviso per quanti sono: con più impostori si vota più volte.
+ */
+export const INNOCENT_POINTS = 2000;
+export const VOTE_POINTS = 1000;
 /** A ogni impostore se vincono loro, e a chi una volta scoperto indovina la parola. */
-export const IMPOSTOR_POINTS = 1500;
-export const GUESS_POINTS = 600;
+export const IMPOSTOR_POINTS = 3000;
+export const GUESS_POINTS = 1000;
 
 /** Quando si può toccare «Avanti»: nel verdetto dopo aver visto chi era (vedi SUSPENSE_MS nelle pagine), nel risultato quasi subito. */
 export const VERDICT_MS = 4500;
@@ -74,6 +75,8 @@ export class ImpostorGame extends Game {
 
   static usual(n) { return { IMPOSTORS: impostorsFor(n), MISTAKES: mistakesFor(n) }; }
 
+  static worth({ ROUNDS }) { return { win: rounded(INNOCENT_POINTS / ROUNDS) }; }
+
   static QUICK = { TURN_SECONDS: 7, VOTE_SECONDS: 15, GUESS_SECONDS: 8 };
 
   /**
@@ -108,6 +111,8 @@ export class ImpostorGame extends Game {
     this.turnNo = 0;
     /** Quanti voti ci sono già stati per questa parola. */
     this.ballots = 0;
+    /** Quanti giri si fanno prima del prossimo voto. */
+    this.laps = 1;
     /** Chi si può votare, e se è uno spareggio. */
     this.candidates = [];
     this.runoff = false;
@@ -122,6 +127,8 @@ export class ImpostorGame extends Game {
     this.points = {};
     /** Punti fatti da ognuno con questa parola. */
     this.gains = {};
+    /** Per che cosa, per id: { win, vote, guess }, coi punti di ognuno, e hits, quanti voti giusti. */
+    this.why = {};
   }
 
   get secret() { return this.constructor.WORDS[this.asked]; }
@@ -234,13 +241,14 @@ export class ImpostorGame extends Game {
     // Gli impostori sono sempre meno degli innocenti, altrimenti avrebbero già vinto.
     const count = Math.max(1, Math.min(this.settings.IMPOSTORS, Math.floor((n - 1) / 2)));
     this.impostors = shuffle([...this.order], this.rnd).slice(0, count);
-    Object.assign(this, { turn: null, queue: [], ballots: 0, candidates: [], runoff: false, votes: {}, verdict: null, guesses: {}, winner: null, gains: {} });
+    Object.assign(this, { turn: null, queue: [], ballots: 0, candidates: [], runoff: false, votes: {}, verdict: null, guesses: {}, winner: null, gains: {}, why: {} });
     this.clearBoard();
     this.enter('ROLE', ROLE_SECONDS * 1000);
   }
 
   #laps(count) {
     const ids = this.alive();
+    this.laps = count;
     this.queue = Array.from({ length: count }, () => ids).flat();
     this.#nextTurn();
   }
@@ -275,7 +283,7 @@ export class ImpostorGame extends Game {
       .sort((a, b) => b.voters.length - a.voters.length);
     if (!this.runoff) {
       for (const { id, voters } of tally) {
-        if (this.isImpostor(id)) for (const v of voters) if (!this.isImpostor(v)) this.#gain(v, VOTE_POINTS / this.impostors.length);
+        if (this.isImpostor(id)) for (const v of voters) if (!this.isImpostor(v)) this.#gain(v, VOTE_POINTS / this.impostors.length, 'vote');
       }
     }
     const top = tally.filter(t => t.voters.length === tally[0]?.voters.length).map(t => t.id);
@@ -304,8 +312,8 @@ export class ImpostorGame extends Game {
     else if (hidden >= ids.length - hidden || mistakes >= this.settings.MISTAKES) this.winner = 'impostors';
     else return false;
     for (const id of this.order) {
-      if (this.isImpostor(id) === (this.winner === 'impostors')) this.#gain(id, this.isImpostor(id) ? IMPOSTOR_POINTS : INNOCENT_POINTS);
-      if (this.guessed(id)) this.#gain(id, GUESS_POINTS);
+      if (this.isImpostor(id) === (this.winner === 'impostors')) this.#gain(id, this.isImpostor(id) ? IMPOSTOR_POINTS : INNOCENT_POINTS, 'win');
+      if (this.guessed(id)) this.#gain(id, GUESS_POINTS, 'guess');
     }
     this.closeBoard();
     this.enter('RESULT', this.constructor.RESULT_SECONDS * 1000, RESULT_MS);
@@ -315,11 +323,14 @@ export class ImpostorGame extends Game {
   guessed(id) { return !!this.guesses[id] && isSecret(this.guesses[id], this.secret.word); }
 
   /** Quanto valgono dei punti con le parole di questa partita. */
-  worth(points) { return tens((points * USUAL_ROUNDS) / this.settings.ROUNDS); }
+  worth(points) { return rounded(points / this.settings.ROUNDS); }
 
-  #gain(id, base) {
+  #gain(id, base, reason) {
     const points = this.worth(base);
     this.gains[id] = (this.gains[id] ?? 0) + points;
+    const why = this.why[id] ??= {};
+    why[reason] = (why[reason] ?? 0) + points;
+    if (reason === 'vote') why.hits = (why.hits ?? 0) + 1;
     this.points[id] += points;
   }
 
@@ -370,8 +381,32 @@ export class ImpostorGame extends Game {
 
   phaseView(me, withDrafts) {
     if (this.phase === 'FINAL') return this.finalView();
-    const names = ids => ids.map(id => this.nameOf(id));
     const impostor = this.isImpostor(me.id);
+    const v = Object.assign(this.screenPhase(), {
+      // Chi ha un indizio al posto della parola sa di essere un impostore. Degli altri non sa niente.
+      role: { impostor, text: impostor ? this.secret.hint : this.secret.word },
+      watching: !this.alive().includes(me.id),
+    });
+    if (this.phase === 'TURN') {
+      const mine = this.turn === me.id;
+      // Chi è di turno ha già il suo lavoro sul telefono.
+      if (mine) delete v.live;
+      return Object.assign(v, { mine, ...this.turnView(mine, mine && withDrafts) });
+    }
+    if (this.phase === 'VOTE') v.myVote = this.votes[me.id] ?? null;
+    if (this.phase === 'VERDICT' || this.phase === 'GUESS') v.itsMe = this.verdict.id === me.id;
+    if (this.phase === 'GUESS') {
+      Object.assign(v, { maxLength: MAX_GUESS, guessPoints: this.worth(GUESS_POINTS) });
+      if (withDrafts && v.itsMe) v.draft = this.guesses[me.id] ?? '';
+    }
+    if (this.phase === 'RESULT') Object.assign(v, { won: this.order.includes(me.id) && impostor === (this.winner === 'impostors'), gain: this.gains[me.id] ?? 0, why: this.why[me.id] ?? {} });
+    return v;
+  }
+
+  /** Quello che sanno tutti: mai i ruoli né la parola prima del risultato, né cosa tenta chi è stato scoperto. */
+  screenPhase() {
+    if (this.over) return {};
+    const names = ids => ids.map(id => this.nameOf(id));
     const v = {
       round: this.round,
       rounds: this.settings.ROUNDS,
@@ -379,44 +414,34 @@ export class ImpostorGame extends Game {
       impostors: this.impostors.length,
       hidden: this.impostors.filter(id => !this.out.includes(id)).length,
       mistakesLeft: this.mistakesLeft(),
-      // Chi ha un indizio al posto della parola sa di essere un impostore. Degli altri non sa niente.
-      role: { impostor, text: impostor ? this.secret.hint : this.secret.word },
       out: this.out.map(id => ({ name: this.nameOf(id), impostor: this.isImpostor(id) })),
-      watching: !this.alive().includes(me.id),
       ...this.boardView(),
     };
     if (this.phase === 'TURN') {
-      const mine = this.turn === me.id;
-      return Object.assign(v, {
-        turn: this.turnNo, turnOf: this.nameOf(this.turn), mine, next: names(this.queue.slice(0, 3)), waiting: this.queue.length, ...this.turnView(mine, mine && withDrafts),
-      });
+      Object.assign(v, { turn: this.turnNo, turnOf: this.nameOf(this.turn), ...this.#lap(), ...this.turnView(false) });
     }
-    if (this.phase === 'VOTE') {
-      return Object.assign(v, {
-        ballot: this.ballots, runoff: this.runoff, candidates: this.candidates.map(id => ({ id, name: this.nameOf(id) })), myVote: this.votes[me.id] ?? null,
-      });
-    }
+    if (this.phase === 'VOTE') Object.assign(v, { ballot: this.ballots, runoff: this.runoff, candidates: this.candidates.map(id => ({ id, name: this.nameOf(id) })) });
     if (this.phase === 'VERDICT' || this.phase === 'GUESS') {
       const { id, impostor: caught, coin, tally } = this.verdict;
-      Object.assign(v, {
-        ballot: this.ballots, name: this.nameOf(id), itsMe: id === me.id, caught, coin, tally: tally.map(t => ({ name: this.nameOf(t.id), voters: names(t.voters) })),
-      });
-      if (this.phase === 'GUESS') {
-        Object.assign(v, { maxLength: MAX_GUESS, guessPoints: this.worth(GUESS_POINTS) });
-        if (withDrafts && v.itsMe) v.draft = this.guesses[id] ?? '';
-      }
-      return v;
+      Object.assign(v, { ballot: this.ballots, name: this.nameOf(id), caught, coin, tally: tally.map(t => ({ name: this.nameOf(t.id), voters: names(t.voters) })) });
     }
     if (this.phase === 'RESULT') {
       Object.assign(v, {
-        winner: this.winner, word: this.secret.word, hint: this.secret.hint, culprits: names(this.impostors), won: this.order.includes(me.id) && impostor === (this.winner === 'impostors'),
+        winner: this.winner, word: this.secret.word, hint: this.secret.hint, culprits: names(this.impostors),
         guesses: this.impostors.filter(id => this.guesses[id]).map(id => ({ name: this.nameOf(id), text: this.guesses[id], right: this.guessed(id) })),
         guessPoints: this.worth(GUESS_POINTS),
-        gain: this.gains[me.id] ?? 0,
-        ranking: this.ranking(),
       });
     }
     return v;
+  }
+
+  /** Il giro in corso: lap di laps, again se si è già votato, line chi ne fa parte, in ordine, e at a che punto si è. */
+  #lap() {
+    const ids = this.alive();
+    return {
+      lap: this.laps - this.queue.filter(id => id === this.turn).length, laps: this.laps, again: this.ballots > 0,
+      line: ids.map(id => this.nameOf(id)), at: ids.indexOf(this.turn),
+    };
   }
 
   /** Il codice della parola la farebbe riconoscere: agli impostori arriva solo quando si scopre. */

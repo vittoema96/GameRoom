@@ -6,6 +6,17 @@ import { GAMES } from '../src/games/index.js';
 import { MAX_PLAYERS, MAX_SCREENS, Room } from '../src/room.js';
 import { seeded } from './seeded.js';
 
+test('Il menu di un gioco sa se è il Gran Finale', () => {
+  for (const [id, G] of Object.entries(GAMES)) {
+    const { room, look } = stage();
+    for (const name of ['Ada', 'Leo', 'Vi', 'Zoe']) room.join(name);
+    if (G.INFO.closing) continue;
+    room.choose(room.players[0], [id]);
+    room.start(room.players[0]);
+    assert.equal(look().intro.closing, false, id);
+  }
+});
+
 function stage(seed = 1) {
   const room = new Room('TEST', () => 1_000_000, seeded(seed));
   const screen = room.watch();
@@ -126,7 +137,7 @@ test('Bugiardo: prima della rivelazione lo schermo ha la frase e le risposte, ma
     if (['WRITE', 'VOTE'].includes(v.phase)) assert.equal(v.about, game.fact.spoiler ? null : game.fact.about);
     if (v.phase === 'REVEAL') {
       const shown = new Set(game.reveals.slice(0, game.step + 1).flat());
-      v.board.forEach((row, k) => assert.equal('truth' in row, shown.has(k) || !!v.ranking));
+      v.board.forEach((row, k) => assert.equal('truth' in row, shown.has(k) || v.last));
     }
     seen.add(v.phase);
     const { version } = room;
@@ -191,4 +202,104 @@ test('Carte Cattive, Stime e Più o Meno: lo schermo non sa prima degli altri di
     if (v.phase === 'PICK') assert.deepEqual(has(v, 'answer', 'pick', 'draft', 'url'), []);
     if (v.phase === 'GUESS') assert.deepEqual(has(v, 'answer', 'myBet', 'bets', 'url'), []);
   }).includes('GUESS'));
+});
+
+/** Una partita intera: check(vista, gioco) a ogni passo, prima e dopo che i giocatori hanno fatto la loro mossa. Restituisce le fasi viste. */
+function follow(id, check, seed = 13) {
+  const { room, look } = stage(seed);
+  const ada = room.join('Ada');
+  room.addBots(ada, 5);
+  const closing = GAMES[id].INFO.closing;
+  room.choose(ada, [closing ? 'stime' : id]);
+  if (closing) room.setClosing(ada, [id]);
+  room.start(ada);
+  const seen = new Set();
+  // Dopo un Gran Finale c'è subito la classifica totale.
+  for (let steps = 0; room.game && (room.playing !== id || !room.game.over); steps++) {
+    assert.ok(steps < 900);
+    const { game, version } = room;
+    if (room.playing === id) { const v = look(); seen.add(v.phase); check(v, game); }
+    if (game.over) { room.debugSkip(); continue; }
+    game.debugAutofill();
+    if (room.playing === id && room.game === game && !game.over) check(look(), game);
+    if (room.version === version) room.debugSkip();
+  }
+  return seen;
+}
+const without = (v, ...keys) => assert.deepEqual(keys.filter(key => key in v), [], v.phase);
+
+test('Impostore e Falso d\'Autore: lo schermo non sa chi sono gli impostori, chi ha votato chi, né cosa tenta chi è stato scoperto', () => {
+  for (const id of ['impostore', 'falso']) {
+    const check = (v, game) => {
+      without(v, 'role', 'mine', 'myVote', 'draft', 'watching', 'won', 'gain');
+      if (v.phase === 'RESULT' || v.phase === 'INTRO' || game.over) return;
+      without(v, 'culprits', 'word', 'hint', 'guesses', 'winner');
+      // Di chi è uscito si sa già che cos'era.
+      assert.deepEqual(v.out.map(o => o.name), game.out.map(p => game.nameOf(p)));
+      if (v.phase === 'VOTE' || v.phase === 'TURN' || v.phase === 'ROLE') without(v, 'tally', 'caught', 'name');
+      if (v.phase === 'VOTE') assert.ok(v.candidates.every(c => Object.keys(c).join() === 'id,name'));
+    };
+    // Non in tutte le partite si scopre un impostore.
+    const seen = new Set([13, 14, 15, 16].flatMap(seed => [...follow(id, check, seed)]));
+    assert.ok(['ROLE', 'TURN', 'VOTE', 'VERDICT', 'GUESS', 'RESULT'].every(p => seen.has(p)), id);
+  }
+});
+
+test('Sfumature, Cinquina, Sperduti, Una Stella e Al Secondo: lo schermo non ha la risposta né le mosse prima del risultato', () => {
+  assert.ok(follow('sfumature', v => {
+    without(v, 'mine', 'myPins', 'draft');
+    if (v.phase === 'WRITE') without(v, 'options', 'word', 'author');
+    if (v.phase !== 'RESULT') without(v, 'cell', 'others', 'results');
+  }).has('HINT'));
+  assert.ok(follow('cinquina', (v, game) => {
+    if (v.phase !== 'GUESS') return;
+    without(v, 'word', 'rows', 'solved', 'others', 'results');
+    assert.ok(v.used.every(u => Object.keys(u).join() === 'name,tries'));
+    assert.ok(!JSON.stringify(v).includes(game.word));
+  }).has('GUESS'));
+  assert.ok(follow('sperduti', v => {
+    if (v.phase !== 'GUESS') return;
+    without(v, 'results', 'missing', 'draft');
+    assert.deepEqual(Object.keys(v.spot), ['pano', 'lat', 'lng', 'see']);
+  }).has('GUESS'));
+  assert.ok(follow('stella', v => { if (v.phase === 'GUESS') without(v, 'right', 'voters', 'order', 'about', 'url', 'myVote'); }).has('GUESS'));
+  assert.ok(follow('secondo', v => {
+    if (v.phase !== 'PLAY') return;
+    without(v, 'stopped', 'results', 'missing', 'leadMs', 'visibleMs', 'remainingMs', 'totalMs');
+    assert.ok(v.players.every(p => !p.done));
+  }).has('PLAY'));
+});
+
+test('Gran Finali: lo schermo non svela mai la classifica della serata, e alla fine c\'è com\'è andata a tutti', () => {
+  for (const id of ['ruota', 'lastre', 'lumache', 'tasca']) {
+    const last = {};
+    follow(id, v => {
+      if (v.phase !== 'TOTAL') without(v, 'totals', 'points', 'standings');
+      if (v.phase === 'BET' || v.phase === 'NIGHT') {
+        without(v, 'bet', 'bets', 'snail', 'plan', 'cap', 'results', 'houses');
+      }
+      if (v.phase === 'JUMP') without(v, 'choice');
+      if (v.phase === 'PLACE') without(v, 'turn', 'results');
+      last[v.phase] = v;
+    });
+    const end = last.SPIN ?? last.END ?? last.RACE ?? last.DAWN;
+    assert.ok(Array.isArray(end.results ?? end.houses), id);
+  }
+});
+
+test('I punti di tutti e il posto restano segreti fino alla classifica del gioco', () => {
+  for (const [id, G] of Object.entries(GAMES)) {
+    if (G.INFO.closing) continue;
+    const { room, look } = stage();
+    const people = ['Ada', 'Leo', 'Vi', 'Zoe'].map(name => room.join(name));
+    room.choose(people[0], [id]);
+    room.start(people[0]);
+    for (let steps = 0; !room.game.over && steps < 400; steps++) {
+      for (const v of [look(), room.view(people[1], false)]) assert.ok(!('ranking' in v) && !('standings' in v), `${id} ${v.phase}`);
+      const { version } = room;
+      room.game.debugAutofill();
+      if (room.version === version) room.debugSkip();
+    }
+    assert.ok(look().standings, id);
+  }
 });

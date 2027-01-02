@@ -2,7 +2,7 @@ import { apart, CELLS, closeness, COLUMNS } from '../../../public/games/sfumatur
 import { GameError } from '../../errors.js';
 import { Game } from '../../game.js';
 import { integer, tidy } from '../../input.js';
-import { tens } from '../../points.js';
+import { GAME_POINTS, podium, rounded, STEP } from '../../points.js';
 import { shuffle } from '../../random.js';
 import { setting } from '../../settings.js';
 import { BOT_CUES, checkCue, MAX_HINT, MAX_WORD, salvage } from './cues.js';
@@ -10,12 +10,8 @@ import { BOT_CUES, checkCue, MAX_HINT, MAX_WORD, salvage } from './cues.js';
 /** Tra quanti colori sceglie ognuno, e quanto devono essere diversi tra loro. */
 const OPTIONS = 4;
 const SPREAD = 0.7;
-/**
- * Quanto pesano in una partita intera gli indizi dati e le puntine. Insieme superano i 7000 punti degli altri giochi (MAX_POINTS), ma
- * nessuno fa sempre centro: con 7000 in tutto i giocatori finivano troppo vicini, e il gioco contava la metà degli altri.
- */
-const GIVING = 2400;
-const GUESSING = 6800;
+/** Quanto si fa al massimo in una partita intera dando gli indizi. Chi cerca si divide i punti di un gioco tra i colori degli altri. */
+const GIVING = 1000;
 /** Quanto dura la rivelazione, prima del tempo per guardare il risultato. */
 export const COUNT_MS = 4500;
 /** Da quanti giocatori una partita lunga ha più colori ma un indizio solo. */
@@ -49,6 +45,17 @@ export class Sfumature extends Game {
     return { short: { ROUNDS: 1, CUES: 1 }, medium: { ROUNDS: 1, CUES: 2 }, long: { ROUNDS: 2, CUES: n < MANY ? 2 : 1 } };
   }
 
+  /**
+   * A chi cerca, per ogni colore: metà per la vicinanza, divisa tra le puntine, e metà al primo posto con l'ultima. Se a cercare è uno solo non c'è un podio. A
+   * chi dà gli indizi, giving con tutti sulla casella esatta. n sono i giocatori.
+   */
+  static worth({ ROUNDS, CUES }, n) {
+    const rivals = Math.max(1, n - 1);
+    const stake = GAME_POINTS / ROUNDS / rivals;
+    const half = Math.max(2 * STEP, rounded(stake / 2));
+    return { near: rivals > 1 ? half : rounded(stake), podio: rivals > 1 ? half : 0, giving: rounded(GIVING / ROUNDS), cues: CUES };
+  }
+
   static QUICK = { WRITE_SECONDS: 25, PLACE_SECONDS: 10, HINT_SECONDS: 8, AIM_SECONDS: 6, RESULT_SECONDS: 3 };
 
   static estimateMs(s, n) {
@@ -76,7 +83,7 @@ export class Sfumature extends Game {
     this.hintDraft = '';
     /** Le puntine di ognuno su questo colore, [prima, seconda], per id. */
     this.pins = {};
-    /** Punti fatti da ognuno con questo colore: una riga { id, pins, gains } per chi ha puntato, e quelli di chi ha dato l'indizio. */
+    /** Punti fatti da ognuno con questo colore: una riga { id, pins, near, podio } per chi ha puntato, e quelli di chi ha dato l'indizio. */
     this.results = [];
     this.giverGain = 0;
     this.points = {};
@@ -85,8 +92,6 @@ export class Sfumature extends Game {
   }
 
   get #shot() { return this.phase === 'AIM' ? 1 : 0; }
-  /** Quanto vale una puntina sulla casella esatta. */
-  get #stake() { return GUESSING / (this.settings.ROUNDS * Math.max(1, this.size - 1) * this.settings.CUES); }
   get #guessers() { return this.players.filter(p => !p.left && p.id !== this.current.id); }
 
   // ---------------------------------------------------------------- azioni
@@ -232,21 +237,20 @@ export class Sfumature extends Game {
     const { id: giver, cell } = this.current;
     const shots = [...Array(this.settings.CUES).keys()];
     const rows = this.players.filter(p => p.id in this.pins).map(({ id }) => ({ id, pins: shots.map(k => this.pins[id][k]) }));
-    const rivals = Math.max(rows.length, this.#guessers.length) - 1;
-    /** Metà per la vicinanza, al quadrato per premiare chi è vicino davvero, e metà per quanti se ne battono. Se a cercare è uno solo conta la vicinanza. */
-    const gain = (pin, k) => {
-      const near = pin === null ? 0 : closeness(pin, cell) ** 2;
-      if (!near || !rivals) return tens(this.#stake * near);
-      const ahead = rows.filter(row => row.pins[k] !== null && apart(row.pins[k], cell) < apart(pin, cell)).length;
-      return tens((this.#stake * (near + (rivals - ahead) / rivals)) / 2);
-    };
-    this.results = rows.map(row => ({ ...row, gains: row.pins.map(gain) }));
-    for (const { id, gains } of this.results) this.points[id] += gains.reduce((a, b) => a + b, 0);
+    const worth = Sfumature.worth(this.settings, this.size);
+    const close = pin => (pin === null ? 0 : closeness(pin, cell));
+    const average = list => list.reduce((a, b) => a + b, 0) / list.length;
+    const last = shots.length - 1;
+    this.results = rows.map(({ id, pins }) => {
+      // Il podio è per l'ultima puntina, se non è lontanissima.
+      const ahead = rows.filter(row => close(pins[last]) && row.pins[last] !== null && apart(row.pins[last], cell) < apart(pins[last], cell)).length;
+      return { id, pins, near: rounded(worth.near * average(pins.map(close))), podio: close(pins[last]) ? podium(ahead, Math.max(rows.length, this.#guessers.length), worth.podio) : 0 };
+    });
+    for (const { id, near, podio } of this.results) this.points[id] += near + podio;
     // Chi non ha puntato non conta: non è colpa dell'indizio.
-    const near = this.results.map(({ pins }) => pins.reduce((sum, pin) => sum + (pin === null ? 0 : closeness(pin, cell)), 0) / shots.length);
-    this.giverGain = near.length ? tens((GIVING / this.settings.ROUNDS) * (near.reduce((a, b) => a + b, 0) / near.length)) : 0;
+    this.giverGain = rows.length ? rounded(worth.giving * average(rows.map(({ pins }) => average(pins.map(close))))) : 0;
     this.points[giver] += this.giverGain;
-    this.results.sort((a, b) => b.gains.at(-1) - a.gains.at(-1) || b.gains[0] - a.gains[0]);
+    this.results.sort((a, b) => (b.near + b.podio) - (a.near + a.podio));
     this.played.push(this.current);
     this.event(`Casella ${cell}`);
     this.enter('RESULT', COUNT_MS + this.settings.RESULT_SECONDS * 1000, COUNT_MS);
@@ -295,27 +299,39 @@ export class Sfumature extends Game {
 
   phaseView(me, withDrafts) {
     if (this.phase === 'FINAL') return { samples: this.played.map(({ id, cell, word, hint }) => ({ name: this.nameOf(id), cell, word, hint })) };
-    const v = { lap: this.lap, laps: this.settings.ROUNDS, cues: this.settings.CUES };
+    const v = this.screenPhase();
     if (this.phase === 'WRITE') {
       Object.assign(v, { options: this.options[me.id] ?? [], maxLength: MAX_WORD });
       if (withDrafts) v.draft = this.sheets[me.id] ?? null;
       return v;
     }
-    const { id, cell, word, hint } = this.current;
+    const { id, cell } = this.current;
     const mine = id === me.id;
-    Object.assign(v, { turn: this.turn, turns: this.turns, beatNo: this.beatNo, author: this.nameOf(id), mine, word, hint });
+    v.mine = mine;
     if (this.phase === 'RESULT') {
-      const missing = this.#guessers.filter(p => !(p.id in this.pins)).map(p => this.nameOf(p.id));
-      return Object.assign(v, {
-        cell, missing, giverGain: this.giverGain, ranking: this.ranking(),
-        results: this.results.map(({ id: guesser, pins, gains }) => ({ name: this.nameOf(guesser), mine: guesser === me.id, pins, gains })),
-      });
+      v.results.forEach((r, k) => { r.mine = this.results[k].id === me.id; });
+      return v;
     }
     if (!mine) return Object.assign(v, { myPins: this.pins[me.id] ?? [null, null] });
     // Il colore e le puntine degli altri li vede solo chi ha dato l'indizio.
     Object.assign(v, { cell, others: Object.entries(this.pins).map(([guesser, pins]) => ({ name: this.nameOf(guesser), cell: pins[this.#shot] })) });
     if (this.phase === 'HINT') Object.assign(v, { maxLength: MAX_HINT }, withDrafts ? { draft: this.hintDraft } : null);
     return v;
+  }
+
+  /** Il colore e le puntine li sa solo chi ha dato l'indizio, fino al risultato. */
+  screenPhase() {
+    if (this.over) return {};
+    const v = { lap: this.lap, laps: this.settings.ROUNDS, cues: this.settings.CUES };
+    if (this.phase === 'WRITE') return v;
+    const { id, cell, word, hint } = this.current;
+    Object.assign(v, { turn: this.turn, turns: this.turns, beatNo: this.beatNo, author: this.nameOf(id), word, hint });
+    if (this.phase !== 'RESULT') return v;
+    const missing = this.#guessers.filter(p => !(p.id in this.pins)).map(p => this.nameOf(p.id));
+    return Object.assign(v, {
+      cell, missing, giverGain: this.giverGain,
+      results: this.results.map(({ id: guesser, ...r }) => ({ ...r, name: this.nameOf(guesser) })),
+    });
   }
 
   debugView() {

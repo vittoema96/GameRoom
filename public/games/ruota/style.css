@@ -94,3 +94,21 @@
 @media (max-width: 350px) {
   .ruo-bets { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- schermo comune */
+
+.ruo-tv-wheel { display: grid; justify-items: center; gap: calc(12 * var(--u)); font-size: calc(34 * var(--u)); }
+.tv .ruo-tv-wheel .ruo-wheel { width: calc(700 * var(--u)); }
+.ruo-tv-wheel .ruo-outcome { min-height: 0; }
+.tv .ruo-tv-wheel:not(:has(.ruo-outcome)) .ruo-wheel { max-height: calc(620 * var(--u)); }
+.tv .ruo-tv-wheel .ruo-outcome p { display: flex; align-items: center; gap: calc(12 * var(--u)); font-size: calc(34 * var(--u)); }
+.tv .ruo-times.bust { font-size: calc(26 * var(--u)); }
+/* Un nome lungo: sui telefoni bassi sta su una riga, per non rubare il posto alle regole. */
+@media (max-height: 850px) { [data-skin=ruota] .opening .logo { font-size: min(8.6vw, 36px) !important; white-space: nowrap; } }
+
+/* ---------- il tempo che scorre e il pulsante principale, a tema */
+
+[data-skin=ruota] .track > i { height: calc(14 * var(--t)); background: radial-gradient(circle at 50% 50%, #fff3cf 0 calc(2 * var(--t)), #ffc93c calc(2.6 * var(--t)) calc(4 * var(--t)), #0000 calc(4.5 * var(--t))) 0 0 / calc(14 * var(--t)) 100%, var(--night); }
+[data-skin=ruota] .big { border-radius: 30px; }
+[data-skin=ruota] .big::after { inset: 4px; border: 5px dotted #fff; border-radius: 26px; opacity: 1; filter: drop-shadow(0 0 2px #d98500); }
+[data-skin=ruota] .big:is(.unready, :disabled)::after { opacity: .35; filter: none; }

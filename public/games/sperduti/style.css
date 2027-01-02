@@ -16,7 +16,7 @@
 [data-skin=sperduti] .logo { font-size: min(20vw, 86px); line-height: 1.05; color: var(--paper); text-shadow: .05em .06em 0 var(--ink); }
 [data-skin=sperduti] .big { font-size: 23px; color: var(--paper); }
 [data-skin=sperduti] .big:disabled { color: var(--ink); }
-[data-skin=sperduti] .big.unready { color: var(--ink); background: color-mix(in srgb, var(--paper) 55%, var(--mat)); }
+[data-skin=sperduti] .big.unready { color: var(--ink); --face: color-mix(in srgb, var(--paper) 55%, var(--mat)); }
 
 /* ---------- il cartello e la puntina smarrita */
 
@@ -97,18 +97,41 @@
 .spe-look { position: absolute; right: 8px; bottom: 8px; box-shadow: 0 0 0 2px var(--ink); }
 .spe-note { min-height: 36px; }
 .spe-list { list-style: none; padding: 0 0 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
-.spe-row { display: flex; align-items: center; gap: 7px; min-height: 42px; padding: 4px 12px; border: 3px solid transparent; border-radius: 12px; background: var(--paper); animation: spe-pop .3s cubic-bezier(.2, 1.4, .4, 1); }
+.spe-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; min-height: 42px; padding: 4px 12px; border: 3px solid transparent; border-radius: 12px; background: var(--paper); animation: spe-pop .3s cubic-bezier(.2, 1.4, .4, 1); }
 .spe-row.spe-best { background: var(--sun); }
 .spe-row.spe-own { border-color: var(--ink); }
 .spe-row i { flex: none; width: 25px; font: 400 19px/1 var(--display); }
-.spe-row b { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
+.spe-row > b { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
 .spe-row .who { min-width: 0; }
-.spe-row > span:last-child { flex: none; width: 64px; display: grid; justify-items: end; }
-.spe-row strong { font: 400 20px/1.1 var(--display); }
-.spe-row small { font-size: 11px; font-weight: 600; line-height: 1.2; }
-.spe-legend { padding: 0 12px; font-size: 13px; font-weight: 600; text-align: right; }
+.spe-row > span:not(.who) { flex: none; width: 64px; display: grid; justify-items: end; }
+.spe-row strong { font: 400 21px/1.1 var(--display); }
 .spe-missing { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 2px; font-size: 14px; font-weight: 600; }
 .facts .spe-spots { gap: 0; font-weight: 700; }
 @keyframes spe-pop { from { transform: scale(.7); opacity: 0; } }
 @keyframes spe-drop { from { transform: translateY(-160px); opacity: 0; } }
 @keyframes spe-star { from { transform: scale(0) rotate(-90deg); } }
+
+/* ---------- schermo comune */
+
+.spe-tv { min-height: 0; }
+.tv .spe-stage { flex: 1; align-self: stretch; height: 100%; min-height: 0; margin: 0; border: calc(6 * var(--u)) solid var(--ink); border-radius: calc(28 * var(--u)); }
+
+.spe-tv .tv-body { grid-template-rows: minmax(0, 1fr); align-content: stretch; }
+.spe-tv .tv-body:not(.tv-sides) .spe-tv-side { display: none; }
+.spe-tv .tv-body.tv-sides { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.spe-tv .tv-body.tv-sides:has(.many) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Su un riquadro grande la striscia di Google con la via può essere più alta che sui telefoni: se ne taglia di più. */
+.tv .spe-photo iframe { height: calc(100cqh + 130px); margin-top: calc(-50cqh - 130px); }
+.tv .spe-loader { font-size: calc(64 * var(--u)); }
+.tv .spe-where { min-height: calc(64 * var(--u)); font-size: calc(58 * var(--u)); }
+.tv .spe-mark { width: max(26px, calc(56 * var(--u))); }
+.tv .spe-star { width: max(36px, calc(80 * var(--u))); }
+.tv .spe-far { font-size: calc(26 * var(--u)); padding: calc(4 * var(--u)) calc(14 * var(--u)); border-radius: calc(12 * var(--u)); }
+.spe-tv-side { min-width: 0; min-height: 0; display: grid; align-content: center; gap: calc(18 * var(--u)); }
+
+/* ---------- il tempo che scorre e il pulsante principale, a tema */
+
+[data-skin=sperduti] .track > i { height: calc(5 * var(--t)); background: repeating-linear-gradient(90deg, var(--ink) 0 calc(11 * var(--t)), #0000 calc(11 * var(--t)) calc(18 * var(--t))); border-radius: 0; }
+[data-skin=sperduti] .big { padding-inline: 34px; background: none; isolation: isolate; }
+[data-skin=sperduti] .big::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(circle at 16px 50%, var(--mat) 4px, #0000 4.5px), var(--face); clip-path: polygon(6px 0, calc(100% - 26px) 0, 100% 50%, calc(100% - 26px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px); }
+[data-skin=sperduti] .big::after { content: none; }

@@ -3,7 +3,7 @@ import { beforeEach, test } from 'node:test';
 import { known as letters } from '../public/games/cinquina/marks.js';
 import { GameError } from '../src/errors.js';
 import { known } from '../src/games/cinquina/dictionary.js';
-import { compare, found, REVEAL_MS, stakeFor, thrift } from '../src/games/cinquina/game.js';
+import { compare, found, REVEAL_MS, worthOf } from '../src/games/cinquina/game.js';
 import { WORDS } from '../src/games/cinquina/words.js';
 import { Room } from '../src/room.js';
 import { codesOf } from '../src/seen.js';
@@ -83,13 +83,11 @@ test('chi arriva prima e con meno tentativi fa più punti, e quando hanno finito
   assert.equal(phase(), 'GUESS');
   guess(people[2], 'gamba');
   assert.equal(phase(), 'RESULT');
-  const stake = stakeFor(3);
   const [ada, leo, vi] = people.map(result);
-  assert.deepEqual([leo.solved, leo.found, leo.tries, leo.speed], [true, 930, 700, 700]);
-  assert.deepEqual([ada.solved, ada.found, ada.tries, ada.speed], [true, 930, 700, 350]);
-  assert.ok(!vi.solved && vi.found > 0 && vi.found < 930 && !vi.tries && !vi.speed);
-  assert.equal(leo.found + leo.tries + leo.speed, stake);
-  assert.deepEqual([1, 2, 4, 6].map(thrift), [1, 1, 0.6, 0.2]);
+  assert.deepEqual([leo.solved, leo.found, leo.tries, leo.speed], [true, 750, 750, 500]);
+  assert.deepEqual([ada.solved, ada.found, ada.tries, ada.speed], [true, 750, 600, 250]);
+  assert.ok(!vi.solved && vi.found > 0 && vi.found < 750 && !vi.tries && !vi.speed);
+  assert.deepEqual([2, 3, 5].map(worthOf), [{ letter: 200, spare: 200, podio: 1000 }, { letter: 150, spare: 150, podio: 500 }, { letter: 100, spare: 75, podio: 300 }]);
   assert.equal(view(people[0]).word, 'gatto');
   assert.deepEqual(view(people[0]).results.map(r => r.name), ['Leo', 'Ada', 'Vi']);
 });
@@ -129,7 +127,7 @@ test('allo scadere valgono le lettere trovate, e chi non ha provato non prende n
   guess(people[0], 'tenda');
   pass(181_200);
   assert.equal(phase(), 'RESULT');
-  assert.deepEqual([result(people[0]).found, view(people[0]).missing], [190, ['Leo', 'Vi']]);
+  assert.deepEqual([result(people[0]).found, view(people[0]).missing], [150, ['Leo', 'Vi']]);
   pass(REVEAL_MS + 12_200);
   assert.equal(room.game.round, 2);
 });
@@ -139,14 +137,14 @@ test('da soli la velocità si misura sul tempo avanzato', () => {
   pass(90_000);
   guess(people[0], 'gatto');
   assert.equal(phase(), 'RESULT');
-  assert.ok(Math.abs(result(people[0]).speed - 350) <= 10);
+  assert.ok(Math.abs(result(people[0]).speed - 250) <= 25);
 });
 
 test("chiudendo a metà restano i punti di quello che si è trovato, e non c'è una parola mai cominciata", () => {
   guess(people[0], 'gatto');
   room.act(people[0], { type: 'closeGame', from: 0 });
   assert.equal(phase(), 'FINAL');
-  assert.equal(view(people[0]).standings[0].points, stakeFor(3));
+  assert.equal(view(people[0]).standings[0].points, 2000);
   assert.equal(view(people[0]).history.length, 1);
 });
 

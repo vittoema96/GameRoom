@@ -1,7 +1,7 @@
 import { GameError } from '../../errors.js';
 import { Game } from '../../game.js';
 import { integer, tidy } from '../../input.js';
-import { MAX_POINTS, tens } from '../../points.js';
+import { rounded, stakeFor } from '../../points.js';
 import { shuffle } from '../../random.js';
 import { setting } from '../../settings.js';
 import { guessed, same } from './answers.js';
@@ -9,13 +9,10 @@ import { FACTS } from './facts.js';
 
 export const MAX_LENGTH = 30;
 /** Una bugia dà punti al massimo per queste persone ingannate: senza limite, in tanti una sola frase deciderebbe la partita. */
-export const MAX_FOOLED = 2;
-/** Punti di una partita intera trovando sempre la verità, e ingannando ogni volta MAX_FOOLED persone. La verità vale un po' di più. */
-const TRUTH_POOL = 0.6 * MAX_POINTS;
-const LIE_POOL = MAX_POINTS / 2;
+export const MAX_FOOLED = 3;
 
 /** Punti in una partita di rounds frasi: truth a chi sceglie la verità, lie a chi ha scritto una bugia, per ogni persona che ci casca. */
-export const stakesFor = rounds => ({ truth: tens(TRUTH_POOL / rounds), lie: tens(LIE_POOL / MAX_FOOLED / rounds) });
+export const stakesFor = rounds => ({ truth: rounded(stakeFor(rounds) / 2), lie: rounded(stakeFor(rounds) / 4) });
 /** Le risposte tra cui scegliere sono almeno queste: se mancano si aggiungono bugie di riserva, che non danno punti. */
 export const MIN_OPTIONS = 5;
 /** Fino a qui le bugie si svelano una alla volta. Se sono di più, quelle scelte da una persona sola si svelano insieme. */
@@ -49,6 +46,8 @@ export class Bugiardo extends Game {
   static lengths() { return { short: { ROUNDS: 4 }, medium: { ROUNDS: 6 }, long: { ROUNDS: 9 } }; }
 
   static usual(n) { return n >= CROWD ? { VOTE_SECONDS: CROWD_VOTE_SECONDS } : {}; }
+
+  static worth({ ROUNDS }) { return stakesFor(ROUNDS); }
 
   static QUICK = { WRITE_SECONDS: 15, VOTE_SECONDS: 10, TRUTH_SECONDS: 8 };
 
@@ -155,6 +154,7 @@ export class Bugiardo extends Game {
     this.options = [];
     this.votes = {};
     this.gains = {};
+    this.why = {};
     this.reveals = [];
     this.enter('WRITE', this.settings.WRITE_SECONDS * 1000);
   }
@@ -180,14 +180,15 @@ export class Bugiardo extends Game {
   #votersOf(option) { return Object.keys(this.votes).filter(id => this.votes[id] === option); }
 
   #score() {
-    const gain = (id, points) => {
+    const gain = (id, points, reason) => {
+      (this.why[id] ??= {})[reason] = points;
       this.gains[id] = (this.gains[id] ?? 0) + points;
       this.points[id] += points;
     };
     this.options.forEach(({ authors, truth }, k) => {
       const voters = this.#votersOf(k);
-      if (truth) for (const id of voters) gain(id, this.#worth(true));
-      else if (voters.length) for (const id of authors) gain(id, this.#worth(false, voters.length));
+      if (truth) for (const id of voters) gain(id, this.#worth(true), 'truth');
+      else if (voters.length) for (const id of authors) gain(id, this.#worth(false, voters.length), 'lie');
     });
     // Prima le bugie che hanno ingannato meno persone, così si finisce con la migliore e poi con la verità.
     const fooled = [...this.options.keys()].filter(k => !this.options[k].truth && this.#votersOf(k).length);
@@ -276,8 +277,8 @@ export class Bugiardo extends Game {
       const voters = names(this.#votersOf(k));
       return Object.assign(row, { truth: real, voters, authors: names(authors), points: this.#worth(real, voters.length) });
     });
-    const v = { step: this.step, current, board };
-    if (truth) Object.assign(v, { about: this.fact.about, url: this.fact.url, gain: this.gains[me.id] ?? 0, ranking: this.ranking() });
+    const v = { step: this.step, current, board, last: !!truth };
+    if (truth) Object.assign(v, { about: this.fact.about, url: this.fact.url, gain: this.gains[me.id] ?? 0, why: this.why[me.id] ?? {} });
     return v;
   }
 

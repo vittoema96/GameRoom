@@ -2,7 +2,7 @@ import { h } from '/dom.js';
 import { clock, cutShort, endBar, progress, ranking, view } from '/room.js';
 import { basic, footer } from '/tv-parts.js';
 import { shirt } from './shirt.js';
-import { bracket, card, CORNERS, duelTitle, fresh, resultScreen, roundWinners, single, streakTag, winners } from './tko.js';
+import { between, bracket, card, CORNERS, duelTitle, fresh, resultScreen, roundWinners, single, streakTag, winners } from './tko.js';
 
 /** T-KO sullo schermo comune: il ring a tutto schermo e le premiazioni. Chi ha fatto cosa si sa solo col verdetto, come sui telefoni. */
 export const tv = { DRAW: drawScreen, SLOGANS: sloganScreen, LOOK: duelScreen, VOTE: duelScreen, RESULT: resultScreen, BREAK: breakScreen, FINAL: finalScreen };
@@ -41,11 +41,14 @@ function duelScreen() {
 /** A fine round si premia; nelle altre pause si aspetta e basta. */
 function breakScreen() {
   const result = view.results?.at(-1);
-  if (!result) return basic({ title: round() });
+  if (!result) {
+    const [big, text] = between();
+    return basic({ title: round(), big, text: () => text });
+  }
   const foot = footer();
   return {
     el: h(`section.final.tko-prize${fresh()}`, {}, h('p.title', {}, `Round ${result.round}: ${single(result) ? 'la vincitrice' : 'le vincitrici'}`),
-      h('div.tko-halves', {}, winners(result), view.semifinals ? h('div', {}, h('h2', {}, 'E ora le semifinali'), bracket(view.semifinals)) : ranking(view.ranking)), foot.el),
+      h(`div.tko-halves${view.semifinals ? '' : '.alone'}`, {}, winners(result), view.semifinals ? h('div', {}, h('h2', {}, 'E ora le semifinali'), bracket(view.semifinals)) : null), foot.el),
     update: foot.update,
   };
 }

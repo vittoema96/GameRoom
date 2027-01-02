@@ -1,7 +1,7 @@
 import { h } from '/dom.js';
 import { number, progress, view, who } from '/room.js';
 import { play } from '/sound.js';
-import { fit, footer, heading } from '/tv-parts.js';
+import { footer, heading, squeeze } from '/tv-parts.js';
 import { sentence, title, VERDICT_MS, VOTERS_MS } from './bugiardo.js';
 
 /** Bugiardo sullo schermo comune: la frase in grande, poi le risposte, poi chi ha ingannato chi. */
@@ -12,7 +12,7 @@ function writeScreen() {
   card.fill('');
   const foot = footer(progress);
   const el = h('section.bug-tv.bug-tv-write', {}, heading(title()), h('div.bug-tv-stage', {}, card.el, h('p.bug-tv-say', {}, 'Scrivete una bugia credibile')), foot.el);
-  requestAnimationFrame(() => fit(el));
+  squeeze(el);
   return { el, update: foot.update };
 }
 
@@ -24,7 +24,7 @@ function voteScreen() {
   card.fill('');
   const foot = footer(progress);
   const el = h('section.bug-tv', {}, heading(title()), card.el, h(`ul.bug-tv-options${size(view.options.length)}`, {}, view.options.map(text => h('li', {}, text))), foot.el);
-  requestAnimationFrame(() => fit(el, '.bug-tv-options li'));
+  squeeze(el, '.bug-tv-options li');
   return { el, update: foot.update };
 }
 
@@ -68,7 +68,7 @@ function revealScreen() {
     timers.forEach(clearTimeout);
     ({ step } = view);
     const { current, board } = view;
-    const last = !!view.ranking;
+    const last = view.last;
     const past = view.totalMs - view.remainingMs;
     const together = current.length > 1;
     board.forEach((row, k) => { if (row.voters && !current.includes(k) && !last) paint(k, row); });
@@ -80,17 +80,17 @@ function revealScreen() {
     stage.replaceChildren(...panels.map(p => p.el));
     const at = (ms, run) => setTimeout(run, Math.max(0, ms - past));
     timers = [
-      at(VOTERS_MS, () => { panels.forEach(p => p.vote()); fit(el); if (past < VOTERS_MS) play('pop'); }),
+      at(VOTERS_MS, () => { panels.forEach(p => p.vote()); squeeze(el); if (past < VOTERS_MS) play('pop'); }),
       at(VERDICT_MS, () => {
         panels.forEach(p => p.judge());
         if (last) { board.forEach((row, k) => paint(k, row)); card.el.classList.add('true'); note.textContent = ''; } else current.forEach(k => paint(k, board[k]));
-        fit(el);
+        squeeze(el);
         if (past < VERDICT_MS) play(last ? 'right' : 'wrong');
       }),
     ];
     if (last && past < 500) play('roll');
     delete el.dataset.scale;
-    requestAnimationFrame(() => fit(el));
+    squeeze(el);
   };
   return {
     el,

@@ -1,7 +1,7 @@
 import { GameError } from '../../errors.js';
 import { Game } from '../../game.js';
 import { integer, tidy } from '../../input.js';
-import { tens } from '../../points.js';
+import { podium, prizes, stakeFor } from '../../points.js';
 import { shuffle } from '../../random.js';
 import { setting } from '../../settings.js';
 import { CARDS, SENTENCES } from './deck.js';
@@ -16,23 +16,8 @@ export const MAX_SCREENS = 11;
 /** Quanto dura la rivelazione della carta vincente e di chi l'ha giocata, prima del tempo per guardare il resto. */
 export const REVEAL_MS = 5000;
 
-/**
- * Punti di una partita intera alla carta più votata e all'ultima tra quelle votate. Il massimo è sotto i 7000 degli altri giochi
- * (MAX_POINTS) perché qui vince sempre uno solo: con 7000 contava più degli altri.
- */
-const FIRST_POOL = 5600;
-const LAST_POOL = 2400;
-/** Punti di un turno, in una partita di rounds turni: first alla carta più votata, last all'ultima tra quelle votate. */
-export const stakesFor = rounds => ({ first: tens(FIRST_POOL / rounds), last: tens(LAST_POOL / rounds) });
-
-/** Punti per ogni numero di voti, da una lista di voti: a pari voti lo stesso posto, in mezzo distanze uguali, zero senza voti. */
-export function pointsFor(votes, { first, last }) {
-  const places = [...new Set(votes.filter(Boolean))].sort((a, b) => b - a);
-  return votes.map(n => {
-    if (!n) return 0;
-    return places.length === 1 ? first : tens(first - ((first - last) * places.indexOf(n)) / (places.length - 1));
-  });
-}
+/** Punti di un turno, da una lista di voti: il podio delle carte più votate. Senza voti non si prende niente. */
+export const pointsFor = (votes, stake) => votes.map(n => (n ? podium(votes.filter(other => other > n).length, votes.length, stake) : 0));
 
 /** Quante schermate per leggere count carte, e quante carte su ognuna. */
 export function screensFor(count) {
@@ -63,6 +48,9 @@ export class Cattive extends Game {
   static SHOWS = ['SHOW', 'RESULT'];
 
   static lengths() { return { short: { ROUNDS: 3 }, medium: { ROUNDS: 5 }, long: { ROUNDS: 8 } }; }
+
+  /** I premi del podio, a turno. Gioca anche Rando. */
+  static worth({ ROUNDS }, n) { return { podio: prizes(n + 1, stakeFor(ROUNDS)) }; }
 
   static QUICK = { PICK_SECONDS: 15, VOTE_SECONDS: 6, RESULT_SECONDS: 4 };
 
@@ -229,7 +217,7 @@ export class Cattive extends Game {
   #score() {
     const shame = this.#shame;
     const cards = this.table.map((card, k) => ({ ...card, votes: this.#votesFor(k) })).filter(c => c.author !== null);
-    const points = shame ? cards.map(() => 0) : pointsFor(cards.map(c => c.votes), stakesFor(this.settings.ROUNDS));
+    const points = shame ? cards.map(() => 0) : pointsFor(cards.map(c => c.votes), stakeFor(this.settings.ROUNDS));
     cards.forEach(({ author }, k) => {
       this.gains[author] = points[k];
       this.points[author] += points[k];
@@ -292,7 +280,6 @@ export class Cattive extends Game {
         // Dopo l'ultimo turno la mano non serve più.
         hand: this.#last ? null : this.#hand(me.id),
         swapped: this.swaps[me.id] ?? null,
-        ranking: this.ranking(),
       });
     }
     return v;

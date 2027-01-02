@@ -15,8 +15,8 @@ const EMPTY_LOOK_MS = 5000;
 export const gain = (bet, value, before) => (value === null ? -before : winnings(bet, value));
 
 /**
- * O la va o la spacca, il finale della serata. BET: la classifica fatta fin qui, e ognuno punta in segreto o salta. PLACE: si
- * scoprono le puntate e chi gioca mette il segnalino, mentre chi salta guarda. SPIN: un giro solo per tutti.
+ * O la va o la spacca, il finale della serata. BET: ognuno punta in segreto o passa. PLACE: si
+ * scoprono le puntate e chi gioca mette il segnalino, mentre chi passa guarda. SPIN: un giro solo per tutti.
  */
 export class Ruota extends Stakes {
   static INFO = { name: 'O la va o la spacca', tagline: 'Un giro di ruota per ribaltare la serata', minPlayers: 1, closing: true };
@@ -97,9 +97,12 @@ export class Ruota extends Stakes {
 
   // ---------------------------------------------------------------- viste
 
-  phaseView(me) {
-    if (this.phase === 'BET') return this.betView(me);
+  phaseView(me) { return this.phase === 'BET' ? Object.assign(this.screenPhase(), this.betView(me)) : this.screenPhase(); }
+
+  screenPhase() {
+    if (this.over) return {};
     const v = { slices: SLICES, turnSize: TURN, slots: SLOTS };
+    if (this.phase === 'BET') return v;
     if (this.phase === 'PLACE') {
       return Object.assign(v, { bets: this.bettors.map(({ id }) => ({ id, name: this.nameOf(id), bet: this.bets[id], slot: this.slots[id] ?? null })).sort((a, b) => b.bet - a.bet) });
     }

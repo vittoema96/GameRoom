@@ -45,7 +45,7 @@ test('quanto si gioca, in 5, in 7 e in 10', () => {
     assert.deepEqual(rounds('tko', n), [1, 2, 2]);
     assert.deepEqual(rounds('piuomeno', n), n === 5 ? [1, 2, 3] : [1, 1, 2]);
     assert.deepEqual(rounds('bugiardo', n), [4, 6, 9]);
-    assert.deepEqual(rounds('stime', n), [5, 9, 14]);
+    assert.deepEqual(rounds('stime', n), [5, 8, 12]);
     assert.deepEqual(rounds('stella', n), [5, 8, 12]);
     assert.deepEqual(rounds('secondo', n), [3, 5, 8]);
     assert.deepEqual(rounds('cattive', n), [3, 5, 8]);
@@ -75,12 +75,12 @@ test('la durata cambia tutti i giochi insieme, e il gioco parte con quei valori'
 });
 
 test('i numeri cambiati a mano tornano a posto scegliendo una durata, i secondi restano', () => {
-  room.changeSetting(host, 'stime', 'ROUNDS', 12);
+  room.changeSetting(host, 'stime', 'ROUNDS', 11);
   room.changeSetting(host, 'stime', 'GUESS_SECONDS', 60);
   assert.ok(game('stime').resized);
   const { medium } = game('stime').lengths;
   setLength('medium');
-  assert.deepEqual([value('stime', 'ROUNDS'), value('stime', 'GUESS_SECONDS')], [9, 60]);
+  assert.deepEqual([value('stime', 'ROUNDS'), value('stime', 'GUESS_SECONDS')], [8, 60]);
   assert.ok(!game('stime').resized);
   assert.deepEqual(game('stime').estimate, medium);
   room.resetSettings(host, 'stime');
@@ -106,7 +106,7 @@ test('la durata la sceglie solo l\'host, in lobby, e resta nella stanza salvata'
   room.changeSetting(host, 'stime', 'GUESS_SECONDS', 60);
   room = Room.load(JSON.parse(JSON.stringify(room)), new Map(), new Map(), () => 1_000_000, chance);
   host = room.players[0];
-  assert.deepEqual([lobby().length, value('stime', 'ROUNDS'), value('stime', 'GUESS_SECONDS')], ['long', 14, 60]);
+  assert.deepEqual([lobby().length, value('stime', 'ROUNDS'), value('stime', 'GUESS_SECONDS')], ['long', 12, 60]);
   room.choose(host, ['stime']);
   room.start(host);
   refused(host, 'short');

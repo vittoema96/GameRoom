@@ -1,11 +1,10 @@
 import { GameError } from '../../errors.js';
 import { Game } from '../../game.js';
 import { string } from '../../input.js';
+import { STEP } from '../../points.js';
 import { limitFor } from '../../stakes.js';
 
 export const NIGHTS = 2;
-/** Il bottino di una casa, ogni notte: al massimo i punti di chi è in testa divisi per questo. In due notti si perde al massimo un quarto. */
-export const SHARE = 8;
 /** Chi resta a casa. */
 const GUARD = 'guard';
 
@@ -24,8 +23,8 @@ export function steps(count) {
 }
 const revealMs = count => LEAD_MS + (count ? steps(count).at(-1) - LEAD_MS + REST_MS : 0);
 
-/** Quanto tocca a ognuno dividendo points in n: alla decina, così quello che uno perde lo prendono gli altri. */
-const split = (points, n) => Math.floor(points / n / 10) * 10;
+/** Quanto tocca a ognuno dividendo points in n: a passi di STEP, così quello che uno perde lo prendono gli altri. */
+const split = (points, n) => Math.floor(points / n / STEP) * STEP;
 
 /**
  * Mani in Tasca. NIGHT: ognuno sceglie in segreto chi derubare, o resta a casa di guardia. DAWN: si scopre tutto, e i punti passano di
@@ -50,7 +49,10 @@ export class Tasca extends Game {
     this.loot = 0;
     /** La scelta di questa notte, per id: GUARD o l'id di chi si deruba. */
     this.plans = {};
-    /** Le notti passate: { houses, change }. Una casa è { id, guarded, thieves, total }, col bottino o la multa; change è quanto è cambiato ognuno. */
+    /**
+     * Le notti passate: { houses, change }. Una casa è { id, guarded, thieves, total, shares }, col bottino o la multa, e quanto ne tocca a
+     * ogni ladro; change è quanto è cambiato ognuno.
+     */
     this.nights = [];
   }
 
@@ -89,7 +91,8 @@ export class Tasca extends Game {
       this.before[id] = this.earned[id] ?? 0;
       this.points[id] = 0;
     }
-    this.loot = limitFor(Math.max(...Object.values(this.before)), SHARE);
+    // Il bottino di una casa, ogni notte: quanto si può puntare negli altri finali.
+    this.loot = limitFor(Math.max(...Object.values(this.before)));
     this.#night();
   }
 
@@ -117,18 +120,20 @@ export class Tasca extends Game {
       const fine = split(this.loot, h.thieves.length);
       // Chi ha meno della multa paga quello che ha.
       for (const id of h.thieves) { paid[id] = Math.min(fine, had[id]); change[id] -= paid[id]; }
-      h.total = h.thieves.reduce((sum, id) => sum + paid[id], 0);
+      h.shares = h.thieves.map(id => paid[id]);
+      h.total = h.shares.reduce((a, b) => a + b, 0);
       change[h.id] += h.total;
     }
     for (const h of visited.filter(h => !h.guarded)) {
       const each = split(Math.min(this.loot, had[h.id] - (paid[h.id] ?? 0)), h.thieves.length);
+      h.shares = h.thieves.map(() => each);
       h.total = each * h.thieves.length;
       for (const id of h.thieves) change[id] += each;
       change[h.id] -= h.total;
     }
     for (const { id } of this.players) this.points[id] += change[id];
-    // Dal meno ricco: la casa di chi è in testa si scopre per ultima.
-    visited.sort((a, b) => had[a.id] - had[b.id]);
+    // L'ultima è la casa più affollata. Mai per punti: l'ordine svelerebbe la classifica.
+    visited.sort((a, b) => a.thieves.length - b.thieves.length);
     this.nights.push({ houses: visited, change });
     const reveal = revealMs(visited.length);
     this.enter('DAWN', reveal + LOOK_MS, reveal);
@@ -150,18 +155,19 @@ export class Tasca extends Game {
 
   phaseView(me) {
     const v = this.screenPhase();
+    if (!this.over) v.points = this.pointsOf(me.id);
     return this.phase === 'NIGHT' ? Object.assign(v, { plan: this.plans[me.id] ?? null, targets: this.targetsOf(me.id).map(t => t.id) }) : v;
   }
 
-  /** Di notte si vede solo la classifica: i piani restano segreti fino all'alba. */
+  /** I piani restano segreti fino all'alba, e i punti di ognuno fino alla classifica totale. */
   screenPhase() {
     if (this.over) return {};
     const v = { night: this.phase === 'NIGHT' ? this.nights.length + 1 : this.nights.length, nights: NIGHTS, loot: this.loot };
-    const totals = this.players.map(({ id }) => ({ id, name: this.nameOf(id), points: this.pointsOf(id) })).sort((a, b) => b.points - a.points);
-    if (this.phase === 'NIGHT') return Object.assign(v, { totals });
+    const people = this.players.map(({ id }) => ({ id, name: this.nameOf(id) }));
+    if (this.phase === 'NIGHT') return Object.assign(v, { people });
     const { houses, change } = this.nights.at(-1);
     return Object.assign(v, {
-      totals: totals.map(t => ({ ...t, change: change[t.id] })),
+      people: people.map(p => ({ ...p, change: change[p.id] })).sort((a, b) => b.change - a.change),
       houses: houses.map(h => ({ ...h, name: this.nameOf(h.id), thieves: h.thieves.map(id => this.nameOf(id)) })),
       steps: steps(houses.length),
     });

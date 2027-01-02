@@ -2,20 +2,19 @@ import { h } from '/dom.js';
 import { act, confirmBar, draftSaver, finalScreen, header, me, number, progress, roster, score, screen, toast, view, who } from '/room.js';
 import { buzz, play } from '/sound.js';
 import { cover } from './cover.js';
+import { how, note } from './how.js';
 import { finale, music } from './music.js';
+import { timer } from './timer.js';
 import { tv } from './tv.js';
 
 /** Le schermate di Carte Cattive. Le regole stanno in src/games/cattive. */
 export const cattive = {
   cover,
+  timer,
   music,
   finale,
-  how: [
-    ['pen', 'Completa la frase con una delle tue 6 carte. Una volta a partita puoi scriverne una tu'],
-    ['crown', 'Si leggono tutte senza nomi, poi si vota quella che fa più ridere'],
-    ['dice', 'Rando Cardissiano gioca a caso. Se vince da solo, disonore: zero punti per tutti in quel turno'],
-    ['hidden', 'Non per persone sensibili: sesso, morte, religione e politica, senza rispetto per nessuno'],
-  ],
+  how,
+  note,
 
   nickname: many => (many ? 'Fanno morire dal ridere' : 'Fa morire dal ridere'),
 

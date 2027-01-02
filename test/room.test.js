@@ -192,6 +192,7 @@ test('dopo almeno due giochi a punti si vede la classifica totale', () => {
   next(ada, 2);
   assert.equal(view().phase, 'TOTAL');
   assert.deepEqual(view().games, ['Punti', 'Punti']);
+  assert.deepEqual(view().ids, ['a', 'b'], 'per le copertine accanto ai punti');
   assert.deepEqual(view().rows.map(r => [r.name, r.points, r.each]), [['Leo', 4030, [30, 4000]], ['Vi', 3020, [20, 3000]], ['Ada', 2040, [40, 2000]]]);
   assert.deepEqual(view().rows.map(r => r.won), [['b'], [], ['a']], 'chi ha vinto quale gioco');
   assert.equal(view().sinceMs, 0);
@@ -216,7 +217,7 @@ test('ogni gioco si presenta prima di cominciare', () => {
   room.choose(people[0], ['press']);
   room.start(people[0]);
   assert.equal(view().phase, 'INTRO');
-  assert.equal(view().totalMs, 30_000);
+  assert.equal(view().totalMs, 60_000);
   refused(() => room.act(people[0], { type: 'press' }));
   for (const p of people) room.act(p, { type: 'ready', next: 'START', done: true });
   assert.equal(view().phase, 'PRESS');
@@ -224,7 +225,7 @@ test('ogni gioco si presenta prima di cominciare', () => {
   room.lobby(people[0]);
   room.start(people[0]);
   room = Room.load(JSON.parse(JSON.stringify(room)), [], [], () => now, seeded(1), GAMES);
-  pass(30_200, room.players);
+  pass(60_200, room.players);
   assert.equal(view().phase, 'PRESS', 'senza tutti i pronti decide il tempo');
 });
 

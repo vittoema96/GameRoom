@@ -1,26 +1,27 @@
 import { icon, svg } from '/art.js';
 import { h } from '/dom.js';
-import { act, confirmBar, draftSaver, finalScreen, header, me, number, roster, score, screen, tint, view, who } from '/room.js';
+import { act, confirmBar, draftSaver, finalScreen, header, me, number, parts, progress, roster, score, screen, tint, view, who } from '/room.js';
 import { buzz, play } from '/sound.js';
+import { absent, footer, heading, squeeze, table } from '/tv-parts.js';
 import { cover } from './cover.js';
 import { arc, closest, near, REVEAL_MS, revealMs, wrap } from './geo.js';
+import { how } from './how.js';
 import { drawLines, mapBox, WORLD } from './map.js';
 import { finale, music } from './music.js';
+import { timer } from './timer.js';
 
 /** Le schermate di Sperduti. Le regole stanno in src/games/sperduti. */
 export const sperduti = {
   cover,
+  timer,
   music,
   finale,
-  how: [
-    ['phone', 'Vi ritrovate tutti nello stesso posto, chissà dove nel mondo: guardati intorno e cammina'],
-    ['timer', 'Prima che scada il tempo, punta sulla mappa dove credi di essere'],
-    ['crown', 'Più ti avvicini più punti fai, e conta anche battere gli altri'],
-  ],
+  how,
 
   nickname: many => (many ? 'Bussole umane' : 'Bussola umana'),
 
-  screens: { GUESS: guessScreen, RESULT: resultScreen, FINAL: spotsScreen },
+  screens: { GUESS: guessScreen, RESULT: () => resultScreen(), FINAL: spotsScreen },
+  tv: { GUESS: tvGuess, RESULT: () => resultScreen(true) },
 
   key: v => [v.phase, v.round].join('/'),
 
@@ -132,6 +133,17 @@ function guessScreen() {
   };
 }
 
+/** Sullo schermo comune la stessa foto, in grande. Sul computer ci si guarda intorno col mouse. */
+function tvGuess() {
+  const scene = photo(view.spot);
+  const foot = footer(() => progress());
+  return {
+    el: h('section.spe-tv', {}, heading(title()), h('div.spe-stage', {}, h('div.spe-photo', {}, scene.frame, scene.loader)), foot.el),
+    update: foot.update,
+    close: scene.close,
+  };
+}
+
 // ------------------------------------------------------------------ rivelazione
 
 /** Le tappe: cadono le puntine, dalla più lontana, poi si scopre il posto e partono le linee. Se qualcuno è andato vicino, a REVEAL_MS la mappa si stringe lì. Alla fine escono i punti. */
@@ -141,7 +153,8 @@ const LINES_MS = 4600;
 const DRAW_MS = 1000;
 const FLY_MS = 1900;
 
-function resultScreen() {
+/** Uguale sui telefoni e, con tv, sullo schermo comune, dove la mappa è più grande e non si tocca. */
+function resultScreen(tv = false) {
   const { spot, results, missing } = view;
   // Da soli non c'è un ordine: i punti sono solo per la vicinanza.
   const split = results[0]?.order > 0;
@@ -168,7 +181,7 @@ function resultScreen() {
   let zoomed = false;
 
   const fit = (points, options) => map.fitBounds(points.reduce((b, p) => b.extend(p), new maps.LngLatBounds()), {
-    padding: { top: 60, bottom: winners.length ? 62 : 34, left: 34, right: 34 }, maxZoom: 9, ...options,
+    padding: tv ? { top: 110, bottom: 90, left: 80, right: 80 } : { top: 60, bottom: winners.length ? 62 : 34, left: 34, right: 34 }, maxZoom: 9, ...options,
   });
   const mark = (x, y, art, anchor, own = false) => {
     const marker = new maps.Marker({ element: h('div.spe-mark', {}, art), anchor }).setLngLat([x, y]).addTo(map);
@@ -204,7 +217,7 @@ function resultScreen() {
     zoomed = on;
     stage.classList.toggle('spe-close', on);
     look.textContent = on ? 'Vedi tutti' : 'Vedi da vicino';
-    fit(on ? closeUp : everything, { duration, ...(on && { maxZoom: 15, padding: { top: 64, bottom: 64, left: 56, right: 56 } }) });
+    fit(on ? closeUp : everything, { duration, ...(on && { maxZoom: 15, padding: tv ? { top: 130, bottom: 120, left: 120, right: 120 } : { top: 64, bottom: 64, left: 56, right: 56 } }) });
   };
   const look = h('button.small.spe-look', { type: 'button', hidden: true, onclick: () => zoom(!zoomed, 900) });
   const box = mapBox({ ...WORLD, interactive: false }, (ready, library) => {
@@ -215,19 +228,38 @@ function resultScreen() {
     // In secondo piano i fotogrammi non arrivano: si salta alla situazione giusta.
     map.on('idle', () => draw(past(), document.hidden));
     draw(past(), true);
-    look.hidden = !winners.length || past() < endMs;
+    look.hidden = tv || !winners.length || past() < endMs;
   });
 
   const stage = h('div.spe-stage', {}, box.el, look);
+  const side = h('div.spe-tv-side');
+  const body = h('div.tv-body', {}, stage, side);
+  const foot = tv ? footer(undefined, false) : null;
+  const el = tv ? h('section.spe-tv', {}, heading(title()), name, body, foot.el) : h('section.spe-result', {}, header(title(), false), name, stage, note, list);
 
   const reveal = () => { name.textContent = nameOf(spot); name.classList.add('spe-found'); };
   const finish = () => {
     draw(endMs, true);
+    if (tv) {
+      note.replaceChildren(absent('Senza puntina: ', missing) ?? '');
+      side.append(table(results.map(r => ({ name: r.name, place: r.place + 1, text: km(r.km), points: r.order + r.close, more: split ? `vicinanza ${number(r.close)}${r.order ? ` · podio ${number(r.order)}` : ''}` : null }))), note);
+      body.classList.add('tv-sides');
+      squeeze(el, '.tv-body, .spe-tv-side');
+      // La tabella ha stretto la mappa: si inquadra di nuovo.
+      requestAnimationFrame(() => {
+        if (!map || !el.isConnected) return;
+        map.resize();
+        if (winners.length) zoom(true, 600);
+        else fit(everything, { duration: 600 });
+      });
+      return;
+    }
     look.hidden = !winners.length || !map;
     const mine = results.find(r => r.mine);
     note.replaceChildren(score(mine ? mine.order + mine.close : 0, { none: mine ? 'Niente punti' : 'Non hai puntato' }));
-    list.replaceChildren(h('li.spe-legend', { hidden: !split }, 'Punti: posto + vicinanza'), ...results.map(r => h(`li.spe-row${r.place ? '' : '.spe-best'}${r.mine ? '.spe-own' : ''}`, {},
-      h('i', {}, `${r.place + 1}º`), who(r.name), h('b', {}, km(r.km)), h('span', {}, h('strong', {}, `+${number(r.order + r.close)}`), split ? h('small', {}, `${number(r.order)} + ${number(r.close)}`) : null))),
+    const most = Math.max(...results.map(r => r.order + r.close));
+    list.replaceChildren(...results.map(r => h(`li.spe-row${r.place ? '' : '.spe-best'}${r.mine ? '.spe-own' : ''}`, {},
+      h('i', {}, `${r.place + 1}º`), who(r.name), h('b', {}, km(r.km)), h('span', {}, h('strong', {}, `+${number(r.order + r.close)}`)), split ? parts([['vicinanza', r.close], ['podio', r.order]], most) : null)),
     ...(missing.length ? [h('li.spe-missing', {}, 'Senza puntina: ', missing.map(who))] : []));
   };
   const step = () => { draw(past()); frame = requestAnimationFrame(step); };
@@ -245,7 +277,8 @@ function resultScreen() {
     }, left));
   } else finish();
   return {
-    el: h('section.spe-result', {}, header(title(), false), name, stage, note, list),
+    el,
+    update: foot?.update,
     close() { cancelAnimationFrame(frame); timers.forEach(clearTimeout); box.close(); },
   };
 }

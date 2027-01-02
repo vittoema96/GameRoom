@@ -65,3 +65,23 @@
 .fal-gallery figcaption { display: grid; margin-top: 6px; text-align: center; font-size: 14px; }
 .fal-gallery b { font: 400 19px/1.15 var(--display); }
 .fal-gallery b::first-letter { text-transform: uppercase; }
+
+/* ---------- schermo comune */
+
+.fal-tv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: calc(50 * var(--u)); align-items: center; }
+.tv .fal-tv .fal-frame { height: calc(630 * var(--u)); width: calc(630 * var(--u)); padding: calc(16 * var(--u)); border-radius: calc(12 * var(--u)); }
+.tv .fal-tv.fal-small .fal-frame { height: calc(510 * var(--u)); width: calc(510 * var(--u)); }
+.fal-tv ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(14 * var(--u)); padding: 0; list-style: none; }
+.fal-tv li { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--u)) calc(16 * var(--u)); padding: calc(10 * var(--u)) calc(18 * var(--u)); border-radius: calc(18 * var(--u)); }
+.fal-tv li small { font-size: calc(26 * var(--u)); font-weight: 600; }
+.tv .fal-dot { width: calc(30 * var(--u)); height: calc(30 * var(--u)); border-width: calc(3 * var(--u)); }
+.tv .fal-sign { gap: calc(12 * var(--u)); }
+.fal-tv ul.many { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(6 * var(--u)); }
+.fal-tv .many li { padding: calc(6 * var(--u)) calc(10 * var(--u)); }
+.fal-tv .many li small { font-size: calc(20 * var(--u)); }
+
+/* ---------- il tempo che scorre e il pulsante principale, a tema */
+
+[data-skin=falso] .track > i { height: calc(11 * var(--t)); background: repeating-linear-gradient(2deg, var(--red) 0 3px, #cf4a35 3px 4px); }
+[data-skin=falso] .big { border: 7px solid; border-image: linear-gradient(160deg, #f6dc8f, #b8801d 40%, #f2d27c 60%, #94640f) 1; border-radius: 0; box-shadow: 0 3px 0 #7a5210; }
+[data-skin=falso] .big::after { content: none; }

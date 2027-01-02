@@ -1,7 +1,7 @@
 import { GameError } from '../../errors.js';
 import { Game } from '../../game.js';
 import { integer } from '../../input.js';
-import { MAX_POINTS, tens } from '../../points.js';
+import { rounded, STEP } from '../../points.js';
 import { shuffle } from '../../random.js';
 import { setting } from '../../settings.js';
 import { QUESTIONS } from './questions.js';
@@ -9,11 +9,11 @@ import { QUESTIONS } from './questions.js';
 /** Le quattro scommesse: il segno è la direzione, 2 vuol dire «molto». */
 export const BETS = [-2, -1, 1, 2];
 /** Punti di una partita per le percentuali scelte, tutte esatte. */
-export const PICK_POOL = 2200;
+export const PICK_POOL = 2000;
 /** I punti di una percentuale scalano fino a zero a questa distanza. */
 export const PICK_RANGE = 30;
 /** Punti di una partita indovinando sempre «molto»: si dividono tra i turni degli altri, così in tanti non pesano di più. */
-export const BET_POOL = MAX_POINTS - PICK_POOL;
+export const BET_POOL = 4000;
 
 /** Quando la lancetta si è fermata, dall'inizio del risultato: vedi LAND_MS e HEAD_START_MS nelle pagine. */
 export const REVEAL_MS = 7000;
@@ -24,14 +24,14 @@ const FEW = 5;
 
 /** Quanto valgono la percentuale esatta e una scommessa giusta, normale o «molto», con count giocatori e rounds turni a testa. */
 export function stakesFor(count, rounds) {
-  const one = tens(BET_POOL / 2 / (count - 1) / rounds);
-  return { pick: tens(PICK_POOL / rounds), bets: [one, 2 * one] };
+  const one = Math.max(STEP, rounded(BET_POOL / 2 / (count - 1) / rounds));
+  return { pick: rounded(PICK_POOL / rounds), bets: [one, 2 * one] };
 }
 
-/** Punti di chi ha scelto: in proporzione alla distanza, arrotondati alla decina. */
+/** Punti di chi ha scelto: in proporzione alla distanza, arrotondati a STEP. */
 export function pickPoints(pick, answer, stake) {
   const distance = Math.abs(pick - answer);
-  return Math.max(0, tens((stake * (PICK_RANGE - distance)) / PICK_RANGE));
+  return Math.max(0, rounded((stake * (PICK_RANGE - distance)) / PICK_RANGE));
 }
 
 /** «Di più» è giusto anche quando era molto di più. Se la percentuale era esatta sbagliano tutti. */
@@ -70,6 +70,11 @@ export class PiuOMeno extends Game {
   static lengths(n) {
     const few = n <= FEW;
     return { short: { ROUNDS: 1 }, medium: { ROUNDS: few ? 2 : 1 }, long: { ROUNDS: few ? 3 : 2 } };
+  }
+
+  static worth({ ROUNDS, MUCH }, n) {
+    const { pick, bets } = stakesFor(Math.max(2, n), ROUNDS);
+    return { pick, bet: bets[0], much: bets[1], gap: MUCH };
   }
 
   /** Nel risultato ci sono anche i 7 secondi della lancetta (REVEAL_MS). */
@@ -265,7 +270,6 @@ export class PiuOMeno extends Game {
     const { MUCH } = this.settings;
     return {
       answer,
-      ranking: this.ranking(),
       pickPoints: pickPoints(this.pick, answer, this.stakes.pick),
       bets: BETS.map(bet => ({
         bet,

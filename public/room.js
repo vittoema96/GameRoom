@@ -1,4 +1,4 @@
-import { company, icon } from '/art.js';
+import { company, crown, icon } from '/art.js';
 import { h } from '/dom.js';
 import { ask, setMenu } from '/menu.js';
 import { hush, setMusic, unhush } from '/music.js';
@@ -14,7 +14,7 @@ import { clearHit, offerThrows, takeHit } from '/throws.js';
  */
 
 /** Deve coincidere con PROTOCOL in src/room.js: chi ha aperta la pagina vecchia deve ricaricarla. */
-const PROTOCOL = 44;
+const PROTOCOL = 48;
 const DRAFT_MS = 700;
 const RETRY_MS = 1000;
 const UPDATING_MS = 5000;
@@ -232,7 +232,7 @@ function menu(game) {
     text: `Puoi rientrare con il codice ${code} e lo stesso nome${game ? ', finché non parte il gioco successivo' : ''}.${isHost() && view.players.some(p => !p.bot && p.id !== view.me) ? " Il ruolo di host passa a un'altra persona." : ''}`,
     yes: 'Sì, esci', no: 'No, resto qui', run: leave,
   }) };
-  setMenu({ code, name, game, remote: view.speaker, actions: [running && isHost() ? stop : null, out].filter(Boolean) });
+  setMenu({ code, name, game, worth: view.worth, remote: view.speaker, actions: [running && isHost() ? stop : null, out].filter(Boolean) });
 }
 
 /** Il cartello che attraversa lo schermo quando comincia qualcosa: [titolo, testo]. Non copre i comandi: passa da solo. */
@@ -306,10 +306,12 @@ export const hostName = () => view.players.find(p => p.id === view.host)?.name ?
 /**
  * Il timer, che si aggiorna da solo. C'è solo dove chi guarda ha qualcosa da fare in tempo: mai mentre aspetta gli altri o guarda
  * un risultato. Se still() della schermata restituisce un testo, al posto
- * dei secondi si vede quello.
+ * dei secondi si vede quello. timer del gioco è { tip, base }: l'immagine in punta al filo e, se c'è, quella ferma all'inizio. Senza, ci sono le corde di T-KO.
  */
 export function clock() {
-  return h('div.clock', {}, h('b.seconds', { role: 'timer' }), h('div.ropes', { 'aria-hidden': 'true' }, h('i'), h('i'), h('i')));
+  const own = playing?.timer;
+  return h('div.clock', {}, h('b.seconds', { role: 'timer' }), own ? h('div.track', { 'aria-hidden': 'true' }, h('i'), own.base && h('span.base', {}, own.base()), h('span.tip', {}, own.tip()))
+    : h('div.ropes', { 'aria-hidden': 'true' }, h('i'), h('i'), h('i')));
 }
 
 /** Quando i secondi diventano rossi. */
@@ -388,8 +390,8 @@ export function header(title, timed = true) {
   return h('header', {}, h('h1', {}, title), timed ? clock() : null);
 }
 
-/** Barra di conferma: una volta consegnato dice quanti mancano e permette di ripensarci. verb è quello che si è fatto, vedi progress. */
-export function confirmBar(label, onConfirm, onReopen, { verb, extras = [] } = {}) {
+/** Barra di conferma: una volta consegnato dice quanti mancano e permette di ripensarci. verb è quello che si è fatto e involved chi c'entra, vedi progress. */
+export function confirmBar(label, onConfirm, onReopen, { verb, involved, extras = [] } = {}) {
   const button = h('button.big', { type: 'button', onclick: onConfirm }, label);
   const status = h('p');
   const reopen = h('button.small', { type: 'button', onclick: onReopen }, 'Modifica');
@@ -403,7 +405,7 @@ export function confirmBar(label, onConfirm, onReopen, { verb, extras = [] } = {
       button.classList.toggle('unready', !ready);
       waiting.hidden = !actions.hidden;
       reopen.hidden = !!closing;
-      status.textContent = closing ? 'Tempo scaduto!' : progress(verb);
+      status.textContent = closing ? 'Tempo scaduto!' : progress(verb, involved);
     },
   };
 }
@@ -476,18 +478,33 @@ function nextBar() {
 }
 
 /** Un numero come si scrive in Italia: 1.200. */
-export const number = n => n.toLocaleString('it-IT', { useGrouping: 'always' });
+export const number = n => n.toLocaleString('it-IT', { useGrouping: 'always' }).replace('-', '−');
 
-/** A che posto sono dopo una domanda, da view.ranking. A pari punti il posto è lo stesso. */
-export function myPlace() {
-  const { points } = view.ranking.find(r => r.id === view.me);
-  if (view.ranking.length === 1) return `Hai ${number(points)} punti`;
-  return `Sei al ${view.ranking.findIndex(r => r.points === points) + 1}º posto con ${number(points)} punti`;
+/**
+ * Punti appena fatti: sta subito sotto l'esito, uguale in tutti i giochi. Il totale e il posto restano segreti fino alla classifica del gioco.
+ * from sono le voci che li compongono, [nome, punti]: si vedono se sono almeno least, e dove non le mostra già una riga della lista.
+ */
+export function score(gain, { lead = '', none = 'Niente punti', from = [], least = 2 } = {}) {
+  const pieces = from.filter(([, n]) => n);
+  return h('div.score', {}, h(`p.gain${gain ? '' : '.none'}`, {}, gain ? `${lead}+${number(gain)} punti` : none), pieces.length >= least ? parts(from.map(([name, n]) => [name, n ?? 0]), gain) : null);
 }
 
-/** Punti appena fatti e posto in classifica: sta subito sotto l'esito, uguale in tutti i giochi. */
-export function score(gain, { lead = '', none = 'Niente punti' } = {}) {
-  return h('div.score', {}, h(`p.gain${gain ? '' : '.none'}`, {}, gain ? `${lead}+${number(gain)} punti` : none), h('p', {}, myPlace()));
+/**
+ * Da dove vengono i punti di una riga: un filo diviso in pezzi lunghi quanto valgono, col nome e il numero sotto. list è [nome, punti], most
+ * i punti di chi ne ha fatti di più, che riempie tutta la riga.
+ */
+export function parts(list, most) {
+  const pieces = list.map(([name, n], k) => [name, n, k]).filter(([, n]) => n > 0);
+  const total = pieces.reduce((sum, [, n]) => sum + n, 0);
+  if (!total) return null;
+  const line = h('div', {}, pieces.map(([name, n, k]) => {
+    // Ogni voce ha sempre il suo colore, anche quando manca quella prima.
+    const piece = h(`span.part${k + 1}`, {}, name, h('b', {}, `+${number(n)}`));
+    piece.style.flexGrow = n;
+    return piece;
+  }));
+  line.style.width = `${(total / most) * 100}%`;
+  return h('div.parts', {}, line);
 }
 
 /**
@@ -508,7 +525,7 @@ export const cutShort = () => (view.stopped ? h('p.hint', {}, view.stopped === '
 
 /**
  * L'ultima schermata di un gioco: chi ha più punti, la classifica, poi il resto. nickname(tanti) del gioco è il soprannome di chi
- * vince.
+ * vince. Il personaggio della copertina festeggia con la corona.
  */
 export function finalScreen(...more) {
   const { standings } = view;
@@ -518,6 +535,7 @@ export function finalScreen(...more) {
   return {
     el: h('section.final', {}, points ? [
       h('p.title', {}, standings.length === 1 ? 'Partita finita' : winners.length > 1 ? 'Vincono a pari punti' : 'Vince la partita'),
+      h('div.crowned', {}, playing.cover(), crown()),
       h('div.podium', {}, winners.map(w => tint(h('h1', {}, w.name), w.name))),
       h('p.nickname', {}, playing.nickname(winners.length > 1)),
     ] : h('p.title', {}, 'Nessuno ha fatto punti'), cutShort(), ranking(standings), more, end.el),

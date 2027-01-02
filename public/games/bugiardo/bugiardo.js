@@ -2,19 +2,18 @@ import { h } from '/dom.js';
 import { act, confirmBar, draftSaver, finalScreen, header, me, number, progress, roster, score, screen, toast, view, who } from '/room.js';
 import { buzz, play } from '/sound.js';
 import { cover } from './cover.js';
+import { how } from './how.js';
 import { finale, music } from './music.js';
+import { timer } from './timer.js';
 import { tv } from './tv.js';
 
 /** Le schermate di Bugiardo. Le regole stanno in src/games/bugiardo. */
 export const bugiardo = {
   cover,
+  timer,
   music,
   finale,
-  how: [
-    ['pen', 'Completa una frase vera con una bugia'],
-    ['speech', 'Trova la verità tra le bugie degli altri'],
-    ['crown', 'Fai punti se la trovi e se qualcuno ti crede'],
-  ],
+  how,
 
   nickname: many => (many ? 'I più bugiardi' : 'Il più bugiardo'),
 
@@ -40,7 +39,7 @@ export function sentence() {
   const gap = h('span.bug-gap');
   const source = h('small.bug-source', { hidden: !view.about }, view.about ?? '');
   return {
-    el: h('div.bug-card', {}, h('small', {}, view.topic), h('p', {}, before, gap, after), source),
+    el: h('div.bug-card', {}, h('small', {}, view.topic, h('b', {}, 'Edizione straordinaria')), h('p', {}, before, gap, after), source),
     fill(text) {
       gap.textContent = text;
       gap.classList.toggle('empty', !text);
@@ -180,7 +179,7 @@ function revealScreen() {
     card.fill(view.board[truth].text);
     card.el.classList.add('true');
     rows[truth].story.append(h('a', { href: view.url, target: '_blank', rel: 'noopener noreferrer' }, `Fonte: ${view.about}`));
-    note.replaceChildren(score(view.gain));
+    note.replaceChildren(score(view.gain, { from: [['verità', view.why.truth], ['bugia', view.why.lie]] }));
   };
 
   /** Porta in vista la riga illuminata, sotto la frase che resta in alto. */
@@ -193,7 +192,7 @@ function revealScreen() {
     timers.forEach(clearTimeout);
     ({ step } = view);
     const { current, board } = view;
-    const last = !!view.ranking;
+    const last = view.last;
     const past = view.totalMs - view.remainingMs;
     const together = current.length > 1;
     board.forEach((row, k) => { if (!current.includes(k) && row.voters && !last) showVerdict(k); });

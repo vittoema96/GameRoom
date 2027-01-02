@@ -26,7 +26,7 @@ estremi scelti sono troppo vicini ce ne sono di meno. L'host cambia tutto in lob
   suoi colpi, che si ricaricano a intervalli regolari e farebbero da orologio.
 - I tempi si contano al centesimo. Il posto lo decide l'errore in tutto il round, cioè la somma dei secondi sbagliati, in più o in meno;
   un tempo mai fermato conta per intero. A pari errore il posto è lo stesso.
-- Punti per l'ordine: tutti al più vicino, a scalare in parti uguali fino a zero per l'ultimo posto. Punti per la vicinanza: altrettanti,
-  divisi tra i tempi del round: ognuno paga tutto al centesimo esatto, metà sbagliando del 10%, zero dal 20% (`TOO_FAR`). In una partita da 5 round sono 700 e 700.
-  Una partita intera arriva sempre al massimo a circa 7000 punti.
-- Da soli non c'è un ordine: tutti i punti vengono dalla vicinanza.
+- Con 5 round, punti per il podio: 600 al più vicino, 300 al secondo, 150 al terzo. Punti per la vicinanza: fino a 600, divisi tra i
+  tempi del round: ognuno paga tutto al centesimo esatto, metà sbagliando del 10%, zero dal 20% (`TOO_FAR`).
+- L'ultimo non sta mai sul podio: in 3 giocatori prendono punti i primi due (`podium` in `src/points.js`).
+- Da soli non c'è il podio: i punti vengono tutti dalla vicinanza.

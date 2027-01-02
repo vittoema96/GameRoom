@@ -7,7 +7,7 @@ import { hush, musicOn, musicToggle } from '/music.js';
 import { request } from '/net.js';
 import { act, awaited, clock, enter, exit, finalScreen, hostName, toast, view } from '/room.js';
 import { soundsOn, soundToggle, unlocked } from '/sound.js';
-import { basic, fit, footer, people } from '/tv-parts.js';
+import { basic, footer, nightTrack, people, squeeze } from '/tv-parts.js';
 
 /**
  * Lo schermo comune: un PC o una TV che tutti guardano, mentre si gioca dai telefoni. Non è un giocatore e non ha comandi; quello che
@@ -32,6 +32,9 @@ function remember(session) {
     else sessionStorage.removeItem(STORE);
   } catch { /* ricaricando si sceglierà di nuovo la stanza */ }
 }
+
+/** L'invito in un'altra stanza vale più dello schermo che si era prima. */
+export const forgetTv = () => remember(null);
 
 /** Crea una stanza o si aggancia a una che c'è già. */
 export function tvHome({ back, connect }) {
@@ -175,10 +178,9 @@ function lobby() {
 function intro() {
   const game = GAMES[view.game];
   const foot = footer(() => (view.players.some(p => p.done) ? awaited() : 'Siete pronti?'));
-  const el = h('section.opening.tv-intro', {}, h('div.tv-cover', {}, h('div.poster', {}, game.cover(), h('h1.logo', {}, view.intro.name), h('p.tagline', {}, view.intro.tagline)),
-    h('div.tv-how', {}, clock(), howTo(game))), foot.el);
-  // In tanti, o con un nome lungo, non ci starebbe tutto. Si rimisura quando arriva il carattere del gioco, che può essere più largo.
-  const size = () => fit(el, '.tv-cover');
-  requestAnimationFrame(() => { size(); document.fonts.ready.then(size); });
+  const el = h('section.opening.tv-intro', {}, nightTrack(), h('div.tv-cover', {},
+    h('div.tv-head', {}, game.cover(), h('div', {}, h('h1.logo', {}, view.intro.name), h('p.tagline', {}, view.intro.tagline)), clock()), howTo(game, view.worth)), foot.el);
+  // In tanti, o con un nome lungo, non ci starebbe tutto.
+  squeeze(el, '.tv-cover');
   return { el, update: foot.update };
 }

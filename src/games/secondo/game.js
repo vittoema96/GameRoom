@@ -1,7 +1,7 @@
 import { GameError } from '../../errors.js';
 import { Game } from '../../game.js';
 import { integer } from '../../input.js';
-import { MAX_POINTS, tens } from '../../points.js';
+import { nearAndPodium, podium, rounded, STEP } from '../../points.js';
 import { setting } from '../../settings.js';
 
 /** Quanto si leggono i tempi da indovinare, prima che il cronometro parta. */
@@ -15,8 +15,6 @@ export const TOO_FAR = 0.2;
 /** Il telefono parte sempre dopo il server: un tempo più lungo di quello passato qui è inventato. Il margine è per gli orologi. */
 const CLOCK_SLACK_MS = 300;
 
-/** Punti in palio a round per l'ordine, e altrettanti per la vicinanza. */
-export const stakeFor = rounds => tens(MAX_POINTS / 2 / rounds);
 /** Oltre una volta e mezza l'ultimo tempo, in secondi, non si aspetta più nessuno. */
 export const limitMs = last => last * 1500;
 /** I tempi da indovinare vanno di quarto in quarto di secondo, e tra uno e l'altro ce ne sono almeno sei: un secondo e mezzo. */
@@ -26,20 +24,17 @@ const APART = 6;
 export const stopsIn = (round, rounds, most) => Math.min(most, round <= rounds / 2 ? 2 : 3);
 
 /**
- * Punti per la vicinanza: stake si divide tra i tempi del round, e ognuno paga in proporzione a quanto era lungo. Tutti solo al centesimo.
+ * Punti per la vicinanza: stake si divide tra i tempi del round, e ognuno paga in proporzione a quanto era lungo. Arrotondati a 25.
  * goals e times sono in millesimi, nello stesso ordine; i tempi mai fermati mancano in fondo.
  */
 export function closePoints(times, goals, stake) {
   if (times.length === goals.length && goals.every((goal, k) => times[k] === goal)) return stake;
   const each = goals.map((goal, k) => (k < times.length ? Math.max(0, 1 - Math.abs(times[k] - goal) / (goal * TOO_FAR)) : 0));
-  return Math.min(stake - 10, tens((stake * each.reduce((a, b) => a + b, 0)) / goals.length));
+  return Math.min(stake - STEP, rounded((stake * each.reduce((a, b) => a + b, 0)) / goals.length));
 }
 
 /** L'errore di tutto il round, in millesimi. Un tempo mai fermato conta per intero, come se ci si fosse fermati a zero. */
 export const missBy = (times, goals) => goals.reduce((sum, goal, k) => sum + Math.abs((times[k] ?? 0) - goal), 0);
-
-/** Punti per l'ordine: tutti al più vicino, a scalare in parti uguali fino a zero per l'ultimo dei players posti. place parte da 0. Da soli non c'è un ordine. */
-export const orderPoints = (place, players, stake) => (players > 1 ? tens((stake * (players - 1 - place)) / (players - 1)) : 0);
 
 /** Al Secondo. Ogni round: PLAY (il cronometro parte una volta, sparisce, e ognuno preme a ogni tempo richiesto) e RESULT. */
 export class Secondo extends Game {
@@ -59,6 +54,8 @@ export class Secondo extends Game {
   static BLIND = ['PLAY'];
 
   static lengths() { return { short: { ROUNDS: 3 }, medium: { ROUNDS: 5 }, long: { ROUNDS: 8 } }; }
+
+  static worth({ ROUNDS }, n) { return nearAndPodium(ROUNDS, n); }
 
   static QUICK = { RESULT_SECONDS: 3 };
 
@@ -154,14 +151,13 @@ export class Secondo extends Game {
 
   #score() {
     const { goals } = this;
-    const stake = stakeFor(this.settings.ROUNDS);
-    // Chi gioca da solo prende dalla vicinanza tutti i punti del round.
-    const closeStake = this.players.length > 1 ? stake : 2 * stake;
+    const { length } = this.players;
+    const { near, podio } = Secondo.worth(this.settings, length);
     const rows = this.players.filter(({ id }) => id in this.times)
       .map(({ id }) => ({ id, times: this.times[id], miss: missBy(this.times[id], goals) }));
     this.results = rows.map(({ id, times, miss }) => {
       const place = rows.filter(other => other.miss < miss).length;
-      return { id, times, miss, place, order: orderPoints(place, this.players.length, stake), close: closePoints(times, goals, closeStake) };
+      return { id, times, miss, place, order: podium(place, length, podio), close: closePoints(times, goals, near) };
     }).sort((a, b) => a.place - b.place);
     for (const { id, order, close } of this.results) this.points[id] += order + close;
     this.history.push({ goals, best: this.results.filter(r => r.place === 0).map(({ id, miss }) => ({ id, miss })) });
@@ -201,11 +197,20 @@ export class Secondo extends Game {
     if (this.phase === 'FINAL') {
       return { history: this.history.map(({ goals, best }) => ({ goals, best: best.map(({ id, miss }) => ({ name: this.nameOf(id), miss })) })) };
     }
-    const v = { round: this.round, rounds: this.settings.ROUNDS, goals: this.goals };
+    const v = this.screenPhase();
     if (this.phase === 'PLAY') return Object.assign(v, { leadMs: LEAD_MS, visibleMs: VISIBLE_MS, stopped: this.times[me.id] ?? [] });
-    const results = this.results.map(({ id, ...row }) => ({ ...row, name: this.nameOf(id), mine: id === me.id }));
+    v.results.forEach((r, k) => { r.mine = this.results[k].id === me.id; });
+    return v;
+  }
+
+  /** Mentre si conta solo i tempi da indovinare: niente che dica quanto è passato o chi si è già fermato. */
+  screenPhase() {
+    if (this.over) return {};
+    const v = { round: this.round, rounds: this.settings.ROUNDS, goals: this.goals };
+    if (this.phase === 'PLAY') return v;
+    const results = this.results.map(({ id, ...row }) => ({ ...row, name: this.nameOf(id) }));
     const missing = this.players.filter(({ id, left }) => !left && !(id in this.times)).map(({ id }) => this.nameOf(id));
-    return Object.assign(v, { results, missing, ranking: this.ranking() });
+    return Object.assign(v, { results, missing });
   }
 
   debugView() {

@@ -1,7 +1,7 @@
 import { GameError } from '../../errors.js';
 import { integer } from '../../input.js';
 import { Stakes, winnings } from '../../stakes.js';
-import { LAST_MS, race, SNAILS } from './race.js';
+import { BACK, LAST_MS, race, SNAILS } from './race.js';
 
 /** Prima del via si vede chi ha puntato su chi. Lo stesso valore sta in public/games/lumache/track.js. */
 export const LEAD_MS = 5000;
@@ -19,8 +19,6 @@ export class Lumache extends Stakes {
   static TOGETHER = ['BET'];
   static SHOWS = ['RACE'];
   static BET_MS = 45_000;
-  /** La brocca paga otto volte: si rischia la metà che alla ruota. */
-  static SHARE = 8;
 
   static estimateMs(s, n, quick) { return quick ? 12_000 + REVEAL_MS + 4000 : this.BET_MS + REVEAL_MS + LOOK_MS; }
 
@@ -60,7 +58,7 @@ export class Lumache extends Stakes {
 
   #times(id) {
     const place = this.race.order.indexOf(this.snails[id]);
-    return place === 0 ? SNAILS[this.snails[id]].pays : place === 1 ? 1 : 0;
+    return place === 0 ? SNAILS[this.snails[id]].pays : BACK[place - 1] ?? 0;
   }
 
   autofill(p) {

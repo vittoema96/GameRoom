@@ -3,7 +3,7 @@ import { beforeEach, test } from 'node:test';
 import { GameError } from '../src/errors.js';
 import { place, reveal } from '../public/games/stime/reveal.js';
 import { HOLDS, LAND_MS } from '../public/needle.js';
-import { closePoints, COUNT_MS, MAX_GUESS, orderPoints, stakeFor } from '../src/games/stime/game.js';
+import { closePoints, COUNT_MS, MAX_GUESS } from '../src/games/stime/game.js';
 import { QUESTIONS } from '../src/games/stime/questions.js';
 import { Room } from '../src/room.js';
 import { seeded } from './seeded.js';
@@ -41,54 +41,47 @@ function pass(ms, online = people) {
 }
 
 test('i punti per la distanza calano con la differenza, uguali per eccesso e per difetto', () => {
-  assert.deepEqual([100, 150, 50, 200, 25, 5000, 0].map(g => closePoints(g, 100, 500)), [500, 250, 250, 0, 130, 0, 0]);
-  assert.equal(closePoints(1_000_001, 1_000_000, 500), 490, 'solo quella esatta arriva a 500');
+  assert.deepEqual([100, 125, 75, 150, 40, 5000, 0].map(g => closePoints(g, 100, 500)), [500, 250, 250, 0, 0, 0, 0]);
+  assert.equal(closePoints(1_000_001, 1_000_000, 500), 475, 'solo quella esatta arriva a 500');
   assert.ok(closePoints(110, 100, 500) > closePoints(130, 100, 500));
 });
 
-test('i punti per l\'ordine vanno da 500 a zero in parti uguali', () => {
-  assert.deepEqual([0, 1, 2, 3, 4].map(k => orderPoints(k, 5, 500)), [500, 380, 250, 130, 0]);
-  assert.equal(orderPoints(19, 20, 500), 0);
-});
-
-test('con più domande ognuna vale meno, e il massimo della partita non cambia', () => {
-  assert.equal(stakeFor(7), 500);
-  for (const rounds of [3, 7, 15]) assert.ok(Math.abs(2 * stakeFor(rounds) * rounds - 7000) <= 100, String(rounds));
+test('con più domande ognuna vale meno', () => {
   room.changeSetting(people[0], 'stime', 'ROUNDS', 14);
   begin();
   guessAll([100, 5000, 6000, 7000]);
-  assert.equal(points()[0], 500);
+  assert.equal(points()[0], 400);
 });
 
-test('ordine e distanza si sommano', () => {
+test('podio e vicinanza si sommano', () => {
   begin();
   guessAll([100, 200, 1000, 90]);
   assert.equal(phase(), 'RESULT');
-  assert.deepEqual(points(), [1000, 170, 0, 330 + 450]);
+  assert.deepEqual(points(), [900, 125, 0, 225 + 350]);
   const v = view(people[1]);
   assert.deepEqual(v.results.map(r => [r.name, r.place, r.mine]), [['Ada', 0, false], ['Zoe', 1, false], ['Leo', 2, true], ['Vi', 3, false]]);
   assert.equal(v.answer, 100);
   assert.ok(v.url.startsWith('https://'));
 });
 
-test('il più vicino prende i punti dell\'ordine anche se sono tutti lontanissimi', () => {
+test('il più vicino prende i punti del podio anche se sono tutti lontanissimi', () => {
   begin();
   guessAll([5000, 6000, 7000, 8000]);
-  assert.deepEqual(points(), [500, 330, 170, 0]);
+  assert.deepEqual(points(), [450, 225, 125, 0]);
 });
 
 test('conta la differenza: con 100 di risposta, 10 è più vicino di 430', () => {
   begin();
   guessAll([430, 10, 1000, 2000]);
   assert.deepEqual(room.game.results.map(r => r.value), [10, 430, 1000, 2000]);
-  assert.deepEqual(points(), [330, 500 + 50, 170, 0]);
+  assert.deepEqual(points(), [225, 450, 125, 0]);
 });
 
 test('a pari distanza il posto è lo stesso, per eccesso o per difetto', () => {
   begin();
   guessAll([50, 150, 150, 300]);
   assert.deepEqual(room.game.results.map(r => r.place), [0, 0, 0, 3]);
-  assert.deepEqual(points().slice(0, 3), [750, 750, 750]);
+  assert.deepEqual(points().slice(0, 3), [450, 450, 450]);
 });
 
 test('allo scadere vale la bozza; chi non ha scritto niente non prende punti', () => {
@@ -103,7 +96,7 @@ test('allo scadere vale la bozza; chi non ha scritto niente non prende punti', (
   assert.equal(room.view(people[2], true).draft, null);
   pass(41_200);
   assert.equal(phase(), 'RESULT');
-  assert.deepEqual(points(), [1000, 330, 0, 0]);
+  assert.deepEqual(points(), [900, 225, 0, 0]);
   assert.deepEqual(view(people[0]).missing, ['Vi', 'Zoe']);
 });
 

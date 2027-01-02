@@ -1,14 +1,16 @@
 /**
  * Le lumache, dalla favorita alla brocca: chance su TOTAL è la probabilità di arrivare prima, pays per quanto si moltiplica la puntata
- * se vince. Con la seconda arrivata ci si riprende la puntata. Le probabilità sono scelte perché tutte rendano in media quasi uguale.
+ * se vince. Con la seconda e la terza arrivata ci si riprende una parte della puntata: vedi BACK. Le probabilità sono scelte perché tutte rendano in media quasi uguale.
  */
 export const SNAILS = [
-  { name: 'Saetta', pays: 3, chance: 300 },
-  { name: "Bava d'Oro", pays: 4, chance: 230 },
-  { name: 'Con Calma', pays: 5, chance: 190 },
-  { name: 'Gino', pays: 6, chance: 162 },
-  { name: 'Ultima Spiaggia', pays: 8, chance: 118 },
+  { name: 'Saetta', pays: 2, chance: 320 },
+  { name: "Bava d'Oro", pays: 3, chance: 225 },
+  { name: 'Con Calma', pays: 4, chance: 180 },
+  { name: 'Gino', pays: 5, chance: 145 },
+  { name: 'Ultima Spiaggia', pays: 6, chance: 130 },
 ];
+/** Quanto si riprende della puntata con la seconda e con la terza. */
+export const BACK = [1, 0.5];
 export const TOTAL = SNAILS.reduce((sum, s) => sum + s.chance, 0);
 
 /** Quanto ci mette la prima, dopo il via. */

@@ -1,24 +1,22 @@
 import { GameError } from '../../errors.js';
 import { Game } from '../../game.js';
 import { integer } from '../../input.js';
-import { MAX_POINTS, tens } from '../../points.js';
+import { nearAndPodium, podium, rounded, STEP } from '../../points.js';
 import { setting } from '../../settings.js';
 import { QUESTIONS } from './questions.js';
 
 export const MAX_GUESS = 999_999_999_999;
-/** Punti in palio a domanda per l'ordine, e altrettanti per la distanza, in una partita di rounds domande. */
-export const stakeFor = rounds => tens(MAX_POINTS / 2 / rounds);
 /** Quanto dura la rivelazione sulla barra, prima del tempo per guardare il risultato. */
 export const COUNT_MS = 8000;
 
-/** Punti per la distanza: tutti solo se è esatta, a scalare fino a zero quando si sbaglia di quanto vale la risposta (il doppio, o zero). */
+/** Sbagliando di questa parte della risposta, o di più, la vicinanza non dà punti. */
+export const TOO_FAR = 0.5;
+
+/** Punti per la vicinanza: tutti solo se è esatta, a scalare fino a zero a TOO_FAR. */
 export function closePoints(guess, answer, stake) {
   if (guess === answer) return stake;
-  return Math.max(0, Math.min(stake - 10, tens(stake * (1 - Math.abs(guess - answer) / answer))));
+  return Math.max(0, Math.min(stake - STEP, rounded(stake * (1 - Math.abs(guess - answer) / (answer * TOO_FAR)))));
 }
-
-/** Punti per l'ordine: tutti alla stima più vicina, a scalare in parti uguali fino a zero per l'ultimo dei players posti. place parte da 0. Da soli non c'è un ordine. */
-export const orderPoints = (place, players, stake) => (players > 1 ? tens((stake * (players - 1 - place)) / (players - 1)) : 0);
 
 /** Stime. Ogni domanda: GUESS (tutti scrivono un numero in segreto) e RESULT. */
 export class Stime extends Game {
@@ -26,7 +24,7 @@ export class Stime extends Game {
   static POOL = QUESTIONS;
 
   static SETTINGS = {
-    ROUNDS: setting('Partita', 'Domande', '', 1, 9, 3, 25),
+    ROUNDS: setting('Partita', 'Domande', '', 1, 8, 3, 25),
     GUESS_SECONDS: setting('Tempi', 'Per scrivere la stima', 's', 5, 40, 10, 120),
     RESULT_SECONDS: setting('Tempi', 'Per guardare il risultato', 's', 1, 12, 6, 30),
   };
@@ -35,7 +33,9 @@ export class Stime extends Game {
   static TOGETHER = ['GUESS'];
   static SHOWS = ['RESULT'];
 
-  static lengths() { return { short: { ROUNDS: 5 }, medium: { ROUNDS: 9 }, long: { ROUNDS: 14 } }; }
+  static lengths() { return { short: { ROUNDS: 5 }, medium: { ROUNDS: 8 }, long: { ROUNDS: 12 } }; }
+
+  static worth({ ROUNDS }, n) { return nearAndPodium(ROUNDS, n); }
 
   static QUICK = { GUESS_SECONDS: 10, RESULT_SECONDS: 4 };
 
@@ -105,14 +105,13 @@ export class Stime extends Game {
 
   #score() {
     const { answer } = this.question;
-    const stake = stakeFor(this.settings.ROUNDS);
-    // Chi gioca da solo prende dalla distanza tutti i punti della domanda.
-    const closeStake = this.players.length > 1 ? stake : 2 * stake;
+    const { length } = this.players;
+    const { near, podio } = Stime.worth(this.settings, length);
     const rows = this.players.filter(({ id }) => id in this.guesses)
       .map(({ id }) => ({ id, value: this.guesses[id], far: Math.abs(this.guesses[id] - answer) }));
     this.results = rows.map(row => {
       const place = rows.filter(other => other.far < row.far).length;
-      return { id: row.id, value: row.value, place, order: orderPoints(place, this.players.length, stake), close: closePoints(row.value, answer, closeStake) };
+      return { id: row.id, value: row.value, place, order: podium(place, length, podio), close: closePoints(row.value, answer, near) };
     }).sort((a, b) => a.place - b.place);
     for (const { id, order, close } of this.results) this.points[id] += order + close;
     this.event(`Risposta ${answer}`);
@@ -156,7 +155,7 @@ export class Stime extends Game {
     if (this.phase === 'GUESS') return v;
     const results = this.results.map(({ id, ...row }) => ({ ...row, name: this.nameOf(id) }));
     const missing = this.players.filter(({ id, left }) => !left && !(id in this.guesses)).map(({ id }) => this.nameOf(id));
-    return Object.assign(v, { answer, url, results, missing, ranking: this.ranking() });
+    return Object.assign(v, { answer, url, results, missing });
   }
 
   debugView() {

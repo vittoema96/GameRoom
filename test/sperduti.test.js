@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { arc, closest, distance, near, REVEAL_MS, revealMs, wrap, ZOOM_MS } from '../public/games/sperduti/geo.js';
 import { GameError } from '../src/errors.js';
-import { closePoints, stakeFor } from '../src/games/sperduti/game.js';
+import { closePoints } from '../src/games/sperduti/game.js';
 import { SPARE } from '../src/games/sperduti/spare.js';
 import { plan, read, somewhere, spare } from '../src/games/sperduti/spots.js';
 import { MONUMENTS, ZONES } from '../src/games/sperduti/zones.js';
@@ -61,9 +61,8 @@ test('le linee partono e arrivano giuste, e sul Pacifico prendono la via breve',
   assert.deepEqual([190, -190, 180, 540, 12].map(wrap), [-170, 170, -180, -180, 12]);
 });
 
-test('i punti per la distanza calano come deciso, e una partita vale sempre 7000', () => {
-  assert.deepEqual([0, 100, 500, 2000, 5000, 20000].map(km => closePoints(km, 1000)), [1000, 950, 780, 370, 80, 0]);
-  for (const rounds of [1, 3, 5, 8, 15]) assert.ok(Math.abs(2 * stakeFor(rounds) * rounds - 7000) <= 100, String(rounds));
+test('i punti per la distanza calano come deciso', () => {
+  assert.deepEqual([0, 100, 500, 2000, 5000, 20000].map(km => closePoints(km, 1000)), [1000, 950, 775, 375, 75, 0]);
 });
 
 test('ordine e distanza si sommano, dal più vicino', () => {
@@ -72,8 +71,8 @@ test('ordine e distanza si sommano, dal più vicino', () => {
   assert.equal(phase(), 'RESULT');
   const v = view(people[2]);
   assert.deepEqual(v.results.map(r => [r.name, r.place, r.mine]), [['Ada', 0, false], ['Vi', 1, true], ['Zoe', 2, false], ['Leo', 3, false]]);
-  assert.deepEqual(v.results.map(r => r.order), [700, 470, 230, 0]);
-  assert.equal(points()[0], 1400);
+  assert.deepEqual(v.results.map(r => r.order), [600, 300, 150, 0]);
+  assert.equal(points()[0], 1200);
   assert.equal(points()[1], 0);
   assert.deepEqual([v.spot.city, v.spot.country], ['Napoli', 'Italia']);
 });

@@ -1,22 +1,24 @@
 import { h } from '/dom.js';
 import { act, confirmBar, draftSaver, finalScreen, header, me, number, progress, roster, score, screen, tint, toast, view, who } from '/room.js';
 import { play } from '/sound.js';
+import { footer, heading, squeeze } from '/tv-parts.js';
+import { tvScreens } from './tv.js';
 
 /**
  * Le schermate comuni a Impostore e Falso d'Autore, che hanno le stesse regole (src/games/impostore/base.js). Cambiano le
  * parole usate (terms), il turno e quello che si vede di ognuno mentre si vota: vedi game().
  */
 
-const plural = (n, one, many) => (n === 1 ? one : many);
+export const plural = (n, one, many) => (n === 1 ? one : many);
 
 /** La domanda del voto, secondo quanti ne restano da trovare. */
-const whoIs = (terms, hidden) => plural(hidden, `Chi è ${terms.the}?`, `Chi sono ${terms.theMany}?`);
+export const whoIs = (terms, hidden) => plural(hidden, `Chi è ${terms.the}?`, `Chi sono ${terms.theMany}?`);
 
 /** Quanti impostori restano da trovare e quanti sbagli sono ancora concessi. */
 export function stakes(terms) {
   const { hidden, mistakesLeft } = view;
   return h('p.imp-stakes', {}, h('span', {}, `${hidden} ${plural(hidden, terms.one, terms.many)} da trovare`),
-    h('span', {}, mistakesLeft === 1 ? 'Ultimo errore possibile' : `${mistakesLeft} errori possibili`));
+    h('span', {}, mistakesLeft > 1 ? `Potete sbagliare ${mistakesLeft - 1} ${plural(mistakesLeft - 1, 'volta', 'volte')}` : 'Non potete sbagliare'));
 }
 
 /**
@@ -49,7 +51,7 @@ export function peek(terms) {
 }
 
 const watching = () => (view.watching ? h('p.imp-watching', {}, 'Sei fuori: guardi e non aiuti nessuno.') : null);
-const word = () => `Parola ${view.round} di ${view.rounds}`;
+export const word = () => `Parola ${view.round} di ${view.rounds}`;
 
 /** Un campo per una parola sola, con la bozza salvata mentre si scrive. send(testo, done) la manda. */
 export function wordField({ id, label, placeholder, button, maxLength, draft, send, empty }) {
@@ -160,7 +162,8 @@ function voteScreen(terms, evidence) {
 const SUSPENSE_MS = 3600;
 const ROLL_MS = 1200;
 
-function verdictScreen(terms) {
+/** Uguale sui telefoni e, con tv, sullo schermo comune. */
+export function verdictScreen(terms, tv = false) {
   const { name, itsMe, caught, coin, tally } = view;
   const voted = tally.filter(t => t.voters.length);
   // In tanti i voti si sparpagliano: l'esito deve restare a vista.
@@ -172,17 +175,22 @@ function verdictScreen(terms) {
     return li;
   }));
   const stamp = h(`b.imp-stamp${caught ? '.caught' : ''}`, { hidden: true }, caught ? `Era ${terms.a}!` : terms.wasGood);
-  const after = h('p.hint', { hidden: true }, caught ? (itsMe ? 'Hai ancora un\'occasione: indovina la parola.' : 'Ora prova a indovinare la parola.')
+  const after = h('p.hint', { hidden: true }, caught ? (itsMe ? 'Hai ancora un\'occasione: indovina la parola' : `${name} sta provando a indovinare la parola…`)
     : view.mistakesLeft > 0 ? `${plural(view.hidden, `${terms.The} è ancora tra voi`, `Ci sono ancora ${view.hidden} ${terms.many} tra voi`)}` : 'Era l\'ultimo errore possibile');
   const left = SUSPENSE_MS - (view.totalMs - view.remainingMs);
   const drums = left > ROLL_MS ? setTimeout(play, left - ROLL_MS, 'roll') : 0;
   const timer = setTimeout(() => {
     stamp.hidden = after.hidden = false;
+    if (tv) squeeze(el);
     if (left > 0) play(caught ? 'right' : 'wrong');
   }, Math.max(0, left));
+  const foot = tv ? footer() : null;
+  const el = h(`section.imp-verdict${tv ? '.imp-tv' : ''}`, {}, tv ? heading('Il verdetto') : header('Il verdetto', false), h('div.imp-votes', {}, rows.length ? list : h('p.hint', {}, 'Non ha votato nessuno'), rest.length ? h('p.imp-rest', {}, `Voti anche a ${new Intl.ListFormat('it').format(rest)}`) : null),
+    h('div.imp-out', {}, h('p', {}, coin ? 'Ancora pari: la monetina dice' : 'Esce'), tint(h('h1', {}, name), name), stamp, after), foot?.el);
+  if (tv) squeeze(el);
   return {
-    el: h('section.imp-verdict', {}, header('Il verdetto', false), rows.length ? list : h('p.hint', {}, 'Non ha votato nessuno'), rest.length ? h('p.imp-rest', {}, `Voti anche a ${new Intl.ListFormat('it').format(rest)}`) : null,
-      h('div.imp-out', {}, h('p', {}, coin ? 'Ancora pari: la monetina dice' : 'Esce'), tint(h('h1', {}, name), name), stamp, after)),
+    el,
+    update: foot?.update,
     close: () => { clearTimeout(drums); clearTimeout(timer); },
   };
 }
@@ -205,12 +213,12 @@ function guessScreen(terms) {
 // ------------------------------------------------------------------ risultato
 
 function resultScreen(terms, evidence) {
-  const { winner, word: secret, hint, culprits, won, guesses, guessPoints, gain } = view;
+  const { winner, word: secret, hint, culprits, won, guesses, guessPoints, gain, why } = view;
   const bad = winner === 'impostors';
   return {
     el: h(`section.imp-result${bad ? '.bad' : ''}`, {}, header(word(), false),
       h('h2.imp-winner', {}, bad ? plural(culprits.length, `Vince ${terms.the}!`, `Vincono ${terms.theMany}!`) : `Vincono ${terms.theGood}!`),
-      score(gain, { lead: won ? 'Hai vinto! ' : '', none: 'Niente punti con questa parola' }),
+      score(gain, { lead: won ? 'Hai vinto! ' : '', none: 'Niente punti con questa parola', from: [['vittoria', why.win], [plural(why.hits, '1 voto giusto', `${why.hits} voti giusti`), why.vote], ['parola', why.guess]], least: won ? 2 : 1 }),
       h('div.imp-secret.told', {}, h('small', {}, 'La parola era'), h('strong', {}, secret), h('p', {}, `Indizio: ${hint}`)),
       h('div.imp-culprits', {}, h('span', {}, plural(culprits.length, `${terms.The} era`, `${terms.TheMany} erano`)), culprits.map(who)),
       guesses.map(g => h(`p.imp-try${g.right ? '.right' : ''}`, {}, who(g.name), g.right ? ` ha indovinato la parola: +${number(guessPoints)}` : ` ha tentato con «${g.text}»`)),
@@ -220,11 +228,12 @@ function resultScreen(terms, evidence) {
 
 /**
  * Un gioco di questa famiglia. turn è la schermata del turno; evidence() dà quello che si è visto finora, { el, of(nome),
- * focus(nome) }: of è cosa mostrare sotto ogni sospettato, focus mette in risalto il suo lavoro. nickname e extra vanno nella schermata finale.
+ * focus(nome) }: of è cosa mostrare sotto ogni sospettato, focus mette in risalto il suo lavoro. scene() è lo stesso per lo schermo comune: vedi tv.js. nickname e extra vanno nella schermata finale.
  */
-export function game({ cover, music, finale, how, terms, turn, evidence, nickname, extra, banner }) {
+export function game({ cover, timer, music, finale, how, terms, turn, evidence, nickname, extra, banner, scene }) {
   return {
     cover,
+    timer,
     music,
     finale,
     // Il tempo lo vede solo chi ha qualcosa da fare, ma la musica è la stessa per tutti.
@@ -240,6 +249,7 @@ export function game({ cover, music, finale, how, terms, turn, evidence, nicknam
       RESULT: () => resultScreen(terms, evidence),
       FINAL: () => finalScreen(extra?.() ?? null),
     },
+    tv: tvScreens(terms, scene),
     key: v => [v.phase, v.round, v.phase === 'TURN' ? v.turn : v.ballot].join('/'),
     announce: v => ({
       ROLE: [`Parola ${v.round}`, 'Guardala senza farla vedere'],
@@ -250,9 +260,19 @@ export function game({ cover, music, finale, how, terms, turn, evidence, nicknam
   };
 }
 
-/** In testa al turno: di chi è, la propria parola, quanto manca. */
+/** A che giro si è. Dopo un voto se ne fa uno solo. */
+export const lapTitle = () => (view.laps > 1 ? `Giro ${view.lap} di ${view.laps}` : view.again ? 'Un altro giro' : 'Un giro solo');
+
+/** Di chi è il turno, in grande, e il giro: una casella a testa col colore di ognuno. Anche sullo schermo comune, dove nessuna è la propria. */
+export function stage(doing) {
+  const { line, at, turnOf } = view;
+  const own = me()?.name;
+  return h('div.imp-stage', {}, h('div.imp-now', {}, who(turnOf), h('p', {}, doing, h('span.imp-dots', { 'aria-hidden': 'true' }, h('i'), h('i'), h('i')))),
+    h('ol.imp-lap', { role: 'img', 'aria-label': `Turno ${at + 1} di ${line.length}` }, line.map((name, k) => tint(h(`li${k < at ? '.did' : k === at ? '.now' : ''}`, {}, name === own ? 'tu' : ''), name))));
+}
+
+/** In testa al turno: di chi è, a che punto è il giro e la propria parola. */
 export function turnTop(terms) {
-  const { mine, turnOf, next, waiting } = view;
-  const queue = !waiting ? 'Poi si vota' : `Poi ${next.join(', ')}${waiting > next.length ? ` e ${plural(waiting - next.length, 'un altro turno', `altri ${waiting - next.length} turni`)}` : ''}`;
-  return [header(mine ? 'Tocca a te' : `Tocca a ${turnOf}`, mine), h('p.imp-next', {}, queue), stakes(terms), peek(terms), watching()];
+  const { mine } = view;
+  return [header(mine ? 'Tocca a te' : lapTitle(), mine), mine ? null : stage(terms.doing), peek(terms), watching()];
 }

@@ -2,20 +2,19 @@ import { icon } from '/art.js';
 import { h } from '/dom.js';
 import { act, confirmBar, draftSaver, finalScreen, header, me, roster, score, screen, toast, view } from '/room.js';
 import { cover } from './cover.js';
-import { card, droneList, reveal, title } from './hive.js';
+import { card, droneCard, droneList, HALF_NEXT, reveal, title } from './hive.js';
+import { how } from './how.js';
 import { finale, music } from './music.js';
+import { timer } from './timer.js';
 import { tv } from './tv.js';
 
 /** Le schermate di Mente Alveare. Le regole stanno in src/games/alveare. */
 export const alveare = {
   cover,
+  timer,
   music,
   finale,
-  how: [
-    ['pen', 'Rispondi come pensi che risponderanno gli altri'],
-    ['crown', 'Fa punti solo il gruppo più numeroso'],
-    ['door', 'Chi resta da solo è un Fuco: la sua prossima vincita vale metà'],
-  ],
+  how,
 
   nickname: many => (many ? 'Api regine' : 'Ape regina'),
 
@@ -83,7 +82,7 @@ function writeScreen() {
   };
   return {
     el: h('section.hive-write', {}, header(title()), others.el, card(),
-      view.drone ? h('p.hive-warning', {}, h('b', {}, 'Sei un Fuco'), 'La prossima volta che fai punti valgono la metà, poi rientri nell\'alveare.') : droneList(),
+      view.drone ? droneCard('Sei un Fuco', HALF_NEXT) : droneList(),
       h('div', {}, h('label', { for: 'hive-answer' }, 'Che cosa scriveranno gli altri?'), input), hints, bar.el),
     update() { others.update(); paint(); },
     expire: () => saver.flush(),
@@ -131,8 +130,14 @@ function resultScreen() {
   const show = reveal({
     note,
     done() {
-      const none = view.mine < 0 ? 'Non hai risposto' : view.out ? 'Sei fuori dall\'alveare' : view.groups.some(g => g.hive) ? 'Niente punti' : 'Nessuno la pensa uguale';
-      note.replaceChildren(score(view.gain, { none }), ...(view.gain && view.halved ? [h('p', {}, 'Metà punti perché eri un Fuco. Ora sei rientrato nell\'alveare')] : []));
+      if (view.out) {
+        const why = view.mine < 0 ? 'Non hai risposto' : 'Nessuno ha scritto come te';
+        // Dopo l'ultima domanda non c'è una prossima volta.
+        note.replaceChildren(droneCard(view.halved ? 'Sei ancora un Fuco!' : 'Sei un Fuco!', view.round < view.rounds ? `${why}. ${HALF_NEXT}` : why));
+        return;
+      }
+      const none = view.mine < 0 ? 'Non hai risposto' : view.groups.some(g => g.hive) ? 'Niente punti' : 'Nessuno la pensa uguale';
+      note.replaceChildren(score(view.gain, { none }), ...(view.halved ? [h('p', {}, view.gain ? 'Metà punti: eri un Fuco. Ora non lo sei più' : 'Sei ancora un Fuco')] : []));
     },
   });
   // Si unisce solo a rivelazione finita, come controlla anche il server.

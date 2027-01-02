@@ -7,14 +7,12 @@ Esce una domanda che ha per risposta un numero. Tutti scrivono la loro stima, in
 | Stima | 40 s | Finisce prima se hanno confermato tutti |
 | Risultato | 8 s di barra + 12 s | La lancetta corre tra le stime, esita e oscilla fino alla risposta, poi si vedono ordine, punti e fonte |
 
-Le domande sono 5 in una partita corta, 9 in una media e 14 in una lunga; a mano da 3 a 25. L'host cambia numero e durate in lobby.
+Le domande sono 5 in una partita corta, 8 in una media e 12 in una lunga; a mano da 3 a 25. L'host cambia numero e durate in lobby.
 
-- I punti qui sotto sono quelli con 7 domande; con 9 sono 390 e 390.
-- Punti per l'ordine: 500 a chi è più vicino, a scalare in parti uguali fino a zero per l'ultimo posto.
-- Punti per la distanza: 500 se la stima è esatta, 250 se si sbaglia della metà della risposta, zero dal doppio in su
-  (`stakeFor`). Si sommano a quelli per l'ordine.
-- Da soli non c'è un ordine: tutti i punti vengono dalla vicinanza.
-- Con più domande ognuna vale meno: una partita intera arriva sempre al massimo a circa 7000 punti.
+- Con 8 domande, punti per il podio: 400 a chi è più vicino, 200 al secondo, 100 al terzo. L'ultimo non ci sta mai.
+- Punti per la vicinanza: 400 se la stima è esatta, 200 se si sbaglia di un quarto della risposta, zero dalla metà in su (`TOO_FAR`).
+- Da soli non c'è il podio: i punti vengono tutti dalla vicinanza.
+- Con più domande ognuna vale meno (`stakeFor`).
 - La distanza è la differenza dalla risposta: con 300 di risposta, 30 è più vicino di 1300. A pari distanza il posto è lo stesso.
 - Allo scadere vale il numero che si stava scrivendo. Senza numero, niente punti.
 - Esce sempre quella che i presenti hanno visto meno volte, anche in altre stanze: vedi «Domande già viste» nel README principale.

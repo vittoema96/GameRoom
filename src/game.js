@@ -5,7 +5,7 @@ import { BOT_MS, ITEMS, MAX_THROWS, RECHARGE_MS, SAFE_MS } from './throws.js';
 /** Margine dopo lo zero, per ricevere l'ultima bozza dai telefoni. */
 const GRACE_MS = 1000;
 /** Quanto resta a video la presentazione del gioco, se non sono tutti pronti prima. */
-const INTRO_MS = 30_000;
+const INTRO_MS = 60_000;
 /** Fasi in cui ognuno dice solo se è pronto. */
 const PAUSES = ['INTRO', 'BREAK'];
 

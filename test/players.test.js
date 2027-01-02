@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GameError } from '../src/errors.js';
 import { GAMES } from '../src/games/index.js';
-import { MAX_POINTS } from '../src/points.js';
+import { GAME_POINTS, STEP } from '../src/points.js';
 import { Room } from '../src/room.js';
 import { seeded } from './seeded.js';
 
@@ -38,7 +38,7 @@ for (const [id, { INFO, PHASES }] of Object.entries(GAMES).filter(([, G]) => !G.
       // In quelli da tre in su qualche fase c'è solo se serve, come l'impostore che indovina la parola.
       if (INFO.minPlayers < 3) for (const [phase] of PHASES.slice(0, -1)) assert.ok(seen.has(phase), phase);
       assert.equal(view().stopped, null);
-      assert.ok(view().standings.every(s => s.points >= 0 && s.points <= MAX_POINTS * 1.1), JSON.stringify(view().standings));
+      assert.ok(view().standings.every(s => s.points >= 0 && s.points <= GAME_POINTS * 1.2 && s.points % STEP === 0), JSON.stringify(view().standings));
     }
   });
   if (INFO.minPlayers > 1) {
@@ -84,7 +84,7 @@ test('da soli conta solo la vicinanza: una risposta a caso non prende punti, que
   };
   assert.deepEqual(play(answer => answer * 10), { ...play(answer => answer * 10), order: 0, close: 0 });
   const { order, close } = play(answer => answer);
-  assert.deepEqual([order, close], [0, 780]);
+  assert.deepEqual([order, close], [0, 800]);
 });
 
 test('se qualcuno esce, i giochi per cui si è rimasti in pochi si saltano e si va avanti con gli altri', () => {

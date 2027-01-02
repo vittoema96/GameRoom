@@ -16,7 +16,7 @@ const END_LOOK_MS = 12_000;
 const EMPTY_LOOK_MS = 5000;
 
 /**
- * Lastre di Vetro. BET: si punta o si salta. JUMP: ognuno sceglie in segreto una lastra, o dal secondo salto si ferma e incassa. FALL:
+ * Lastre di Vetro. BET: si punta o si passa. JUMP: ognuno sceglie in segreto una lastra, o dal secondo salto si ferma e incassa. FALL:
  * si vede chi è dove, e una lastra si rompe. Dopo tre salti, o quando non resta nessuno, END.
  */
 export class Lastre extends Stakes {
@@ -25,8 +25,6 @@ export class Lastre extends Stakes {
   static PHASES = [['BET', 'Puntate'], ['JUMP', 'Salto'], ['FALL', null], ['END', 'Risultati'], ['FINAL', 'Fine']];
   static TOGETHER = ['BET', 'JUMP'];
   static SHOWS = ['FALL', 'END'];
-  /** In tre salti si può quadruplicare e spesso si cade: si rischia meno che alla ruota. */
-  static SHARE = 6;
 
   static estimateMs(s, n, quick) {
     return quick ? 10_000 + PAYS.length * (5000 + REVEAL_MS + 1500) + END_REVEAL_MS + 4000
@@ -134,15 +132,16 @@ export class Lastre extends Stakes {
   // ---------------------------------------------------------------- viste
 
   phaseView(me) {
-    if (this.phase === 'BET') return this.betView(me);
     const v = this.screenPhase();
+    if (this.phase === 'BET') return Object.assign(v, this.betView(me));
     // undefined sparisce dal messaggio: vuol dire che non ha ancora scelto.
     return this.phase === 'JUMP' ? Object.assign(v, { choice: this.choices[me.id] }) : v;
   }
 
   /** Il ponte lo vedono tutti; le scelte del salto in corso no. */
   screenPhase() {
-    if (this.phase === 'BET' || this.over) return {};
+    if (this.over) return {};
+    if (this.phase === 'BET') return { pays: PAYS, plates: PLATES, rows: [] };
     if (this.phase === 'END') {
       return {
         results: Object.keys(this.ends).map(id => ({ id, name: this.nameOf(id), bet: this.bets[id], times: this.#times(id), gain: this.points[id], ...this.ends[id] }))

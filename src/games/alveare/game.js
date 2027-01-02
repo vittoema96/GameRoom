@@ -1,16 +1,14 @@
 import { GameError } from '../../errors.js';
 import { Game } from '../../game.js';
 import { integer, tidy } from '../../input.js';
-import { MAX_POINTS, tens } from '../../points.js';
+import { rounded, stakeFor } from '../../points.js';
 import { setting } from '../../settings.js';
 import { differs, group } from './answers.js';
 import { QUESTIONS } from './questions.js';
 
 export const MAX_LENGTH = 24;
-/** Punti a chi sta nell'alveare, in una partita di rounds domande. */
-export const stakeFor = rounds => tens(MAX_POINTS / rounds);
-/** Quanto prende invece un Fuco. */
-export const droneStakeFor = rounds => tens(stakeFor(rounds) / 2);
+/** Quanto prende un Fuco, invece di points. */
+export const halved = points => rounded(points / 2);
 /** Quanto dura la rivelazione, prima del tempo per guardare il risultato: vedi i tempi in public/games/alveare/hive.js. */
 export const COUNT_MS = 6500;
 /** Dopo che l'host ha unito due risposte tutti hanno almeno questo tempo per vedere com'è cambiato il risultato. */
@@ -37,6 +35,12 @@ export class Alveare extends Game {
   static SHOWS = ['RESULT'];
 
   static lengths() { return { short: { ROUNDS: 5 }, medium: { ROUNDS: 8 }, long: { ROUNDS: 12 } }; }
+
+  /** Punti a testa nel gruppo più numeroso, e nel secondo. */
+  static worth({ ROUNDS }) {
+    const first = stakeFor(ROUNDS);
+    return { first, second: rounded(first / 2) };
+  }
 
   static QUICK = { WRITE_SECONDS: 12, RESULT_SECONDS: 4 };
 
@@ -162,6 +166,14 @@ export class Alveare extends Game {
     return this.groups.filter(g => g.members.length === most);
   }
 
+  /** Il secondo gruppo, o più d'uno a pari merito. Anche qui bisogna essere almeno in due. */
+  #seconds() {
+    const size = this.#hives()[0]?.members.length ?? 0;
+    const rest = this.groups.filter(g => g.members.length > 1 && g.members.length < size);
+    const most = Math.max(0, ...rest.map(g => g.members.length));
+    return rest.filter(g => g.members.length === most);
+  }
+
   /** Chi è rimasto fuori da solo, compreso chi non ha risposto. Se l'alveare non c'è, nessuno è fuori. */
   #loners() {
     if (!this.#hives().length) return [];
@@ -169,9 +181,9 @@ export class Alveare extends Game {
   }
 
   #score() {
-    const { ROUNDS } = this.settings;
-    const winners = this.#hives().flatMap(g => g.members);
-    this.gains = Object.fromEntries(winners.map(id => [id, this.drones.includes(id) ? droneStakeFor(ROUNDS) : stakeFor(ROUNDS)]));
+    const { first, second } = Alveare.worth(this.settings);
+    const pay = (groups, points) => groups.flatMap(g => g.members).map(id => [id, this.drones.includes(id) ? halved(points) : points]);
+    this.gains = Object.fromEntries([...pay(this.#hives(), first), ...pay(this.#seconds(), second)]);
   }
 
   /** Assegna i punti della domanda in corso e decide i Fuchi della prossima. */
@@ -226,14 +238,18 @@ export class Alveare extends Game {
     const v = { round: this.round, rounds: this.settings.ROUNDS, text: this.question.text, drones: this.#names(this.drones) };
     if (this.phase === 'WRITE') return v;
     const hives = this.#hives();
+    const seconds = this.#seconds();
+    const { first, second } = Alveare.worth(this.settings);
     // at è la posizione vera, quella che serve per unire due gruppi.
     const groups = this.groups.map(({ label, members }, at) => ({
       at, label, hive: hives.includes(this.groups[at]),
+      // I punti a testa, e quelli di un Fuco.
+      pay: hives.includes(this.groups[at]) ? [first, halved(first)] : seconds.includes(this.groups[at]) ? [second, halved(second)] : null,
       members: members.map(id => ({ name: this.nameOf(id), said: differs(this.texts[id], label) ? this.texts[id] : null, drone: this.drones.includes(id) })),
     })).sort((a, b) => b.members.length - a.members.length);
     const missing = this.#names(this.players.filter(({ id, left }) => !left && !this.groups.some(g => g.members.includes(id))).map(({ id }) => id));
     return Object.assign(v, {
-      groups, missing, loners: this.#names(this.#loners()), stake: stakeFor(this.settings.ROUNDS), half: droneStakeFor(this.settings.ROUNDS), ranking: this.ranking(),
+      groups, missing, loners: this.#names(this.#loners()),
     });
   }
 

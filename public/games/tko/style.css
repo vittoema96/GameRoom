@@ -150,8 +150,8 @@ body:has([data-game=tko][data-phase=MATCH]) { --mat: #ff9d42; --mat-deep: #f2872
 .side:has(li:nth-child(5)) .label dd { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side:has(li:nth-child(5)) .label { padding: 7px 9px; gap: 1px; }
 .side:has(li:nth-child(5)) .label .icon { grid-row: 1; }
-.side .names:has(li:nth-child(9)) { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
-.side .names:has(li:nth-child(9)) li { min-width: 0; padding: 0 4px; font-size: 11px; line-height: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side .names:has(li:nth-child(9)) { gap: 2px; }
+.side .names:has(li:nth-child(9)) li { padding: 0 3px; border-radius: 4px; font-size: 10.5px; line-height: 13px; letter-spacing: -.01em; white-space: nowrap; }
 /* L'etichetta cucita: chi ha fatto cosa. Sul ring compare col verdetto. */
 .label { position: relative; margin: 0; padding: 9px 11px; display: grid; gap: 3px; text-align: left; color: var(--ink); background: var(--paper); border-radius: 4px; }
 .label::after { content: ''; position: absolute; inset: 3px; border: 1.5px dashed var(--ink); border-radius: 2px; opacity: .3; pointer-events: none; }
@@ -224,7 +224,10 @@ body:has([data-game=tko][data-phase=MATCH]) { --mat: #ff9d42; --mat-deep: #f2872
 .double h2 { font-size: 26px !important; }
 .double h1 { padding: 8px 20px 12px; font-size: 38px; }
 .double .champion { width: min(100%, 46dvh); }
-.double .label { width: auto !important; max-width: 100%; grid-auto-flow: column; grid-auto-columns: minmax(0, auto); gap: 14px; padding: 12px 16px; }
+.double .label { width: auto !important; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 12px; padding: 12px 14px; }
+/* I nomi si leggono interi: se non ci stanno in riga, vanno a capo. */
+.double .label div { grid-template-columns: 16px auto; }
+@media (max-width: 400px) { .double .label { gap: 6px 9px; padding-inline: 10px; } .double .label div { column-gap: 4px; } .double .label dd { font-size: 12.5px; } .double .label dd .who { padding: 0 5px; } }
 .fresh > .title { animation: pop .4s both; }
 .fresh > .winners article > :is(h2, p) { animation: fade .4s var(--at, 1.2s) both; }
 .fresh > .winners article:nth-child(2) { --at: 4.2s; }
@@ -312,3 +315,8 @@ body:has([data-game=tko][data-phase=MATCH]) { --mat: #ff9d42; --mat-deep: #f2872
 .tv .bracket .shirt { max-width: calc(270 * var(--u)); }
 .tv .tko-halves .podiums { gap: calc(20 * var(--u)); }
 .tv .tko-halves .podiums .shirt { width: calc(240 * var(--u)); }
+.tv .tko-halves > .ranking:has(li:nth-child(9)) li { gap: calc(12 * var(--u)); padding-inline: calc(14 * var(--u)) calc(18 * var(--u)); }
+.tv .tko-halves > .ranking:has(li:nth-child(9)) .who { padding-inline: calc(12 * var(--u)); font-size: calc(25 * var(--u)); }
+
+/* Il carattere è largo: su un telefono stretto lascia il posto alle copertine della serata. */
+@media (max-width: 380px) { [data-skin=tko] .night b { font-size: 13px; } }

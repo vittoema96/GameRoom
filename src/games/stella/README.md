@@ -9,7 +9,8 @@ Esce una recensione vera e assurda, senza dire che cosa recensisce. Tutti scelgo
 
 Le recensioni sono 5 in una partita corta, 8 in una media e 12 in una lunga; a mano da 3 a 25. L'host cambia numero e durate in lobby.
 
-- Punti solo a chi indovina, uguali per tutti e senza premio per la velocità: 7000 divisi tra le recensioni (`stakeFor`).
+- Punti solo a chi indovina: con 8 recensioni 600 a testa, più 200, 100 e 50 alle tre risposte giuste più veloci (`worth`). Conta l'ultima
+  risposta toccata: chi la cambia riparte da quel momento. Da soli non c'è il premio per la velocità.
 - Esce sempre quella che i presenti hanno visto meno volte, anche in altre stanze: vedi «Domande già viste» nel README principale.
 - Le recensioni sono in `reviews.js`, con il testo di partenza, la fonte e il link. Non vanno in `public`: si leggerebbero le risposte.
 - Per aggiungerne: solo vere e lette nella pagina citata, brevi, che non dicano di che cosa parlano e che starebbero bene su tutte e

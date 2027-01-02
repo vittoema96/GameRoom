@@ -36,6 +36,7 @@ Dopo ogni rivelazione c'è «Avanti»: quando l'hanno toccato tutti si va oltre 
 
 Un PC o una TV possono fare da **schermo comune**: dal sito, su uno schermo largo, «Schermo comune» in alto (o l'indirizzo con `/?schermo`) crea la stanza o si collega
 a una già aperta, anche a partita iniziata. Non è obbligatorio, e sui telefoni resta tutto com'è: solo la musica parte spenta, perché esce da lì, ma si riaccende dal menu. Se ne possono usare fino a 20, per esempio uno per casa giocando da lontano.
+Chi apre il link di invito su uno schermo largo trova lo stesso pulsante, che si collega subito a quella stanza.
 
 Tutto in JavaScript, ospitato gratis su Cloudflare: gli amici aprono un link, anche in 4G, e il computer resta spento.
 
@@ -112,11 +113,15 @@ Ogni gioco ha la sua identità: colori, carattere dei titoli, trama di sfondo e 
 Game Room ha la propria, in `:root` di `public/style.css`. Le stesse variabili, sotto `[data-skin=<gioco>]`, vestono tutta la
 pagina durante il gioco e la sua scheda in lobby.
 
+Anche il timer e il pulsante principale sono del materiale del gioco: `timer.js` dà l'immagine in punta al filo che si accorcia, e il filo (`.track > i`) e la forma
+di `.big` stanno in fondo allo `style.css` del gioco. Le corde e la cucitura sono di T-KO.
+
 Struttura, posizioni e testi invece sono uguali in tutti i giochi, e stanno in `public/room.js`:
 
 - il **menu** in alto a destra: suoni, musica, vibrazione, regole, uscita e, per l'host, «Chiudi il gioco»;
 - `roster()` e `progress()`: chi manca, in una riga sotto al titolo, in ogni fase in cui si aspettano gli altri: i nomi se sono al massimo tre, altrimenti «Hanno risposto 3 su 5»;
-- `score(punti)`: i punti appena fatti e il posto in classifica, subito sotto l'esito;
+- `score(punti, { from })`: i punti appena fatti, subito sotto l'esito, e da dove vengono se le voci sono più d'una. Il totale e il posto restano segreti fino alla classifica del gioco;
+- `parts(voci, massimo)`: da dove vengono i punti di una riga, un filo diviso in pezzi;
 - **«Avanti»**: compare da solo finita ogni rivelazione, se il gioco dice quanto dura (`revealMs` in `enter`). Quando l'hanno toccato tutti
   quelli in linea si passa oltre; chi non lo tocca vede tutto fino in fondo. In T-KO sta sul ring, al posto del VS (`slot`);
 - `finalScreen(…)`: «Vince la partita», il soprannome del gioco (`nickname`), la classifica e poi il resto. T-KO mostra prima le magliette vincitrici;
@@ -147,8 +152,9 @@ vede solo qualcuno: quelle fasi stanno in `tense`. Nelle pause col «Pronto» la
 `screenView()` di `src/game.js`, **mai** la vista di un giocatore: in Impostore, per esempio, conterrebbe la parola. Di base mostra presentazione, fase, tempo, chi manca e
 classifica. Un gioco aggiunge la sua parte con `screenPhase()` sul server, solo con quello che tutti possono sapere, e con `tv` nel suo oggetto, una funzione per fase come in
 `screens`. Le fasi in cui anche tempo e chi ha finito aiuterebbero stanno in `static BLIND`, come in Al Secondo.
-Chi non ha `tv`, o non ce l'ha per quella fase, mostra la schermata di base. Hanno la loro T-KO, Bugiardo, Carte Cattive, Stime, Più o Meno e Mente Alveare, in `public/games/<gioco>/tv.js`; i pezzi comuni (titolo col
-tempo, riga in fondo, schermata di base) sono in `public/tv-parts.js`, dove `fit()` rimpicciolisce una schermata finché ci sta.
+Ogni gioco ha le sue schermate, in `public/games/<gioco>/tv.js` o, quando cambiano poco da quelle dei telefoni, nello stesso file di `screens`; una fase senza la sua mostra
+quella di base. I pezzi comuni (titolo col tempo, riga in fondo, tabella di com'è andata, schermata di base) sono in `public/tv-parts.js`, dove `squeeze()` rimpicciolisce una
+schermata finché ci sta; quelli dei Gran Finali in `public/stakes.js`.
 
 Al posto del menu ci sono i pulsanti in basso a destra, che spariscono insieme al puntatore dopo 3 secondi senza muovere il mouse.
 
@@ -181,14 +187,16 @@ Quando cambiano viste, azioni o stato salvato va aumentato `PROTOCOL`, sia in `s
    Per una pausa tra due fasi c'è `waitForReady(prossima, ms)`: la fase diventa `BREAK`. Per mostrare un risultato c'è
    `enter('RESULT', ms, revealMs)`, con la fase in `SHOWS`: dopo `revealMs` compare «Avanti».
    Se il gioco dà punti, `standings()` li restituisce a fine partita. La classifica totale li somma senza ritoccarli: in ogni
-   gioco una persona ne può fare al massimo circa 7000 (`MAX_POINTS` in `src/points.js`), contando tutti i round, in pochi come in
-   tanti. Se l'host aggiunge round, ognuno vale meno. `this.memory` resta da una partita all'altra.
+   gioco una persona ne può fare circa 6000 al massimo (`GAME_POINTS` in `src/points.js`), contando tutti i round, in pochi come in
+   tanti. Se l'host aggiunge round, ognuno vale meno: `stakeFor(round)`. Ogni punteggio è un multiplo di 25 (`rounded`), e i premi per il
+   posto sono uguali ovunque: tutto, metà, un quarto (`podium`), mai all'ultimo. `static worth(settings, tanti)` dice quanto valgono le cose in
+   quella partita: arriva ai telefoni come `worth`, e le regole in `how.js` ci scrivono i numeri veri. `this.memory` resta da una partita all'altra.
    Con `closing: true` in `INFO` il gioco è un Gran Finale: se ne fa uno solo per serata e sempre per ultimo, legge i punti già fatti da
    `this.earned`, può toglierne, e finito quello si passa da soli alla classifica totale.
    Se si punta, la base è `Stakes` in `src/stakes.js`, con le schermate comuni in `public/stakes.js`.
 2. **Schermate:** `public/games/<gioco>/<gioco>.js`, un oggetto con `screens` (una funzione per fase), `key`, `announce` e
-   `summary`, più `cover` (la copertina animata, un SVG), `music` (lo spartito, vedi `public/score.js`; con `quiet: ['PLAY']` in quelle fasi tace) e `how` (le regole in 3 o 4
-   righe). La fase `INTRO`, cioè il menu del gioco, la mostra già `app.js`. Le pause usano `readyBar()`;
+   `summary`, più `cover` (la copertina animata, un SVG), `timer` (vedi `timer.js` di un altro gioco), `music` (lo spartito, vedi `public/score.js`; con `quiet: ['PLAY']` in quelle fasi tace) e `how` (le regole,
+   in `how.js`: tre righe di titolo, dettaglio e figura, disegnate con i pezzi di `public/figures.js`; `note` è un'avvertenza facoltativa). La fase `INTRO`, cioè il menu del gioco, la mostra già `app.js`. Le pause usano `readyBar()`;
    l'ultima schermata è `finalScreen(…)`, e `nickname(tanti)` è il soprannome di chi vince, che torna nella classifica totale. Se servono, `sync(vista)` è chiamata a ogni vista e `option()` aggiunge una voce al menu: vedi l'archivio di T-KO. Un gioco si può chiudere in ogni momento: se ha punti guadagnati e non ancora dati
    li assegna `settle()`.
 3. **Elenchi:** una riga in `src/games/index.js`, una in `public/games/index.js` e lo stile in `public/index.html`, che comincia con le variabili di `[data-skin=<gioco>]`. Il CSS

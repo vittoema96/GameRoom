@@ -62,3 +62,16 @@
 .las-tv .las-row { max-width: calc(1300 * var(--u)); }
 .las-tv .las-pane { min-height: calc(165 * var(--u)); }
 .las-tv .las-token { min-width: 2em; padding: 0 .2em; font-size: calc(34 * var(--u)); line-height: 1.5; }
+/* Mentre si punta il ponte fa solo da promemoria: basso, per stare intero anche sui telefoni piccoli. */
+.stk-scene .las-pane { aspect-ratio: auto; height: 48px; min-height: 0; }
+
+/* ---------- il tempo che scorre e il pulsante principale, a tema */
+
+[data-skin=lastre] .track > i { height: calc(10 * var(--t)); background: repeating-linear-gradient(90deg, var(--ink) 0 calc(2 * var(--t)), #7ff0ffaa calc(2 * var(--t)) calc(22 * var(--t)), var(--ink) calc(22 * var(--t)) calc(24 * var(--t)), #0000 calc(24 * var(--t)) calc(28 * var(--t))); border-radius: 0; }
+[data-skin=lastre] .big { border: 2px solid #e9feff; border-radius: 6px; background: linear-gradient(115deg, #fff9 12%, #0000 12.5% 30%, #fff9 30.5% 36%, #0000 36.5%), linear-gradient(90deg, #7ff0ff55, #7ff0ff), var(--face); box-shadow: 0 0 18px #7ff0ff55; }
+[data-skin=lastre] .big.unready, [data-skin=lastre] .big:disabled { background: var(--face); box-shadow: none; }
+[data-skin=lastre] .second { border: 2px solid #e9feff; border-radius: 6px; background: linear-gradient(115deg, #fff3 12%, #0000 12.5% 30%, #fff2 30.5% 36%, #0000 36.5%), var(--paper); }
+[data-skin=lastre] .big::after, [data-skin=lastre] .second::after { content: none; }
+@media (max-height: 700px) { .stk-scene .las-pane { height: 30px; } }
+/* Un nome lungo: sui telefoni bassi sta su una riga, per non rubare il posto alle regole. */
+@media (max-height: 850px) { [data-skin=lastre] .opening .logo { font-size: min(9.2vw, 38px) !important; white-space: nowrap; } }

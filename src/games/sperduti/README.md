@@ -9,10 +9,9 @@ Tutti si ritrovano nello stesso posto del mondo, dentro Street View. Ci si guard
 
 I posti sono 3 in una partita corta, 5 in una media e 8 in una lunga; a mano da 1 a 15. L'host cambia numero e durate in lobby.
 
-- Punti per l'ordine: con 5 posti 700 a chi è più vicino, a scalare in parti uguali fino a zero per l'ultimo. A pari distanza il posto è lo stesso.
-- Punti per la distanza, con 5 posti: `700 · e^(-km/2000)`, cioè 670 a 100 km, 550 a 500, 260 a 2000, 60 a 5000 (`closePoints`).
-- Da soli non c'è un ordine: tutti i punti vengono dalla vicinanza.
-- Una partita intera arriva sempre al massimo a circa 7000 punti, con qualsiasi numero di posti (`stakeFor`).
+- Con 5 posti, punti per il podio: 600 a chi è più vicino, 300 al secondo, 150 al terzo. L'ultimo non ci sta mai, e a pari distanza il posto è lo stesso.
+- Punti per la vicinanza, con 5 posti: `600 · e^(-km/2000)`, cioè 575 a 100 km, 475 a 500, 225 a 2000, 50 a 5000 (`closePoints`).
+- Da soli non c'è il podio: i punti vengono tutti dalla vicinanza.
 - Allo scadere vale dove si era puntato, anche senza conferma. Chi non ha toccato la mappa non prende punti.
 - Le coordinate arrivano al telefono, perché servono a Street View: da un computer, chi sa cercarle può barare. Il nome del posto invece arriva solo col risultato.
 

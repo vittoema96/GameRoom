@@ -1,6 +1,6 @@
 import { h } from '/dom.js';
 import { progress, view } from '/room.js';
-import { fit, footer, heading } from '/tv-parts.js';
+import { footer, heading, squeeze } from '/tv-parts.js';
 import { card, droneList, reveal, title } from './hive.js';
 
 /** Mente Alveare sullo schermo comune: la domanda in grande, poi l'alveare e i gruppi, coi tempi dei telefoni. */
@@ -9,7 +9,7 @@ export const tv = { WRITE: writeScreen, RESULT: resultScreen };
 function writeScreen() {
   const foot = footer(progress);
   const el = h('section.hive-tv.hive-tv-write', {}, heading(title()), h('div.hive-tv-stage', {}, card(), h('p.hive-note', {}, 'Scrivete quello che scriveranno tutti'), droneList()), foot.el);
-  requestAnimationFrame(() => fit(el));
+  squeeze(el);
   return { el, update: foot.update };
 }
 
@@ -23,7 +23,7 @@ function resultScreen() {
     },
   });
   const el = h('section.hive-tv.hive-tv-result', {}, heading(title()), card(), h('div.hive-tv-sides', {}, h('div', {}, show.top, note), show.list));
-  const squeeze = () => fit(el, '.hive-tv-sides, .hive-tv-sides > *');
-  requestAnimationFrame(squeeze);
-  return { el, update() { show.update(); if (el.isConnected) squeeze(); }, close: show.close };
+  const size = () => squeeze(el, '.hive-tv-sides, .hive-tv-sides > *');
+  size();
+  return { el, update() { show.update(); size(); }, close: show.close };
 }

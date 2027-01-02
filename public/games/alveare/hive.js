@@ -1,6 +1,7 @@
 import { h } from '/dom.js';
 import { number, tint, view, who } from '/room.js';
 import { play } from '/sound.js';
+import { droneArt } from './cover.js';
 
 /** L'alveare e la rivelazione, uguali sui telefoni e sullo schermo comune. */
 
@@ -9,6 +10,10 @@ export const card = () => h('p.hive-card', {}, view.text);
 
 /** Chi sono i Fuchi in questo momento, o niente. */
 export const droneList = () => (view.drones.length ? h('p.hive-drones', {}, h('b', {}, view.drones.length > 1 ? 'Fuchi' : 'Fuco'), view.drones.map(who)) : null);
+
+/** «Sei un Fuco!», col disegno e con quello che comporta. */
+export const droneCard = (title, text) => h('div.hive-you', {}, droneArt(), h('div', {}, h('b', {}, title), h('p', {}, text)));
+export const HALF_NEXT = 'I tuoi prossimi punti valgono metà';
 
 /** I momenti della rivelazione: escono i Fuchi, si scoprono gli altri gruppi e per ultimo l'alveare. Sta tutto dentro COUNT_MS. */
 const OUT_MS = 1700;
@@ -38,20 +43,23 @@ function comb() {
   return { el, cells };
 }
 
-const person = ({ name, said, drone }) => h('span.hive-person', {}, who(name), said ? h('small', {}, `«${said}»`) : null, drone ? h('small.hive-half', {}, 'Fuco: metà punti') : null);
+const person = ({ name, said }) => h('span.hive-person', {}, who(name), said ? h('small', {}, `«${said}»`) : null);
+/** Una riga di chi ha vinto, coi punti a destra. I Fuchi hanno la loro, col disegno davanti. */
+const pay = (members, points, drones) => (members.length ? h('div.hive-pay', {}, drones ? droneArt() : null, h('div', {}, members.map(person)), h('strong', {}, `+${number(points)}`, members.length > 1 ? h('small', {}, ' a testa') : null)) : null);
+const paid = g => [pay(g.members.filter(m => !m.drone), g.pay[0]), pay(g.members.filter(m => m.drone), g.pay[1], true)];
 const size = n => (n === 1 ? '1 risposta' : `${n} risposte`);
 
 /** L'alveare con i gruppi sotto. show(livello) scopre fin lì: 1 i Fuchi, 2 gli altri gruppi, 3 tutto. */
 function board() {
-  const { groups, loners, missing, stake } = view;
+  const { groups, loners, missing } = view;
   const hives = groups.filter(g => g.hive);
   const agree = hives.length > 0;
   const { el: top, cells } = comb();
-  const winners = hives.map(g => h('li.hive-group.hive-win', {}, h('p', {}, h('b', {}, g.label), h('small', {}, size(g.members.length))), h('div', {}, g.members.map(person)), h('strong', {}, `+${number(stake)} a testa`)));
+  const winners = hives.map(g => h('li.hive-group.hive-win', {}, h('p', {}, h('b', {}, g.label), h('small', {}, size(g.members.length))), paid(g)));
   const others = groups.filter(g => !g.hive && (g.members.length > 1 || !agree))
-    .map(g => h('li.hive-group', {}, h('p', {}, h('b', {}, g.label), h('small', {}, size(g.members.length))), h('div', {}, g.members.map(m => person({ ...m, drone: false })))));
+    .map(g => h('li.hive-group', {}, h('p', {}, h('b', {}, g.label), h('small', {}, size(g.members.length))), g.pay ? paid(g) : h('div', {}, g.members.map(person))));
   const alone = groups.filter(g => agree && g.members.length === 1);
-  const out = loners.length ? h('li.hive-group.hive-out', {}, h('p', {}, h('b', {}, loners.length > 1 ? 'Fuchi, fuori dall\'alveare' : 'Fuco, fuori dall\'alveare')),
+  const out = loners.length ? h('li.hive-group.hive-out', {}, h('p', {}, droneArt(), h('b', {}, loners.length > 1 ? 'Da soli: ora sono Fuchi' : 'Ora è un Fuco')),
     h('div', {}, alone.map(g => h('span.hive-person', {}, who(g.members[0].name), h('small', {}, g.members[0].said ?? g.label))),
       missing.map(name => h('span.hive-person', {}, who(name), h('small', {}, 'nessuna risposta'))))) : null;
   const silent = !agree && missing.length ? h('li.hive-group', {}, h('p', {}, h('b', {}, 'Senza risposta')), h('div', {}, missing.map(name => h('span.hive-person', {}, who(name))))) : null;

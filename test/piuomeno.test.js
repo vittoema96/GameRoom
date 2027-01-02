@@ -41,7 +41,7 @@ function pass(ms, online = people) {
 }
 
 test('chi sceglie prende tutto se è esatta, a scalare fino a 30 di distanza', () => {
-  assert.deepEqual([[40, 40], [40, 55], [55, 40], [40, 69], [40, 70], [0, 100]].map(([p, a]) => pickPoints(p, a, 2200)), [2200, 1100, 1100, 70, 0, 0]);
+  assert.deepEqual([[40, 40], [40, 55], [55, 40], [40, 69], [40, 70], [0, 100]].map(([p, a]) => pickPoints(p, a, 2000)), [2000, 1000, 1000, 75, 0, 0]);
 });
 
 test('le scommesse: 100 se giusta, 200 se era molto, niente se la percentuale era esatta', () => {
@@ -52,16 +52,16 @@ test('le scommesse: 100 se giusta, 200 se era molto, niente se la percentuale er
 });
 
 test('in tanti o con più turni ognuno vale meno, e il massimo della partita non cambia', () => {
-  assert.deepEqual(stakesFor(5, 1), { pick: 2200, bets: [600, 1200] });
+  assert.deepEqual(stakesFor(5, 1), { pick: 2000, bets: [500, 1000] });
   for (const count of [3, 5, 9, 20]) {
     for (const rounds of [1, 2, 3]) {
       const { pick: exact, bets } = stakesFor(count, rounds);
-      assert.ok(Math.abs(rounds * (exact + (count - 1) * bets[1]) - 7000) <= 400, `${count} ${rounds}`);
+      assert.ok(Math.abs(rounds * (exact + (count - 1) * bets[1]) - 6000) <= 25 * rounds * count, `${count} ${rounds}`);
     }
   }
   begin();
   pick(50);
-  assert.deepEqual(view(others()[0]).stakes, [800, 1600]);
+  assert.deepEqual(view(others()[0]).stakes, [675, 1350]);
 });
 
 test('le scommesse impossibili sono bloccate', () => {
@@ -97,8 +97,8 @@ test('una partita intera: un turno a testa, senza che l\'host faccia niente', ()
     pass(16_200);
   }
   assert.deepEqual([...pickers].sort(), people.map(p => p.id).sort());
-  // In 4 «molto» vale 1600: tre volte da chi scommette, più 730 a 20 di distanza.
-  assert.deepEqual(room.game.standings().map(s => s.points), [5530, 5530, 5530, 5530]);
+  // In 4 «molto» vale 1350: tre volte da chi scommette, più 675 a 20 di distanza.
+  assert.deepEqual(room.game.standings().map(s => s.points), [4725, 4725, 4725, 4725]);
   assert.equal(view(people[0]).standings.length, 4);
 });
 

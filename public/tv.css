@@ -8,6 +8,8 @@
 
 .tv { --u: min(100vw / 1920, 100dvh / 1080); --gap: calc(26 * var(--u)); overflow: hidden; }
 .tv #app { max-width: none; height: 100dvh; padding: calc(40 * var(--u)) calc(64 * var(--u)) calc(36 * var(--u)); font-size: calc(34 * var(--u)); }
+/* Il carattere dipende da --u della schermata, che fit rimpicciolisce. */
+.tv #app > section { min-height: 0; font-size: calc(34 * var(--u)); }
 .tv #app:has(.fatal) { max-width: 480px; font-size: 18px; }
 
 /* ---------- i pulsanti in basso a destra: in alto coprirebbero i secondi */
@@ -31,6 +33,7 @@
 .tv .tv-top { flex: none; display: grid; grid-template: auto auto / 1fr auto; gap: calc(14 * var(--u)) calc(30 * var(--u)); padding: 0; }
 .tv .tv-top h1 { font-size: calc(54 * var(--u)); }
 .tv .tv-top .seconds { font-size: calc(108 * var(--u)); min-width: 2.2ch; }
+.tv .track { --t: calc(2.2 * var(--u)); margin: 0; }
 .tv .ropes { gap: calc(8 * var(--u)); margin: 0; }
 .tv .ropes i { height: calc(9 * var(--u)); border-radius: calc(5 * var(--u)); }
 
@@ -41,8 +44,10 @@
 .tv-people .gone .who { text-decoration: line-through; opacity: .4; }
 .tv-foot { flex: none; display: flex; align-items: center; gap: calc(32 * var(--u)); text-align: left; }
 .tv-foot > b { flex: none; max-width: 34%; }
+.tv-foot > b:not(:has(+ ul)) { max-width: none; }
 .tv-foot .tv-people { flex: 1; }
-.tv-room { flex: none; font-size: calc(28 * var(--u)); font-weight: 700; line-height: 1.1; text-align: right; }
+/* In alcuni caratteri le lettere sporgono dalla riga: fit la prenderebbe per una schermata che non ci sta. */
+.tv-room { flex: none; overflow: clip; margin-left: auto; font-size: calc(28 * var(--u)); font-weight: 700; line-height: 1.1; text-align: right; }
 .tv-room strong { display: block; font: 400 calc(44 * var(--u))/1.1 var(--display); letter-spacing: .1em; margin-right: -.1em; }
 
 /* ---------- lobby */
@@ -77,23 +82,53 @@
 /* ---------- presentazione di un gioco e schermata di base */
 
 .tv .tv-intro { min-height: 0; }
-.tv-cover { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: calc(70 * var(--u)); align-items: center; }
-.tv .tv-cover .poster { margin: 0; }
-.tv .tv-cover .poster svg { width: auto; max-width: 100%; height: calc(440 * var(--u)); margin: 0 auto calc(20 * var(--u)); }
-.tv .tv-cover .logo { font-size: calc(118 * var(--u)) !important; }
-.tv .tv-cover .tagline { margin-top: calc(18 * var(--u)); font-size: calc(40 * var(--u)); }
-.tv-how { display: grid; gap: calc(40 * var(--u)); }
-.tv-how .clock { display: grid; grid-template-columns: 1fr auto; gap: calc(30 * var(--u)); align-items: center; }
-.tv-how .seconds { order: 2; min-width: 2.2ch; font-size: calc(80 * var(--u)); }
-.tv .tv-how .how { gap: calc(18 * var(--u)); }
-.tv .tv-how .how li { gap: calc(26 * var(--u)); padding: calc(24 * var(--u)) calc(32 * var(--u)); border-radius: calc(24 * var(--u)); font-size: calc(40 * var(--u)); }
-.tv .tv-how .how .icon { width: calc(56 * var(--u)); height: calc(56 * var(--u)); }
+.tv-cover { flex: 1; min-height: 0; display: grid; align-content: space-evenly; gap: calc(26 * var(--u)); padding-bottom: calc(18 * var(--u)); }
+.tv-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: calc(44 * var(--u)); text-align: left; }
+.tv-head > svg { width: auto; max-width: calc(330 * var(--u)); height: calc(205 * var(--u)); }
+.tv .tv-head .logo { margin: 0; width: max-content; max-width: 100%; font-size: calc(112 * var(--u)) !important; }
+.tv .tv-head .tagline { margin-top: calc(12 * var(--u)); font-size: calc(38 * var(--u)); }
+.tv-head .clock { width: calc(300 * var(--u)); display: grid; gap: calc(14 * var(--u)); justify-items: center; }
+.tv-head :is(.ropes, .track) { width: 100%; }
+.tv-head .seconds { font-size: calc(110 * var(--u)); text-align: center; }
+.tv .how { gap: calc(22 * var(--u)); }
+.tv .how ol { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(30 * var(--u)); }
+.tv .how li { grid-template-columns: minmax(0, 1fr); align-content: start; gap: calc(18 * var(--u)); padding: calc(20 * var(--u)) calc(20 * var(--u)) calc(26 * var(--u)); border-radius: calc(28 * var(--u)); text-align: center; }
+.tv .how b { font-size: calc(41 * var(--u)); }
+.tv .how li p { margin-top: calc(8 * var(--u)); font-size: calc(32 * var(--u)); }
+.tv .how-note { font-size: calc(32 * var(--u)); }
+.tv .figure { border-radius: calc(16 * var(--u)); }
 .tv-middle { flex: 1; min-height: 0; display: grid; place-content: center; justify-items: center; gap: calc(22 * var(--u)); text-align: center; }
 .tv-middle svg { width: auto; height: calc(430 * var(--u)); }
 /* Una copertina che si muove a ritmo aiuterebbe a contare. */
 .tv-blind svg, .tv-blind svg * { animation: none !important; }
 .tv-middle h2 { font-size: calc(104 * var(--u)); }
 .tv-middle p { font-size: calc(44 * var(--u)); font-weight: 700; }
+
+/* ---------- pezzi che usano più giochi: la frase sotto al titolo, il centro, le due colonne, la tabella di com'è andata */
+
+.tv-lead { flex: none; font-size: calc(40 * var(--u)); font-weight: 600; text-wrap: balance; }
+.tv-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(44 * var(--u)); align-content: center; align-items: center; }
+.tv-body.tv-sides { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tv-body > .tv-table:only-child { width: min(100%, calc(1250 * var(--u))); justify-self: center; }
+.tv-body > .tv-table.many:only-child { width: 100%; }
+.tv-table { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(10 * var(--u)); padding: 0; list-style: none; }
+.tv-table li { display: flex; align-items: center; gap: calc(20 * var(--u)); min-width: 0; padding: calc(9 * var(--u)) calc(26 * var(--u)); border-radius: calc(18 * var(--u)); background: var(--paper); }
+.tv-table .first { box-shadow: inset 0 0 0 calc(5 * var(--u)) var(--ink); }
+.tv-table i { flex: none; min-width: calc(46 * var(--u)); font: 400 calc(36 * var(--u))/1 var(--display); }
+.tv-table .who { flex: 0 1 auto; min-width: 0; }
+.tv-table .tv-text { flex: none; font-size: calc(30 * var(--u)); font-weight: 600; white-space: nowrap; }
+.tv-table li > b { flex: none; margin-left: auto; font: 400 calc(40 * var(--u))/1.1 var(--display); text-align: right; }
+.tv-table b small { display: block; font: 600 calc(22 * var(--u))/1.2 Archivo, system-ui, sans-serif; }
+.tv-table.many { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(8 * var(--u)) calc(12 * var(--u)); }
+.tv-sides .tv-table.many li { gap: calc(10 * var(--u)); padding: calc(6 * var(--u)) calc(14 * var(--u)); }
+.tv .tv-table.many .who { padding: calc(2 * var(--u)) calc(12 * var(--u)); font-size: calc(26 * var(--u)); }
+.tv-table.many i { min-width: calc(36 * var(--u)); font-size: calc(28 * var(--u)); }
+.tv-table.many .tv-text { font-size: calc(22 * var(--u)); }
+.tv-table.many li > b { font-size: calc(30 * var(--u)); }
+.tv-table.many b small { font-size: calc(18 * var(--u)); }
+.tv-absent { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--u)) calc(10 * var(--u)); font-size: calc(28 * var(--u)); font-weight: 600; }
+.tv .stk-badge, .tv .ruo-times { margin: 0; min-width: 2.4em; padding: .2em .4em .25em; border-radius: .4em; font-size: calc(32 * var(--u)); line-height: 1; text-align: center; }
+.tv .many :is(.stk-badge, .ruo-times) { font-size: calc(23 * var(--u)); }
 
 /* ---------- classifiche: le schermate sono le stesse dei telefoni */
 
@@ -119,6 +154,19 @@
 .tv :is(.final, .overall) .hint { padding: 0; font-size: calc(30 * var(--u)); }
 .tv .end { position: static; margin: auto 0 0; padding: 0; background: none; box-shadow: none; }
 
+/* Il personaggio sta a sinistra di tutto il resto, grande. Sopra le otto righe la classifica va su due colonne e il posto serve a lei. */
+.tv .crowned { display: none; }
+.tv .final:not(:has(.ranking li:nth-child(9))):has(> .crowned) { position: relative; padding-left: calc(600 * var(--u)); }
+.tv .final:not(:has(.ranking li:nth-child(9))) > .crowned { display: block; position: absolute; left: 0; top: 50%; width: calc(540 * var(--u)); margin: 0; translate: 0 -46%; }
+.tv .crowned > svg:first-child { max-height: calc(620 * var(--u)); }
+.tv .crown { top: calc(-96 * var(--u)); width: calc(170 * var(--u)); margin-left: calc(-85 * var(--u)); }
+.tv .crowned ~ .nickname { padding: calc(6 * var(--u)) calc(34 * var(--u)) calc(10 * var(--u)); }
+.tv .night { min-height: 0; flex: none; gap: calc(26 * var(--u)); padding: 0; }
+.tv .night b { font-size: calc(44 * var(--u)); }
+.tv .night div { gap: calc(14 * var(--u)); }
+.tv .night i { flex: none; width: calc(76 * var(--u)); border-radius: calc(20 * var(--u)); }
+.tv .medals :is(.gold, .silver, .bronze) > i { width: calc(56 * var(--u)); height: calc(56 * var(--u)); }
+
 /* ---------- dopo aver ricaricato il browser non suona finché non si clicca */
 
 .tv-unmute { position: fixed; left: 50%; top: calc(16 * var(--u)); z-index: 6; display: flex; align-items: center; gap: calc(14 * var(--u)); padding: calc(10 * var(--u)) calc(26 * var(--u)); border-radius: calc(16 * var(--u)); font-size: calc(28 * var(--u)); font-weight: 700; color: var(--paper); background: var(--ink); transform: translateX(-50%); cursor: pointer; }
@@ -127,3 +175,9 @@
 .tv :has(> .ranking li:nth-child(17)) .podium h1 { padding-block: calc(6 * var(--u)) calc(10 * var(--u)); font-size: calc(54 * var(--u)); }
 .tv :has(> .ranking li:nth-child(17)) :is(.title, .nickname) { font-size: calc(34 * var(--u)); }
 .tv :has(> .ranking li:nth-child(17)) .ranking li { padding-block: calc(3 * var(--u)); }
+
+/* ---------- da dove vengono i punti */
+
+.tv .parts > div { gap: calc(5 * var(--u)); }
+.tv .parts span { gap: 0 calc(8 * var(--u)); padding-top: calc(4 * var(--u)); border-top-width: calc(7 * var(--u)); font-size: calc(22 * var(--u)); }
+.tv .parts b { font-size: calc(25 * var(--u)); }

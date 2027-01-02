@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { GameError } from '../src/errors.js';
-import { COUNT_MS, stakeFor } from '../src/games/stella/game.js';
+import { COUNT_MS, Stella } from '../src/games/stella/game.js';
 import { REVIEWS } from '../src/games/stella/reviews.js';
 import { Room } from '../src/room.js';
 import { seeded } from './seeded.js';
@@ -45,17 +45,37 @@ test('le quattro risposte sono le stesse per tutti, e fa punti solo chi indovina
   vote(people[2], no[0]);
   vote(people[3], no[1]);
   assert.equal(phase(), 'RESULT');
-  assert.deepEqual(points(), [stakeFor(8), 0, 0, 0]);
+  assert.deepEqual(points(), [800, 0, 0, 0]);
   const v = view(people[1]);
   assert.equal(v.right, ok);
   assert.deepEqual(v.voters[no[0]], ['Leo', 'Vi']);
   assert.deepEqual(v.order, [no[2], no[1], no[0]], 'cadono dalla meno votata');
-  assert.equal(v.gain, 0);
+  assert.equal(v.gain, null);
   assert.ok(v.url.startsWith('https://'));
 });
 
-test('se indovinano tutti sempre, la partita vale circa 7000 punti', () => {
-  for (const rounds of [3, 5, 8, 12, 25]) assert.ok(Math.abs(stakeFor(rounds) * rounds - 7000) <= 125, String(rounds));
+test('tra chi indovina conta la velocità, e cambiando idea vale l\'ultima scelta', () => {
+  begin();
+  const ok = right();
+  const no = (ok + 1) % 4;
+  vote(people[1], ok);
+  pass(2000);
+  vote(people[2], ok);
+  pass(2000);
+  vote(people[1], no);
+  vote(people[1], ok);
+  vote(people[2], ok);
+  pass(2000);
+  vote(people[0], ok);
+  vote(people[3], no);
+  assert.deepEqual(points(), [650, 700, 800, 0]);
+  assert.deepEqual(view(people[1]).gain, { right: 600, fast: 100 });
+  assert.deepEqual(view(people[3]).fast, [{ name: 'Vi', points: 200 }, { name: 'Leo', points: 100 }, { name: 'Ada', points: 50 }]);
+});
+
+test('se indovinano tutti sempre, la partita vale circa 6000 punti', () => {
+  assert.deepEqual([5, 8, 12].map(ROUNDS => Stella.worth({ ROUNDS }, 6)), [{ right: 900, podio: [300, 150, 75] }, { right: 600, podio: [200, 100, 50] }, { right: 400, podio: [100, 50, 25] }]);
+  assert.deepEqual(Stella.worth({ ROUNDS: 8 }, 1), { right: 800, podio: [] }, 'da soli non c\'è un podio');
 });
 
 test('mentre si sceglie si vedono le stelle, ma non la risposta, la fonte o i voti', () => {
@@ -72,7 +92,7 @@ test('si può cambiare idea, e chi non risponde non blocca gli altri', () => {
   vote(people[0], right());
   pass(21_200);
   assert.equal(phase(), 'RESULT');
-  assert.equal(points()[0], stakeFor(8));
+  assert.equal(points()[0], 800);
   assert.deepEqual(view(people[0]).missing, ['Leo', 'Vi', 'Zoe']);
   pass(COUNT_MS + 10_200);
   assert.equal(phase(), 'GUESS');

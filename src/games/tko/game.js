@@ -1,7 +1,7 @@
 import { GameError } from '../../errors.js';
 import { Game } from '../../game.js';
 import { integer, list } from '../../input.js';
-import { tens } from '../../points.js';
+import { rounded } from '../../points.js';
 import { shuffle } from '../../random.js';
 import { setting } from '../../settings.js';
 import { EMPTY_SHEET, isBlank, parseSheet } from '../../sheet.js';
@@ -24,10 +24,10 @@ export const PODIUM_MS = 7000;
 /**
  * Punti di una maglietta in un round per chi compone, disegna e scrive: tutti se in ogni incontro la votano tutti, altrimenti
  * in proporzione ai voti che prende in media. Così non conta quanti incontri fa, e in tanti non valgono più che in pochi. Poi
- * quelli di ogni titolo di fine round e della campionessa della finale. Chi compone arriva a 5200; il resto fino a MAX_POINTS
+ * quelli di ogni titolo di fine round e della campionessa della finale. Chi compone arriva a 4500; il resto fino a GAME_POINTS
  * viene dai suoi disegni e slogan sulle magliette degli altri.
  */
-export const POINTS = { maker: 1700, artist: 850, writer: 850, title: 300, champion: 600 };
+export const POINTS = { maker: 1500, artist: 750, writer: 750, title: 250, champion: 500 };
 /** Con un round solo mancano il secondo e la finale: tutto vale di più, così la partita intera pesa uguale. */
 const SINGLE_ROUND = 2;
 /** Disegni dell'archivio chiesti in più, se qualche telefono sparisce prima di mandarli. */
@@ -276,7 +276,7 @@ export class Tko extends Game {
   // ---------------------------------------------------------------- fasi
 
   start() {
-    for (const p of this.players) p.game.points = 0;
+    for (const p of this.players) Object.assign(p.game, { points: 0, why: {} });
     this.#startRound();
   }
 
@@ -284,7 +284,7 @@ export class Tko extends Game {
     this.gameRound++;
     this.drawRound = 1;
     this.shirts = [];
-    for (const p of this.players) Object.assign(p.game, freshRound(), { before: p.game.points });
+    for (const p of this.players) Object.assign(p.game, freshRound(), { before: p.game.points, why: {} });
     this.enter('DRAW', this.settings.DRAW_SECONDS * 1000);
   }
 
@@ -455,7 +455,7 @@ export class Tko extends Game {
     const { pairs, winners } = this.finals;
     if (this.matchIndex === FINAL_MATCHES) {
       const champion = this.#shirt(this.winner);
-      this.#award(champion.maker, POINTS.champion);
+      this.#award(champion.maker, POINTS.champion, 'titles');
       this.event(`Campionessa: ${this.#label(champion)}`);
       this.finish();
       return;
@@ -489,7 +489,7 @@ export class Tko extends Game {
     // l'ultima rimasta, poi a chi ha preso più voti.
     const [streak] = [...this.shirts].sort((a, b) => b.wins - a.wins || last(a) - last(b) || b.votes - a.votes);
     this.#payShirts();
-    for (const s of [ranking[0], streak]) this.#award(s.maker, POINTS.title);
+    for (const s of [ranking[0], streak]) this.#award(s.maker, POINTS.title, 'titles');
     this.results.push({ round: this.gameRound, streak: streak.id, ranking });
     this.event(`Round ${this.gameRound}: ultima rimasta ${this.#label(ranking[0])}, serie più lunga ${this.#label(streak)}`);
     if (this.gameRound < this.settings.ROUNDS) this.#break('DRAW', PODIUM_MS);
@@ -533,18 +533,21 @@ export class Tko extends Game {
   }
 
   /** I pezzi del gioco non hanno autore, quindi non danno punti a nessuno. */
-  #award(id, points) {
+  #award(id, points, reason) {
     const p = this.players.find(x => x.id === id);
-    if (p) p.game.points += tens(points * (this.settings.ROUNDS > 1 ? 1 : SINGLE_ROUND));
+    if (!p) return;
+    const worth = rounded(points * (this.settings.ROUNDS > 1 ? 1 : SINGLE_ROUND));
+    p.game.points += worth;
+    p.game.why[reason] = (p.game.why[reason] ?? 0) + worth;
   }
 
   /** A fine round ogni maglietta paga chi l'ha fatta. Con più magliette a testa ognuna vale meno. */
   #payShirts() {
     for (const s of this.shirts) {
       const part = s.shares / Math.max(1, s.matches) / this.settings.SHIRTS;
-      this.#award(s.maker, POINTS.maker * part);
-      this.#award(this.pieces.get(s.drawing).author, POINTS.artist * part);
-      this.#award(s.slogan.author, POINTS.writer * part);
+      this.#award(s.maker, POINTS.maker * part, 'shirts');
+      this.#award(this.pieces.get(s.drawing).author, POINTS.artist * part, 'drawings');
+      this.#award(s.slogan.author, POINTS.writer * part, 'slogans');
     }
   }
 
@@ -620,7 +623,7 @@ export class Tko extends Game {
         if (withDrafts) v.draft = me.game.shirtDraft;
         break;
       case 'BREAK':
-        if (this.next === 'DRAW' || this.next === 'FINALS') Object.assign(v, { results: this.#resultsView(), ranking: this.ranking(), gain: me.game.points - me.game.before });
+        if (this.next === 'DRAW' || this.next === 'FINALS') Object.assign(v, { results: this.#resultsView(), gain: me.game.points - me.game.before, why: me.game.why });
         if (this.next === 'FINALS') v.semifinals = this.#semifinalsView();
         v.shirts = this.settings.SHIRTS;
         v.written = this.players.reduce((sum, p) => sum + p.game.slogans.length, 0);
@@ -642,7 +645,8 @@ export class Tko extends Game {
     if (phase === 'DRAW') Object.assign(v, { round: this.drawRound, rounds: drawingsIn(this.settings, this.gameRound) });
     else if (phase === 'FINAL') Object.assign(v, this.#endView());
     else if (phase === 'BREAK') {
-      if (next === 'DRAW' || next === 'FINALS') Object.assign(v, { results: this.#resultsView(), ranking: this.ranking() });
+      v.shirts = this.settings.SHIRTS;
+      if (next === 'DRAW' || next === 'FINALS') Object.assign(v, { results: this.#resultsView() });
       if (next === 'FINALS') v.semifinals = this.#semifinalsView();
     } else if (['LOOK', 'VOTE', 'RESULT'].includes(phase)) v.match = this.#matchView({ game: {} });
     return v;

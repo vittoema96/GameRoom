@@ -21,12 +21,13 @@ function night(points, seed = 3) {
 
 test('casa vuota: il bottino si divide; casa sorvegliata: si paga la multa', () => {
   const { room, people, plan, change } = night([4000, 2000, 2000, 1000]);
-  assert.equal(room.game.loot, 500);
+  assert.equal(room.game.loot, 800);
   plan(0, 1); plan(1, 'guard'); plan(2, 0); plan(3, 0);
-  // 0 paga 500 a 1, e gli altri due gli svuotano la casa.
+  // 0 paga 800 a 1, e gli altri due gli svuotano la casa.
   assert.equal(room.game.phase, 'DAWN');
-  assert.deepEqual(change(), [-1000, 500, 250, 250]);
-  assert.deepEqual(room.view(people[0]).houses.map(h => [h.name, h.guarded, h.total]), [['G1', true, 500], ['G0', false, 500]]);
+  assert.deepEqual(change(), [-1600, 800, 400, 400]);
+  assert.deepEqual(room.view(people[0]).houses.map(h => [h.name, h.guarded, h.total]), [['G1', true, 800], ['G0', false, 800]]);
+  assert.deepEqual(room.view(people[0]).houses.map(h => h.shares), [[800], [400, 400]]);
 });
 
 test('i piani sono segreti, e non si deruba sé stessi né chi non ha niente', () => {
@@ -40,7 +41,7 @@ test('i piani sono segreti, e non si deruba sé stessi né chi non ha niente', (
   // Chi non ha niente può rubare; chi non sceglie fa la guardia, e dal ladro senza punti non prende niente.
   plan(2, 1);
   room.debugSkip();
-  assert.deepEqual(room.game.nights[0].change, { [people[0].id]: -250, [people[1].id]: 250, [people[2].id]: 0 });
+  assert.deepEqual(room.game.nights[0].change, { [people[0].id]: -400, [people[1].id]: 400, [people[2].id]: 0 });
 });
 
 test('tante notti: la somma dei punti non cambia e nessuno va sotto zero, anche riaprendo la partita', () => {

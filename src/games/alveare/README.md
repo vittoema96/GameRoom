@@ -1,7 +1,7 @@
 # Mente Alveare
 
 Esce una domanda senza risposta giusta, come «Il nome tipico di un ex stronzo». Non si risponde quello che si pensa, ma quello che
-scriveranno gli altri: fa punti solo il gruppo più numeroso.
+scriveranno gli altri: fanno punti i due gruppi più numerosi.
 
 | Fase | Durata | Note |
 |---|---|---|
@@ -10,9 +10,10 @@ scriveranno gli altri: fa punti solo il gruppo più numeroso.
 
 Le domande sono 5 in una partita corta, 8 in una media e 12 in una lunga; a mano da 3 a 25. L'host cambia numero e durate in lobby.
 
-- 7000 punti divisi tra le domande (`stakeFor`), pieni a ognuno del gruppo più numeroso. A pari merito li prendono tutti i gruppi in testa.
+- Con 8 domande, 800 punti a ognuno del gruppo più numeroso e 400 a ognuno del secondo, se sono almeno in due (`worth`). A pari merito i punti
+  sono gli stessi per tutti i gruppi a pari.
   Uno da solo non è un gruppo: se le risposte sono tutte diverse non succede niente.
-- **Fuco:** chi resta da solo, o non risponde, mentre gli altri fanno un alveare. La sua prossima vincita vale la metà, poi rientra. I Fuchi
+- **Fuco:** chi resta da solo, o non risponde, mentre gli altri fanno un alveare. La sua prossima vincita vale la metà, poi torna come gli altri. I Fuchi
   possono essere più d'uno, e lo si resta finché non si fanno punti.
 - **Risposte uguali:** `answers.js` mette insieme singolari e plurali, articoli, errori di battitura, sinonimi e risposte più lunghe («gelato al
   cioccolato»). Nel dubbio le lascia separate, perché l'host può unirle ma non dividerle. Non usa il confronto di Bugiardo, per cui «pesce» e

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { GameError } from '../src/errors.js';
 import { CARDS, SENTENCES } from '../src/games/cattive/deck.js';
-import { HAND, MAX_LENGTH, MAX_SCREENS, pointsFor, RANDO, screensFor, stakesFor } from '../src/games/cattive/game.js';
+import { HAND, MAX_LENGTH, MAX_SCREENS, pointsFor, RANDO, screensFor } from '../src/games/cattive/game.js';
 import { MAX_NAME, Room } from '../src/room.js';
 import { seeded } from './seeded.js';
 
@@ -164,13 +164,12 @@ test('si vota una carta, mai la propria, e si può cambiare', () => {
 });
 
 test('i punti vanno dalla più votata all\'ultima votata, a distanze uguali', () => {
-  const stakes = stakesFor(8);
-  assert.deepEqual(stakes, { first: 700, last: 300 });
-  assert.deepEqual(pointsFor([5, 3, 1, 0], stakes), [700, 500, 300, 0]);
-  assert.deepEqual(pointsFor([2, 2, 1], stakes), [700, 700, 300]);
-  assert.deepEqual(pointsFor([1, 1, 0], stakes), [700, 700, 0]);
-  assert.deepEqual(pointsFor([0, 0], stakes), [0, 0]);
-  for (const rounds of [3, 5, 8, 12, 15]) assert.ok(Math.abs(stakesFor(rounds).first * rounds - 5600) <= 80, String(rounds));
+  assert.deepEqual(pointsFor([5, 3, 1, 0], 800), [800, 400, 200, 0]);
+  assert.deepEqual(pointsFor([3, 2, 1, 1, 0], 1200), [1200, 600, 300, 300, 0]);
+  assert.deepEqual(pointsFor([4, 3, 2, 1, 0], 1200), [1200, 600, 300, 0, 0]);
+  assert.deepEqual(pointsFor([2, 2, 1, 0], 800), [800, 800, 200, 0]);
+  assert.deepEqual(pointsFor([1, 1, 0], 800), [800, 800, 0]);
+  assert.deepEqual(pointsFor([0, 0], 800), [0, 0]);
 });
 
 test('vince la carta più votata', () => {
@@ -179,11 +178,11 @@ test('vince la carta più votata', () => {
   const [ada, leo, vi] = people;
   voteAll([leo, ada, ada, ada]);
   assert.equal(phase(), 'RESULT');
-  assert.deepEqual(points(), [700, 300, 0, 0]);
+  assert.deepEqual(points(), [800, 400, 0, 0]);
   const v = view(vi);
   assert.deepEqual(v.winners.map(k => v.board[k].name), ['Ada']);
   assert.equal(v.board.find(c => c.rando).name, RANDO);
-  assert.deepEqual([v.shame, v.gain, view(ada).gain], [false, 0, 700]);
+  assert.deepEqual([v.shame, v.gain, view(ada).gain], [false, 0, 800]);
 });
 
 test('se il banco vince da solo nessuno fa punti', () => {
@@ -201,7 +200,7 @@ test('a pari merito col banco vince il giocatore', () => {
   begin();
   toVote();
   voteAll([null, null, people[0], people[0]]);
-  assert.deepEqual(points(), [700, 0, 0, 0]);
+  assert.deepEqual(points(), [800, 0, 0, 0]);
   const v = view(people[0]);
   assert.equal(v.shame, false);
   assert.deepEqual(v.winners.map(k => v.board[k].name), ['Ada']);

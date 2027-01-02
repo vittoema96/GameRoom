@@ -4,21 +4,20 @@ import { clamp, HOLDS, LAND_MS, needle } from '/needle.js';
 import { act, draftSaver, finalScreen, header, number, progress, roster, score, screen, toast, view, who } from '/room.js';
 import { buzz, play } from '/sound.js';
 import { cover } from './cover.js';
+import { how } from './how.js';
 import { finale, music } from './music.js';
+import { timer } from './timer.js';
 import { tv } from './tv.js';
 
 /** Le schermate di Più o Meno. Le regole stanno in src/games/piuomeno. */
 export const piuomeno = {
   cover,
+  timer,
   music,
   finale,
   // Il tempo lo vede solo chi deve rispondere, ma la musica è la stessa per tutti.
   tense: ['PICK', 'GUESS'],
-  how: [
-    ['sliders', 'A turno uno spara una percentuale'],
-    ['plus', 'Gli altri dicono: di più o di meno?'],
-    ['crown', 'Più ci vai vicino, più punti fai'],
-  ],
+  how,
 
   nickname: many => (many ? 'Istituti di sondaggi viventi' : 'Istituto di sondaggi vivente'),
 
@@ -185,10 +184,10 @@ function betScreen() {
       button.setAttribute('aria-pressed', String(bet === b));
     });
     others.update();
-    count.textContent = screen?.expired ? 'Tempo scaduto!' : bet === null ? 'La risposta vera è…' : `${answered()}. Puoi ancora cambiare`;
+    count.textContent = screen?.expired ? 'Tempo scaduto!' : bet === null ? answered() : `${answered()}. Puoi ancora cambiare`;
   };
   return {
-    el: h('section.pom-bets', {}, header(turnLabel()), others.el, question(), chosen(who(view.pickerName), ' dice'), meter().el, h('div.pom-buttons', {}, buttons), count),
+    el: h('section.pom-bets', {}, header(turnLabel()), others.el, question(), chosen(who(view.pickerName), ' dice'), meter().el, h('p.pom-ask', {}, 'La risposta vera è…'), h('div.pom-buttons', {}, buttons), count),
     update: paint,
   };
 }
@@ -253,10 +252,10 @@ export function swing(onLand) {
 /** Chi ha detto cosa e quanto ha preso, e se la percentuale era esatta. */
 export function verdicts() {
   const { answer, pick, pickPoints, bets } = view;
-  const row = ({ bet, points, players }) => h(`li${points ? '.right' : ''}`, {},
+  const row = ({ bet, points, players }) => h(`li${points ? '.right' : ''}${players.some(p => p.id === view.me) ? '.pom-own' : ''}`, {},
     h('b', {}, LABELS[bet]), h('span', {}, players.map(p => who(p.name))), h('em', {}, points ? `+${number(points)}` : '0'));
   return [h('ul.pom-rows', {},
-    h(`li.picker${pickPoints ? '.right' : ''}`, {}, h('b', {}, `Ha detto ${pick}%`), h('span', {}, who(view.pickerName)), h('em', {}, pickPoints ? `+${number(pickPoints)}` : '0')),
+    h(`li.picker${pickPoints ? '.right' : ''}${mine() ? '.pom-own' : ''}`, {}, h('b', {}, `Ha detto ${pick}%`), h('span', {}, who(view.pickerName)), h('em', {}, pickPoints ? `+${number(pickPoints)}` : '0')),
     bets.filter(b => b.players.length).sort((a, b) => b.points - a.points).map(row)),
   answer === pick ? h('p.hint', {}, 'Percentuale esatta: gli altri restano a zero!') : null];
 }

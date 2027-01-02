@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { GameError } from '../src/errors.js';
 import { group } from '../src/games/alveare/answers.js';
-import { COUNT_MS, droneStakeFor, HOLD_MS, MAX_LENGTH, MERGE_MS, stakeFor } from '../src/games/alveare/game.js';
+import { COUNT_MS, HOLD_MS, MAX_LENGTH, MERGE_MS } from '../src/games/alveare/game.js';
 import { QUESTIONS } from '../src/games/alveare/questions.js';
 import { Room } from '../src/room.js';
 import { seeded } from './seeded.js';
@@ -18,8 +18,8 @@ beforeEach(() => {
   room.choose(people[0], ['alveare']);
 });
 
-const FULL = stakeFor(8);
-const HALF = droneStakeFor(8);
+const FULL = 800;
+const HALF = 400;
 const refused = run => assert.throws(run, GameError);
 const view = p => room.view(p, false);
 const phase = () => room.game.phase;
@@ -40,15 +40,15 @@ function pass(ms, online = people) {
   }
 }
 
-test('fa punti solo il gruppo più numeroso, e chi resta da solo diventa un Fuco', () => {
+test('pieni al gruppo più numeroso, metà al secondo, e chi resta da solo diventa un Fuco', () => {
   begin();
   all('zorp', 'Zorp', 'zorp', 'blik', 'blik');
   assert.equal(phase(), 'RESULT');
-  assert.deepEqual(points(), [FULL, FULL, FULL, 0, 0]);
+  assert.deepEqual(points(), [FULL, FULL, FULL, HALF, HALF]);
   assert.deepEqual(view(people[0]).loners, [], 'in due non si è soli');
   room.debugSkip();
   all('zorp', 'zorp', 'blik', 'blik', 'frum');
-  assert.deepEqual(points(), [2 * FULL, 2 * FULL, 2 * FULL, FULL, 0], 'a pari merito vincono tutti');
+  assert.deepEqual(points(), [2 * FULL, 2 * FULL, 2 * FULL, HALF + FULL, HALF], 'a pari merito vincono tutti');
   assert.deepEqual(view(people[0]).loners, ['Ugo']);
   room.debugSkip();
   assert.ok(view(people[4]).drone && !view(people[0]).drone);
@@ -59,7 +59,7 @@ test('la prossima vincita di un Fuco vale la metà, poi torna tutto come prima',
   begin();
   all('zorp', 'zorp', 'zorp', 'zorp', 'frum');
   room.debugSkip();
-  all('zorp', 'zorp', 'zorp', 'blik', 'blik');
+  all('zorp', 'zorp', 'zorp', 'zorp', 'blik');
   assert.equal(points()[4], 0);
   room.debugSkip();
   assert.ok(view(people[4]).drone, 'finché non vince resta Fuco');
@@ -70,6 +70,17 @@ test('la prossima vincita di un Fuco vale la metà, poi torna tutto come prima',
   assert.ok(!view(people[4]).drone);
   all('zorp', 'zorp', 'zorp', 'zorp', 'zorp');
   assert.equal(points()[4], HALF + FULL);
+});
+
+test('anche nel secondo gruppo un Fuco prende la metà, e poi non lo è più', () => {
+  begin();
+  all('zorp', 'zorp', 'zorp', 'zorp', 'frum');
+  room.debugSkip();
+  all('zorp', 'zorp', 'zorp', 'blik', 'blik');
+  assert.deepEqual(points().slice(3), [FULL + HALF, HALF / 2]);
+  assert.deepEqual(view(people[0]).groups.map(g => g.pay), [[FULL, HALF], [HALF, HALF / 2]]);
+  room.debugSkip();
+  assert.ok(!view(people[4]).drone);
 });
 
 test('tutte diverse: niente punti e niente Fuchi', () => {
@@ -112,7 +123,7 @@ test('l\'host unisce due gruppi dopo la rivelazione, può annullare, e i punti s
   act(people[1], 'next', { beat: room.game.beat });
   merge(people[0], 'Blik', 'Zorp');
   assert.deepEqual(labels(people[3]), ['Zorp 3', 'Quax 2']);
-  assert.deepEqual(points(), [FULL, FULL, FULL, 0, 0]);
+  assert.deepEqual(points(), [FULL, FULL, FULL, HALF, HALF]);
   assert.deepEqual(view(people[0]).loners, []);
   assert.ok(view(people[0]).remainingMs >= MERGE_MS);
   assert.equal(view(people[0]).nextMs, 0, 'la rivelazione non ricomincia');
@@ -122,7 +133,7 @@ test('l\'host unisce due gruppi dopo la rivelazione, può annullare, e i punti s
   refused(() => act(people[0], 'unmerge'));
   merge(people[0], 'Blik', 'Quax');
   room.debugSkip();
-  assert.deepEqual(points(), [0, 0, FULL, FULL, FULL]);
+  assert.deepEqual(points(), [HALF, HALF, FULL, FULL, FULL]);
   refused(() => act(people[0], 'merge', { from: 0, to: 1, count: 2 }));
 });
 

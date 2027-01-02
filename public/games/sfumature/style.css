@@ -19,8 +19,6 @@
 [data-skin=sfumature] .logo { width: max-content; max-width: 100%; margin: 0 auto; font-size: min(12vw, 52px); text-shadow: none; color: transparent; background: var(--steps); -webkit-background-clip: text; background-clip: text; }
 [data-skin=sfumature] .about > b { font-size: 19px; }
 [data-skin=sfumature] .big { font-size: 18px; }
-/* I colori restano fermi e si consumano uno alla volta, da destra, invece di stringersi tutti insieme. */
-[data-skin=sfumature] .ropes i { background: var(--steps); transform: none; clip-path: inset(0 calc(100% - 100% * var(--left, 1)) 0 0 round 2px); transition: clip-path .2s linear; }
 /* Il carattere è largo, e l'indizio può avere venti lettere. */
 [data-skin=sfumature] .card div { padding-inline: 13%; }
 [data-skin=sfumature] .card b { font-size: min(9vw, 40px); line-height: 1.1; overflow-wrap: anywhere; }
@@ -97,10 +95,10 @@
 .sfu-result .sfu-board { flex: none; height: max(300px, 50dvh); }
 .sfu-note { min-height: 44px; display: grid; place-items: center; font-weight: 700; }
 .sfu-list { list-style: none; padding: 0; display: grid; gap: 5px; }
-.sfu-list li { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 4px 12px; border-radius: 8px; background: var(--paper); }
+.sfu-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 38px; padding: 4px 12px; border-radius: 8px; background: var(--paper); }
 .sfu-list .sfu-own { box-shadow: 0 0 0 3px var(--ink); }
 .sfu-list small { font-size: 13px; }
-.sfu-list b { margin-left: auto; font: 400 16px/1 var(--display); }
+.sfu-list li > b { margin-left: auto; font: 400 16px/1 var(--display); }
 .sfu-list .sfu-missing { flex-wrap: wrap; font-size: 14px; }
 
 /* ---------- il campionario finale */
@@ -120,3 +118,32 @@
   .sfu-chip span:not(.who) { font-size: 14px; }
   .sfu-options { min-height: 130px; }
 }
+
+/* ---------- schermo comune */
+
+.sfu-tv { min-height: 0; }
+.sfu-tv-stage { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: calc(50 * var(--u)); }
+.tv .sfu-board { min-height: 0; height: 100%; border-radius: calc(18 * var(--u)); }
+.tv .sfu-cells { border-radius: calc(18 * var(--u)); }
+.tv .sfu-pin { width: calc(46 * var(--u)); height: calc(46 * var(--u)); margin: -23u; border-width: calc(4 * var(--u)) !important; font-size: calc(25 * var(--u)); line-height: calc(38 * var(--u)); }
+.sfu-tv-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: calc(36 * var(--u)); }
+.sfu-tv-side > * { flex: none; }
+.tv .sfu-chip { border-radius: calc(20 * var(--u)); }
+.tv .sfu-chip > i { width: calc(250 * var(--u)); min-height: calc(250 * var(--u)); font-size: calc(110 * var(--u)); }
+.tv .sfu-chip > div { padding: calc(24 * var(--u)) calc(36 * var(--u)); gap: calc(10 * var(--u)); }
+.tv .sfu-chip b { font-size: calc(70 * var(--u)); }
+.tv .sfu-chip span:not(.who) { font-size: calc(48 * var(--u)); }
+.tv .sfu-chip small { font-size: calc(30 * var(--u)); }
+.tv .sfu-chip .who { font-size: calc(30 * var(--u)); padding: calc(2 * var(--u)) calc(14 * var(--u)); border-radius: calc(12 * var(--u)); }
+.sfu-tv-say { font: 400 calc(50 * var(--u))/1.25 var(--display); text-align: center; text-wrap: balance; }
+.sfu-tv-side:has(.tv-table) { gap: calc(20 * var(--u)); }
+.sfu-tv-side:has(.tv-table) .sfu-chip > i { width: calc(170 * var(--u)); min-height: calc(150 * var(--u)); }
+.sfu-tv-side:has(.tv-table) .sfu-chip b { font-size: calc(50 * var(--u)); }
+.sfu-tv-side:has(.tv-table) .sfu-chip span:not(.who) { font-size: calc(36 * var(--u)); }
+.sfu-tv-side .tv-table.many li { gap: calc(10 * var(--u)); padding: calc(5 * var(--u)) calc(14 * var(--u)); }
+
+/* ---------- il tempo che scorre e il pulsante principale, a tema */
+
+[data-skin=sfumature] .track > i { height: calc(10 * var(--t)); background: var(--steps); }
+[data-skin=sfumature] .big { padding-bottom: 20px; overflow: hidden; }
+[data-skin=sfumature] .big::after { inset: auto 0 0; height: 13px; border: 0; border-radius: 0; opacity: 1; background: var(--steps); }

@@ -1,28 +1,26 @@
 import { h } from '/dom.js';
 import { act, header, me, number, progress, roster, screen, view, who } from '/room.js';
 import { play } from '/sound.js';
-import { betScreen, myOutcome, nobody, outcomes } from '/stakes.js';
-import { fit, footer, heading } from '/tv-parts.js';
+import { betScreen, betTv, myOutcome, nobody, nobodyTv, outcomes, outcomesTv } from '/stakes.js';
+import { footer, heading, squeeze } from '/tv-parts.js';
 import { drawBridge } from './bridge.js';
 import { cover } from './cover.js';
+import { how } from './how.js';
 import { finale, music } from './music.js';
+import { timer } from './timer.js';
 
 /** Le schermate di Lastre di Vetro. Le regole stanno in src/games/lastre. */
 export const lastre = {
   cover,
+  timer,
   music,
   finale,
-  how: [
-    ['hidden', 'Punta in segreto fino a un sesto dei punti del primo, oppure salta'],
-    ['dice', 'A ogni salto scegli una lastra su tre: una si rompe, e chi c\'è sopra perde la puntata'],
-    ['up', 'Chi resta in piedi moltiplica: ×1,5, poi ×2,5, poi ×4'],
-    ['check', 'Dal secondo salto puoi fermarti e incassare'],
-  ],
+  how,
 
   nickname: tanti => (tanti ? 'Piedi di piuma' : 'Piede di piuma'),
 
-  screens: { BET: () => betScreen({ share: 'un sesto' }), JUMP: jumpScreen, FALL: fallScreen, END: endScreen },
-  tv: { JUMP: tvJump, FALL: tvFall },
+  screens: { BET: () => betScreen({ scene: drawBridge(view).el, ends: bet => [['Se arrivi in fondo', view.points + bet * (view.pays.at(-1) - 1)], ['Se cadi', view.points - bet]] }), JUMP: jumpScreen, FALL: fallScreen, END: endScreen },
+  tv: { BET: () => betTv(drawBridge(view).el), JUMP: tvJump, FALL: tvFall, END: tvEnd },
 
   key: v => `${v.phase}/${v.rows?.length ?? 0}`,
 
@@ -95,16 +93,25 @@ function endScreen() {
 function tvJump() {
   const walking = p => view.people.some(x => x.id === p.id && !x.end);
   const foot = footer(() => progress('scelto', walking));
-  const el = h('section.las-tv', {}, heading(`Salto ${view.rows.length + 1} di ${view.pays.length}`), drawBridge(view).el, view.rows.length ? crowd() : null, foot.el);
-  requestAnimationFrame(() => fit(el));
+  const el = h('section.las-tv', {}, heading(`Salto ${view.rows.length + 1} di ${view.pays.length}`), h('p.tv-lead', {}, 'Scegliete una lastra: una si romperà'), drawBridge(view).el, view.rows.length ? crowd() : null, foot.el);
+  squeeze(el);
   return { el, update: foot.update };
 }
 
 function tvFall() {
   const people = h('div');
   const foot = footer();
-  const bridge = drawBridge(view, { falling: true, past: view.totalMs - view.remainingMs, done: () => { people.replaceChildren(crowd()); requestAnimationFrame(() => fit(el)); } });
+  const bridge = drawBridge(view, { falling: true, past: view.totalMs - view.remainingMs, done: () => { people.replaceChildren(crowd()); requestAnimationFrame(() => squeeze(el)); } });
   const el = h('section.las-tv', {}, heading('Chi cade?'), bridge.el, people, foot.el);
-  requestAnimationFrame(() => fit(el));
+  squeeze(el);
   return { el, update: foot.update, close: bridge.close };
+}
+
+function tvEnd() {
+  const { results } = view;
+  if (!results.length) return nobodyTv('Il ponte resta intero');
+  const foot = footer();
+  const el = h('section.las-tv', {}, heading('Com\'è andata'), h('div.tv-body', {}, outcomesTv(results)), foot.el);
+  squeeze(el, '.tv-body');
+  return { el, update: foot.update };
 }

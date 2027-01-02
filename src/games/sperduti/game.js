@@ -2,16 +2,12 @@ import { distance, REVEAL_MS, revealMs, wrap, ZOOM_MS } from '../../../public/ga
 import { GameError } from '../../errors.js';
 import { Game } from '../../game.js';
 import { integer } from '../../input.js';
-import { MAX_POINTS, tens } from '../../points.js';
+import { nearAndPodium, podium, rounded } from '../../points.js';
 import { setting } from '../../settings.js';
-import { orderPoints } from '../stime/game.js';
 import { plan, search, spare } from './spots.js';
 
-/** Punti in palio a posto per l'ordine, e altrettanti per la distanza, in una partita di rounds posti. */
-export const stakeFor = rounds => tens(MAX_POINTS / 2 / rounds);
-
 /** Punti per la distanza: il 95% a 100 km, il 78% a 500, il 37% a 2000, l'8% a 5000. */
-export const closePoints = (km, stake) => tens(stake * Math.exp(-km / 2000));
+export const closePoints = (km, stake) => rounded(stake * Math.exp(-km / 2000));
 
 /** Dopo tante richieste andate male, in tutta la partita, si usano quelle di riserva senza più chiedere. */
 const MAX_FAILED = 4;
@@ -33,6 +29,8 @@ export class Sperduti extends Game {
   static SHOWS = ['RESULT'];
 
   static lengths() { return { short: { ROUNDS: 3 }, medium: { ROUNDS: 5 }, long: { ROUNDS: 8 } }; }
+
+  static worth({ ROUNDS }, n) { return nearAndPodium(ROUNDS, n); }
 
   static QUICK = { GUESS_SECONDS: 40, RESULT_SECONDS: 4 };
 
@@ -134,13 +132,12 @@ export class Sperduti extends Game {
   }
 
   #score() {
-    const stake = stakeFor(this.settings.ROUNDS);
-    // Chi gioca da solo prende dalla distanza tutti i punti del posto.
-    const closeStake = this.players.length > 1 ? stake : 2 * stake;
+    const { length } = this.players;
+    const { near, podio } = Sperduti.worth(this.settings, length);
     const rows = this.players.filter(({ id }) => id in this.guesses).map(({ id }) => ({ id, ...this.guesses[id], km: distance(this.guesses[id], this.spot) }));
     this.results = rows.map(row => {
       const place = rows.filter(other => other.km < row.km).length;
-      return { ...row, place, order: orderPoints(place, this.players.length, stake), close: closePoints(row.km, closeStake) };
+      return { ...row, place, order: podium(place, length, podio), close: closePoints(row.km, near) };
     }).sort((a, b) => a.place - b.place);
     for (const { id, order, close } of this.results) this.points[id] += order + close;
     this.event(`Era ${this.spot.city}`);
@@ -170,17 +167,25 @@ export class Sperduti extends Game {
 
   phaseView(me, withDrafts) {
     if (this.phase === 'FINAL') return { spots: this.spots.map(({ id, from, ...spot }) => spot) };
-    const { pano = null, lat, lng, see, city, country } = this.spot;
-    // Le coordinate servono a Street View, quindi al telefono arrivano: chi sa cercarle può barare. Il nome invece no.
-    const v = { round: this.round, rounds: this.settings.ROUNDS, spot: { pano, lat, lng, see } };
+    const v = this.screenPhase();
     if (this.phase === 'GUESS') {
       if (withDrafts) v.draft = this.guesses[me.id] ?? null;
       return v;
     }
+    v.results.forEach((r, k) => { r.mine = this.results[k].id === me.id; });
+    return v;
+  }
+
+  screenPhase() {
+    if (this.over) return {};
+    const { pano = null, lat, lng, see, city, country } = this.spot;
+    // Le coordinate servono a Street View, quindi arrivano a tutti: chi sa cercarle può barare. Il nome invece no.
+    const v = { round: this.round, rounds: this.settings.ROUNDS, spot: { pano, lat, lng, see } };
+    if (this.phase === 'GUESS') return v;
     Object.assign(v.spot, { city, country });
-    const results = this.results.map(({ id, ...row }) => ({ ...row, name: this.nameOf(id), mine: id === me.id }));
+    const results = this.results.map(({ id, ...row }) => ({ ...row, name: this.nameOf(id) }));
     const missing = this.players.filter(({ id, left }) => !left && !(id in this.guesses)).map(({ id }) => this.nameOf(id));
-    return Object.assign(v, { results, missing, ranking: this.ranking() });
+    return Object.assign(v, { results, missing });
   }
 
   debugView() {

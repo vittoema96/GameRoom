@@ -3,14 +3,16 @@ import { h } from '/dom.js';
 import { act, draftSaver, me, screen, toast, view, who } from '/room.js';
 import { game, turnTop } from '../impostore/shared.js';
 import { cover } from './cover.js';
+import { how } from './how.js';
 import { finale, music } from './music.js';
+import { timer } from './timer.js';
 import { Brush, ink, painting } from './painting.js';
 
 /** Le schermate di Falso d'Autore. Le regole stanno in src/games/falso e src/games/impostore/base.js. */
 
 const terms = {
   one: 'falsario', many: 'falsari', a: 'un falsario', the: 'il falsario', The: 'Il falsario', theMany: 'i falsari', TheMany: 'I falsari',
-  theGood: 'i pittori', wasGood: 'Era un vero pittore!',
+  theGood: 'i pittori', wasGood: 'Era un vero pittore!', doing: 'sta dipingendo',
   advice: many => `Quando tocca a te aggiungi un dettaglio al quadro: gli altri devono capire che la sai, ${many ? 'i falsari' : 'il falsario'} no.`,
 };
 
@@ -29,7 +31,7 @@ function turnScreen() {
   if (!mine) {
     const picture = painting(marks);
     return {
-      el: h('section.fal-turn', {}, top, picture.el, h('p.imp-writing', {}, signature(turnOf), ' sta dipingendo'), legend(marks)),
+      el: h('section.fal-turn', {}, top, picture.el, legend(marks)),
       update() { picture.live(view.live ?? [], turnOf); },
     };
   }
@@ -73,18 +75,25 @@ function gallery() {
 
 export const falso = game({
   cover,
+  timer,
   music,
   finale,
   terms,
-  how: [
-    ['bulb', 'Quasi tutti sanno cosa dipingere. Chi è falsario ha solo un indizio'],
-    ['pen', 'A turno aggiungi un dettaglio al quadro, con al massimo 3 tratti'],
-    ['speech', 'Discutete e votate chi vi sembra un falsario'],
-    ['crown', 'Se fate uscire troppi pittori, vince chi è falsario'],
-  ],
+  how,
   banner: 'Aggiungi un dettaglio al quadro',
   nickname: 'Mano da maestro',
   turn: turnScreen,
+  scene() {
+    const picture = painting(view.marks);
+    const out = new Set(view.out.map(o => o.name));
+    const able = new Set((view.candidates ?? view.players).map(p => p.name));
+    const painted = new Set(view.marks.map(m => m.name));
+    return {
+      el: h(`div.imp-tv-scene.fal-tv${view.phase === 'RESULT' ? '.fal-small' : ''}`, {}, picture.el, h(`ul${view.players.length > 12 ? '.many' : ''}`, {}, view.players.map(({ name }) => h(`li${out.has(name) ? '.gone' : able.has(name) ? '' : '.safe'}${view.turnOf === name ? '.now' : ''}`, {},
+        painted.has(name) || view.turnOf === name ? signature(name) : who(name), view.turnOf === name ? h('small', {}, 'sta dipingendo') : null)))),
+      update() { if (view.phase === 'TURN') picture.live(view.live ?? [], view.turnOf); },
+    };
+  },
   evidence() {
     const picture = painting(view.marks);
     if (view.phase === 'RESULT') return { el: h('div.fal-shown', {}, picture.el, legend(view.marks)) };

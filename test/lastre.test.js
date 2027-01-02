@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GameError } from '../src/errors.js';
 import { PAYS } from '../src/games/lastre/game.js';
-import { finishOrder, LAST_MS, race, RACE_MS, SNAILS, TOTAL } from '../src/games/lumache/race.js';
+import { BACK, finishOrder, LAST_MS, race, RACE_MS, SNAILS, TOTAL } from '../src/games/lumache/race.js';
 import { Room } from '../src/room.js';
 import { seeded } from './seeded.js';
 
@@ -24,7 +24,7 @@ function stakes(id, seed = 3) {
 
 test('Lastre: chi cade perde la puntata, chi si ferma incassa, chi arriva in fondo prende ×4', () => {
   const { room, people: [ada, leo, vi], act } = stakes('lastre');
-  assert.equal(room.view(ada).cap, 1000);
+  assert.equal(room.view(ada).cap, 1200);
   act(0, 'bet', { points: 1000 });
   act(1, 'bet', { points: 500 });
   room.rnd.int = () => 0;
@@ -56,12 +56,15 @@ test('Lastre: chiuso a metà, chi è sul ponte incassa quello che ha già guadag
   assert.equal(room.finale.rows.find(r => r.name === 'Ada').points, 6500);
 });
 
-test('Lumache: tutte rendono in media quasi uguale, e mai meno della puntata', () => {
+test('Lumache: tutte rendono in media quasi uguale, circa quanto la puntata', () => {
   SNAILS.forEach((s, k) => {
     const first = s.chance / TOTAL;
     const second = SNAILS.reduce((sum, t, j) => (j === k ? sum : sum + (t.chance / TOTAL) * (s.chance / (TOTAL - t.chance))), 0);
-    const mean = first * s.pays + second;
-    assert.ok(mean > 1.05 && mean < 1.2, `${s.name} ${mean}`);
+    const p = j => SNAILS[j].chance / TOTAL;
+    const others = SNAILS.map((_, j) => j).filter(j => j !== k);
+    const third = others.reduce((sum, a) => sum + others.filter(b => b !== a).reduce((part, b) => part + p(a) * (p(b) / (1 - p(a))) * (p(k) / (1 - p(a) - p(b))), 0), 0);
+    const mean = first * s.pays + second * BACK[0] + third * BACK[1];
+    assert.ok(mean > 0.97 && mean < 1.07, `${s.name} ${mean}`);
   });
   const rnd = seeded(1);
   const wins = SNAILS.map(() => 0);
@@ -82,7 +85,7 @@ test('Lumache: la corsa arriva nell\'ordine estratto e nessuna torna indietro', 
 
 test('Lumache: si punta su una lumaca, in segreto, e i punti seguono l\'arrivo', () => {
   const { room, people: [ada, leo], act } = stakes('lumache');
-  assert.equal(room.view(ada).cap, 750);
+  assert.equal(room.view(ada).cap, 1200);
   assert.throws(() => act(0, 'bet', { points: 500 }), GameError);
   assert.throws(() => act(0, 'bet', { points: 500, snail: 9 }), GameError);
   assert.throws(() => act(0, 'bet', { points: 5000, snail: 1 }), GameError);
@@ -91,5 +94,5 @@ test('Lumache: si punta su una lumaca, in segreto, e i punti seguono l\'arrivo',
   act(1, 'bet', { points: 0 });
   assert.equal(room.game.phase, 'RACE');
   const place = room.game.race.order.indexOf(1);
-  assert.equal(room.game.points[ada.id], place === 0 ? 1500 : place === 1 ? 0 : -500);
+  assert.equal(room.game.points[ada.id], [1000, 0, -250, -500, -500][place]);
 });

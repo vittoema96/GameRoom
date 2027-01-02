@@ -34,15 +34,18 @@
 .lum-pick[aria-pressed=true] { color: var(--paper); background: var(--ink); }
 .lum-pick[aria-pressed=true] .lum-snail { padding: 2px; border-radius: 8px; background: var(--mat); }
 
+.lum-pick:disabled { opacity: .5; }
+.lum-pick[aria-pressed=true]:disabled { opacity: 1; }
 .lum-track { list-style: none; padding: 0; display: grid; gap: 6px; }
 .lum-track li { padding: 5px 8px; border-radius: 10px; background: var(--paper); }
+.lum-track .stk-own { box-shadow: 0 0 0 3px var(--ink); }
 .lum-track .won { background: #ffe27a; }
 .lum-label { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; font-size: 14px; }
 .lum-label em { font: 400 14px/1 var(--display); }
 .lum-label .who { padding: 0 6px; font-size: 11px; border-radius: 6px; }
 .lum-lane { --size: 52px; position: relative; height: calc(var(--size) * .78); border-bottom: 3px dashed var(--ink); border-right: 6px double var(--ink); }
 /* Nel carattere dei titoli, in piccolo, il 5 sembra una S. */
-[data-game=lumache] :is(.lum-label em, .lum-pick b, .stk-badge, .stk-results strong, .stk-totals b) { font-family: Archivo, system-ui, sans-serif; font-weight: 800; }
+[data-game=lumache] :is(.lum-label em, .lum-pick b, .stk-badge, .stk-results strong) { font-family: Archivo, system-ui, sans-serif; font-weight: 800; }
 /* --x va da 0 a 1: al traguardo il muso tocca la riga. */
 .lum-runner { position: absolute; bottom: 0; left: calc((100% - var(--size)) * var(--x, 0)); width: var(--size); }
 .running .lum-snail { transform-origin: 0 100%; animation: lum-creep 1s infinite ease-in-out; }
@@ -55,3 +58,18 @@
 .lum-tv .lum-label .who { font-size: calc(24 * var(--u)); }
 .lum-tv .lum-lane { --size: calc(104 * var(--u)); }
 .lum-tv .lum-place { font-size: calc(52 * var(--u)); }
+
+.tv .tv-sides .lum-track { align-content: start; }
+.lum-tv-picks { display: grid; gap: calc(12 * var(--u)); padding: 0; list-style: none; }
+.lum-tv-picks li { display: flex; align-items: center; gap: calc(24 * var(--u)); padding: calc(6 * var(--u)) calc(30 * var(--u)); border-radius: calc(18 * var(--u)); font-size: calc(38 * var(--u)); font-weight: 600; background: var(--paper); }
+.lum-tv-picks .lum-snail { flex: none; width: calc(110 * var(--u)); }
+.lum-tv-picks b { margin-left: auto; font: 800 calc(46 * var(--u))/1 Archivo, system-ui, sans-serif; }
+/* Il nome è lungo: su un telefono basso ruberebbe il posto alle regole. */
+@media (max-height: 850px) { [data-skin=lumache] .opening .logo { font-size: min(9vw, 36px) !important; } }
+@media (max-height: 700px) { [data-skin=lumache] .opening .logo { font-size: min(7.6vw, 28px) !important; } }
+
+/* ---------- il tempo che scorre e il pulsante principale, a tema */
+
+[data-skin=lumache] .track > i { height: calc(8 * var(--t)); top: 74%; background: linear-gradient(#fff, #fff9); box-shadow: inset 0 0 0 1.5px #2c3a1255; }
+[data-skin=lumache] .big { border-radius: 8px 34px; }
+[data-skin=lumache] .big::after { inset: 5px; border: 2px solid currentColor; border-radius: 5px 29px; opacity: .4; }

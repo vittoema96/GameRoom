@@ -42,13 +42,12 @@ i limiti sono in `game.js`. Durante sguardo e risultato non c'è un conto alla r
   titoli: l'ultima rimasta sul ring e la serie di vittorie più lunga. Se una maglietta li prende entrambi è una doppietta.
   A pari serie il secondo titolo va a chi non è l'ultima rimasta, poi a chi ha più voti.
 - Finale, con due round: 4 magliette, le due premiate di ognuno. Dopo una doppietta passa anche la prima delle altre in
-  classifica. Le semifinali incrociano i round, poi c'è la finale. I voti decidono solo chi vince: la campionessa dà 600 punti a chi
+  classifica. Le semifinali incrociano i round, poi c'è la finale. I voti decidono solo chi vince: la campionessa dà 500 punti a chi
   l'ha composta.
-- Punti dei giocatori: a fine round ogni maglietta vale 1700 per chi l'ha composta, 850 per chi ha disegnato e 850 per chi ha
-  scritto lo slogan, in proporzione ai voti che ha preso in media nei suoi incontri. Con metà dei voti sono 850, 430 e 430. Non
-  conta quanti incontri ha fatto: quello lo premiano i titoli, 300 l'uno a chi l'ha composta.
-- Con un round solo tutto vale il doppio, con più magliette a testa ognuna vale meno: una partita intera arriva sempre al massimo a
-  circa 7000 punti. Le costanti sono in cima a `game.js`.
+- Punti dei giocatori: a fine round ogni maglietta vale 1500 per chi l'ha composta, 750 per chi ha disegnato e 750 per chi ha
+  scritto lo slogan, in proporzione ai voti che ha preso in media nei suoi incontri. Con metà dei voti sono 750, 375 e 375. Non
+  conta quanti incontri ha fatto: quello lo premiano i titoli, 250 l'uno a chi l'ha composta.
+- Con un round solo tutto vale il doppio, con più magliette a testa ognuna vale meno. Le costanti sono in cima a `game.js`.
 - Dopo ogni voto si scopre chi ha votato cosa, un nome alla volta. L'ultimo si fa attendere, poi arrivano verdetto e
   autori. I tempi sono le costanti `LOOK_MS`, `REVEAL_MS`, `SUSPENSE_MS`, `VERDICT_MS` e `PODIUM_MS` in `game.js`.
 

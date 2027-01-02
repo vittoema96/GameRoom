@@ -8,7 +8,7 @@ import { defaults, LENGTHS } from './settings.js';
  * Versione delle viste, delle azioni e dello stato salvato, da aumentare insieme a quella di public/room.js quando
  * cambiano. Chi ha la pagina vecchia aperta viene avvisato, e le partite salvate con un'altra versione si chiudono.
  */
-export const PROTOCOL = 44;
+export const PROTOCOL = 48;
 
 export const MAX_PLAYERS = 20;
 export const MAX_NAME = 14;
@@ -30,9 +30,10 @@ const LOG_SIZE = 200;
 /** Il posto del finale in fondo alla serata, finché non si è estratto quale. */
 const SURPRISE = 'surprise';
 
+/** Corti, e mai parole segrete di Impostore o Falso d'Autore: sarebbero indizi sbagliati. */
 const BOT_NAMES = [
-  'Rocky', 'Tyson', 'Carnera', 'Benvenuti', 'Foreman', 'Frazier', 'Holyfield', 'Marciano', 'Creed', 'Drago',
-  'Clubber', 'LaMotta', 'Duran', 'Hagler', 'Leonard', 'Hearns', 'Lewis', 'Klitschko', 'Fury',
+  'Ivo Mito', 'Suor Gin', 'Conte WC', 'Dr Peto', 'Ali Tosi', 'Zia Keta', 'Emo Roidi', 'Don Bidè', 'Nonna LSD', 'Re Flusso',
+  'Lady Pus', 'Al Cool', 'Sir Rutto', 'Ema Toma', 'Zio Trip', 'Fra Casso', 'Gas Tone', 'Pap Test', 'Ugo Fogna',
 ];
 
 /**
@@ -84,7 +85,7 @@ export class Room {
     this.game = null;
     /** Punti dei giochi già finiti in questa serata: { game, points }, con i punti per id del giocatore. */
     this.played = [];
-    /** Classifica totale, mostrata dopo l'ultimo gioco: { at, games, rows }. won sono i giochi vinti da ognuno, anche a pari merito. */
+    /** Classifica totale, mostrata dopo l'ultimo gioco: { at, games, ids, rows }. won sono i giochi vinti da ognuno, anche a pari merito. */
     this.finale = null;
     /** Quello che ogni gioco ricorda da una partita all'altra, per id del gioco. */
     this.memories = {};
@@ -590,7 +591,7 @@ export class Room {
       const won = this.played.filter(({ points }) => points[id] > 0 && points[id] === Math.max(...Object.values(points))).map(({ game }) => game);
       return { id, name, points: each.reduce((a, b) => a + b, 0), each, won };
     });
-    return { at: this.now, games: this.played.map(p => this.#games[p.game].INFO.name), rows: rows.sort((a, b) => b.points - a.points) };
+    return { at: this.now, games: this.played.map(p => this.#games[p.game].INFO.name), ids: this.played.map(p => p.game), rows: rows.sort((a, b) => b.points - a.points) };
   }
 
   /** L'host chiude la serata prima della fine della scaletta, o lascia la classifica totale. */
@@ -731,7 +732,8 @@ export class Room {
       game: game ? this.playing : null,
       notice: this.notice,
     };
-    if (game?.phase === 'INTRO') v.intro = { name: game.constructor.INFO.name, tagline: game.constructor.INFO.tagline };
+    if (game?.phase === 'INTRO') v.intro = { name: game.constructor.INFO.name, tagline: game.constructor.INFO.tagline, closing: !!game.constructor.INFO.closing };
+    if (game) v.worth = game.constructor.worth?.(game.settings, game.players.length) ?? {};
     if (this.finale) {
       const { at, ...finale } = this.finale;
       // Chi rientra a metà della rivelazione riprende da dove sono gli altri.
@@ -791,6 +793,8 @@ export class Room {
     return {
       id,
       ...G.INFO,
+      /** I punti di una partita così, da leggere nelle regole. */
+      worth: G.worth?.(settings, Math.max(G.INFO.minPlayers, this.#online)) ?? {},
       voters: this.voting ? this.#votersOf(id) : [],
       /** { min, max } in millesimi, o null finché non si sa in quanti si è. Poi quanto durerebbe toccando ogni durata, e se l'host ha cambiato a mano quanto si gioca. */
       estimate: estimate(settings),

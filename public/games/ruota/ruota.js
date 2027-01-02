@@ -1,29 +1,29 @@
 import { h } from '/dom.js';
 import { act, header, me, number, progress, roster, screen, tint, view, who } from '/room.js';
 import { buzz, play } from '/sound.js';
-import { betScreen, nobody, outcomes, signed } from '/stakes.js';
+import { betScreen, betTv, nobody, nobodyTv, outcomes, outcomesTv, signed } from '/stakes.js';
+import { footer, heading, squeeze, table } from '/tv-parts.js';
 import { cover } from './cover.js';
+import { how } from './how.js';
 import { finale, music } from './music.js';
+import { timer } from './timer.js';
 import { facing, LANDED_MS, turned } from './spin.js';
 import { dot, drawWheel, kind, slotAt, times, token } from './wheel.js';
 
 /** Le schermate della ruota finale. Le regole stanno in src/games/ruota. */
 export const ruota = {
   cover,
+  timer,
   music,
   finale,
   // Mentre gira si sentono solo gli scatti.
   quiet: ['SPIN'],
-  how: [
-    ['hidden', 'Punta in segreto fino a un quarto dei punti del primo, oppure salta'],
-    ['dice', 'Metti il segnalino attorno alla ruota: un giro solo, uguale per tutti'],
-    ['up', 'La puntata si moltiplica per quello che ti capita: da ×0 a ×3'],
-    ['trash', 'Occhio allo spicchio nero: è la bancarotta, e azzera tutti i tuoi punti della serata'],
-  ],
+  how,
 
   nickname: () => 'Fortuna sfacciata',
 
-  screens: { BET: () => betScreen(), PLACE: placeScreen, SPIN: spinScreen },
+  screens: { BET: () => betScreen({ scene: drawWheel(view.slices, view.turnSize), ends: bet => [['Con ×3', view.points + bet * 2], ['Con ×0', view.points - bet], ['Col nero', 0]] }), PLACE: placeScreen, SPIN: () => spinScreen() },
+  tv: { BET: () => betTv(h('div.ruo-tv-wheel', {}, drawWheel(view.slices, view.turnSize))), PLACE: tvPlace, SPIN: () => spinScreen(true) },
 
   key: v => v.phase,
 
@@ -107,10 +107,11 @@ function placeScreen() {
 
 // ------------------------------------------------------------------ il giro
 
-function spinScreen() {
+/** Uguale sui telefoni e, con tv, sullo schermo comune: lì non c'è una sorte propria. */
+function spinScreen(tv = false) {
   const { results, turn, slices, slots, turnSize } = view;
   if (!results.length) {
-    return nobody(cover, 'La ruota resta ferma');
+    return tv ? nobodyTv('La ruota resta ferma') : nobody(cover, 'La ruota resta ferma');
   }
   const endAt = performance.now() + view.remainingMs;
   const past = () => view.totalMs - (endAt - performance.now());
@@ -123,10 +124,12 @@ function spinScreen() {
   const disc = wheel.querySelector('.disc');
   const now = wheel.querySelector('.now');
   const hub = wheel.querySelector('.hub');
-  wheel.querySelector('.tokens').append(...results.map(r => token({ ...r, slots, mine: r === watched, paint: tint })));
-  const title = header('La ruota gira', false);
-  const outcome = h('div.ruo-outcome', { 'aria-live': 'polite' }, h('p', {}, mine ? `Hai puntato ${number(mine.bet)}` : ['Al centro, la sorte di ', who(watched.name)]));
-  const list = outcomes(results, r => h(`b.ruo-times.${kind(slices[r.slice].value)}`, {}, times(slices[r.slice].value)));
+  wheel.querySelector('.tokens').append(...results.map(r => token({ ...r, slots, mine: !tv && r === watched, paint: tint })));
+  // Sullo schermo di tutti il centro non segue nessuno.
+  if (tv) now.textContent = '';
+  const title = tv ? heading('La ruota gira') : header('La ruota gira', false);
+  const outcome = h('div.ruo-outcome', { 'aria-live': 'polite' }, h('p', {}, mine ? `Hai puntato ${number(mine.bet)}` : tv ? null : ['Al centro, la sorte di ', who(watched.name)]));
+  const list = (tv ? outcomesTv : outcomes)(results, r => h(`b.ruo-times.${kind(slices[r.slice].value)}`, {}, times(slices[r.slice].value)));
   list.hidden = true;
   let slice = null;
   let ticked = 0;
@@ -136,8 +139,10 @@ function spinScreen() {
     if (next === slice) return;
     slice = next;
     const { value } = slices[slice];
-    now.textContent = value === null ? '☠' : times(value);
-    hub.setAttribute('class', `hub ${kind(value)}`);
+    if (!tv) {
+      now.textContent = value === null ? '☠' : times(value);
+      hub.setAttribute('class', `hub ${kind(value)}`);
+    }
     const at = performance.now();
     // All'inizio gli spicchi passano troppo in fretta per sentirli tutti.
     if (!quiet && at - ticked > 60) { ticked = at; play('notch'); }
@@ -149,19 +154,24 @@ function spinScreen() {
       if (value === null) return [h('h2', {}, 'Bancarotta!'), h('p', {}, `Hai perso tutto: ${signed(mine.gain)} punti`)];
       return [h(`p.gain${mine.gain > 0 ? '' : '.none'}`, {}, mine.gain ? `${signed(mine.gain)} punti` : 'Pari: ti riprendi la puntata')];
     }
-    return [h('p', {}, 'Hai saltato: i tuoi punti non cambiano')];
+    return [h('p', {}, 'Non hai puntato: i tuoi punti non cambiano')];
   };
   const finish = quiet => {
     turnTo(turn, true);
     wheel.classList.add('landed');
     title.querySelector('h1').textContent = 'La ruota si è fermata';
-    outcome.replaceChildren(...text());
+    outcome.replaceChildren(...(tv ? [] : text()));
     list.hidden = false;
+    body.classList.add('tv-sides');
+    if (tv) squeeze(el, '.tv-body');
     if (quiet) return;
     play(mine?.gain > 0 ? 'right' : mine?.gain < 0 ? 'wrong' : 'hit');
     buzz(mine && slices[mine.slice].value === null ? [300, 100, 300, 100, 600] : 120);
   };
 
+  const body = h('div.tv-body', {}, h('div.ruo-tv-wheel', {}, wheel, outcome), list);
+  const foot = tv ? footer() : null;
+  const el = tv ? h('section.ruo-tv', {}, title, body, foot.el) : h('section.ruo-spin', {}, title, wheel, outcome, list);
   let frame = 0;
   const left = still ? 0 : LANDED_MS - past();
   const step = () => {
@@ -175,7 +185,26 @@ function spinScreen() {
     finish(left <= 0);
   }, Math.max(0, left));
   return {
-    el: h('section.ruo-spin', {}, title, wheel, outcome, list),
+    el,
+    update: foot?.update,
     close() { cancelAnimationFrame(frame); clearTimeout(stop); },
+  };
+}
+
+// ------------------------------------------------------------------ schermo comune
+
+function tvPlace() {
+  const { slots } = view;
+  const wheel = drawWheel(view.slices, view.turnSize);
+  const foot = footer(() => progress('messo il segnalino', p => view.bets.some(b => b.id === p.id)));
+  const el = h('section.ruo-tv', {}, heading('Dove mettete il segnalino?'), h('div.tv-body.tv-sides', {}, h('div.ruo-tv-wheel', {}, wheel),
+    table(view.bets.map(b => ({ name: b.name, points: number(b.bet) })))), foot.el);
+  squeeze(el, '.tv-body');
+  return {
+    el,
+    update() {
+      wheel.querySelector('.tokens').replaceChildren(...view.bets.filter(b => b.slot !== null).map(b => token({ ...b, slots, mine: false, paint: tint })));
+      foot.update();
+    },
   };
 }

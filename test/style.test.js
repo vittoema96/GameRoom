@@ -26,3 +26,15 @@ test('Lo stile di un gioco non tocca le schermate degli altri', () => {
     .map(({ text }) => `${game}: ${text}`));
   assert.deepEqual(loose, []);
 });
+
+test('Ogni gioco ha il suo timer e il suo pulsante; le corde e la cucitura sono solo di T-KO', () => {
+  const read = path => readFileSync(new URL(`../public/${path}`, import.meta.url), 'utf8');
+  for (const game of readdirSync(new URL('../public/games', import.meta.url), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name)) {
+    if (game === 'tko') continue;
+    assert.match(read(`games/${game}/timer.js`), /tip: \(\) => svg\(/, game);
+    assert.match(read(`games/${game}/${game}.js`), /^ {2}timer,$/m, game);
+    const css = read(`games/${game}/style.css`);
+    assert.ok(css.includes(`[data-skin=${game}] .track > i {`), `${game}: manca il filo`);
+    assert.ok(css.includes(`[data-skin=${game}] .big`), `${game}: manca il pulsante`);
+  }
+});

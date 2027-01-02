@@ -1,32 +1,32 @@
 import { GameError } from './errors.js';
 import { Game } from './game.js';
 import { integer } from './input.js';
-import { tens } from './points.js';
+import { rounded } from './points.js';
 
-export const MIN_BET = 50;
+export const MIN_BET = 100;
+/** Si punta al massimo una parte dei punti di chi è in testa, uguale in tutti i finali: uno diviso SHARE. */
+export const SHARE = 5;
 /**
- * Quanto si può rischiare al massimo, uguale per tutti: una parte dei punti di chi è in testa, arrotondata a 50. Così conta allo stesso
+ * Quanto si può rischiare al massimo, uguale per tutti: una parte dei punti di chi è in testa, arrotondata a 100. Così conta allo stesso
  * modo dopo un gioco o dopo sei, e chi è indietro può rischiare in proporzione di più.
  */
-export const limitFor = (most, share) => Math.max(MIN_BET, Math.round(most / share / MIN_BET) * MIN_BET);
+export const limitFor = most => Math.max(MIN_BET, Math.round(most / SHARE / MIN_BET) * MIN_BET);
 
 /** Quanto si guadagna o si perde moltiplicando la puntata. */
-export const winnings = (bet, times) => (Number.isInteger(times) ? bet * times : tens(bet * times)) - bet;
+export const winnings = (bet, times) => (Number.isInteger(times) ? bet * times : rounded(bet * times)) - bet;
 
 /**
- * La base dei finali in cui si punta: la prima fase è BET, con la classifica fatta fin qui, e ognuno punta in segreto o salta. Chi non
- * decide in tempo salta: nessuno rischia punti senza averlo confermato. Le schermate comuni stanno in public/stakes.js.
+ * La base dei finali in cui si punta: la prima fase è BET, e ognuno punta in segreto o passa. Chi non
+ * decide in tempo passa: nessuno rischia punti senza averlo confermato. Le schermate comuni stanno in public/stakes.js.
  */
 export class Stakes extends Game {
-  /** Si punta al massimo una parte dei punti di chi è in testa: uno diviso SHARE. */
-  static SHARE = 4;
   static BET_MS = 40_000;
 
   constructor(room, settings) {
     super(room, settings);
     /** I punti di ognuno prima del finale, per id. */
     this.before = {};
-    /** Le puntate, per id: 0 se si salta. Chi non ha deciso non c'è. */
+    /** Le puntate, per id: 0 se si passa. Chi non ha deciso non c'è. */
     this.bets = {};
     /** Quanto cambia il totale di ognuno, per id. */
     this.points = {};
@@ -34,7 +34,7 @@ export class Stakes extends Game {
 
   get bettors() { return this.players.filter(p => this.bets[p.id]); }
   /** Il massimo per uno: mai più dei punti che ha. */
-  capOf(id) { return Math.min(limitFor(Math.max(...Object.values(this.before)), this.constructor.SHARE), this.before[id]); }
+  capOf(id) { return Math.min(limitFor(Math.max(...Object.values(this.before))), this.before[id]); }
 
   play(p, body) {
     switch (body.type) {
@@ -44,7 +44,7 @@ export class Stakes extends Game {
     }
   }
 
-  /** Punta, o salta con 0. */
+  /** Punta, o passa con 0. */
   bet(p, points) {
     this.requirePhase('BET');
     const cap = this.capOf(p.id);
@@ -82,7 +82,7 @@ export class Stakes extends Game {
   /** Quanto cambia il totale di ognuno: qui i punti possono essere negativi, ma mai più di quelli che si avevano. */
   standings() { return this.players.map(({ id }) => ({ id, points: this.points[id] })); }
 
-  /** Un bot su quattro salta, gli altri puntano da un quinto a tutto. */
+  /** Un bot su quattro passa, gli altri puntano da un quinto a tutto. */
   botBet(id) {
     const cap = this.capOf(id);
     if (!cap || !this.rnd.int(4)) return 0;
@@ -90,12 +90,9 @@ export class Stakes extends Game {
     return Math.min(cap, Math.max(MIN_BET, bet));
   }
 
-  /** La fase BET, per chi guarda. */
+  /** La fase BET, per chi guarda. Ognuno sa solo i suoi punti: la classifica della serata si scopre alla fine. */
   betView(me) {
     const cap = this.capOf(me.id);
-    return {
-      totals: this.players.map(({ id }) => ({ id, name: this.nameOf(id), points: this.before[id] })).sort((a, b) => b.points - a.points),
-      cap, floor: Math.min(MIN_BET, cap), bet: this.bets[me.id] ?? null,
-    };
+    return { points: this.before[me.id], cap, floor: Math.min(MIN_BET, cap), bet: this.bets[me.id] ?? null };
   }
 }

@@ -133,11 +133,11 @@ test('senza punti da rischiare la ruota si salta', () => {
   assert.ok(view().closing.pick, 'resta accesa per la serata dopo');
 });
 
-test('il massimo è un quarto dei punti di chi è in testa, arrotondato a 50, e puntarlo conviene in media a tutti', () => {
-  assert.deepEqual([4000, 12_000, 24_000, 4850, 150, 10].map(most => limitFor(most, 4)), [1000, 3000, 6000, 1200, 50, 50]);
+test('il massimo è un quinto dei punti di chi è in testa, arrotondato a 100, e puntarlo conviene in media a tutti', () => {
+  assert.deepEqual([4000, 12_000, 24_000, 4850, 150, 10].map(limitFor), [800, 2400, 4800, 1000, 100, 100]);
   for (const most of [1000, 4850, 12_000, 40_000]) {
     for (const mine of [most, most / 2, most / 5]) {
-      const bet = Math.min(limitFor(most, 4), mine);
+      const bet = Math.min(limitFor(most), mine);
       assert.ok(SLICES.reduce((sum, s) => sum + gain(bet, s.value, mine), 0) > 0, `${mine} su ${most}`);
     }
   }
@@ -145,12 +145,13 @@ test('il massimo è un quarto dei punti di chi è in testa, arrotondato a 50, e 
 
 test('puntate: mai più del massimo né di quello che si ha, segrete, e ci si ripensa', () => {
   wheel([3000, 870, 5000]);
-  assert.deepEqual(view().totals.map(t => [t.name, t.points]), [['Vi', 5000], ['Ada', 3000], ['Leo', 870]]);
-  assert.deepEqual([view(ada).cap, view(leo).cap, view(vi).cap], [1250, 870, 1250]);
-  for (const points of [1251, -100, 10, NaN]) refused(() => act(ada, 'bet', { points }));
+  assert.deepEqual([view(ada).points, view(leo).points, view(vi).points], [3000, 870, 5000]);
+  assert.ok(!JSON.stringify(view(ada)).includes('5000'), 'i punti degli altri si scoprono alla fine');
+  assert.deepEqual([view(ada).cap, view(leo).cap, view(vi).cap], [1000, 870, 1000]);
+  for (const points of [1001, -100, 10, 50, NaN]) refused(() => act(ada, 'bet', { points }));
   refused(() => act(leo, 'bet', { points: 871 }));
   act(leo, 'bet', { points: 870 });
-  assert.ok(!JSON.stringify({ ...view(ada), totals: null }).includes('870'), 'gli altri non la vedono');
+  assert.ok(!JSON.stringify(view(ada)).includes('870'), 'gli altri non la vedono');
   act(leo, 'rethink');
   assert.equal(view(leo).bet, null);
   act(leo, 'bet', { points: 500 });
@@ -215,7 +216,7 @@ test('chi non mette il segnalino lo ha a caso, e chi ha 0 punti guarda', () => {
   assert.equal(view(leo).cap, 0);
   refused(() => act(leo, 'bet', { points: 50 }));
   act(ada, 'bet', { points: 100 });
-  act(vi, 'bet', { points: 1250 });
+  act(vi, 'bet', { points: 1000 });
   assert.equal(view().phase, 'PLACE');
   pass(31_200);
   assert.equal(new Set(view().results.map(r => r.slot)).size, 2);

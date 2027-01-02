@@ -79,5 +79,5 @@ test('chi perde la connessione o esce non blocca «Avanti»', () => {
 
 test('in Bugiardo «Avanti» compare solo con la verità', () => {
   reveal('bugiardo');
-  assert.ok(view(people[0]).ranking);
+  assert.ok(view(people[0]).last);
 });

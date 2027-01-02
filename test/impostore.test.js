@@ -131,8 +131,8 @@ test('trovato l\'impostore vincono gli innocenti, e lui può indovinare la parol
   room.act(impostor, { type: 'guess', text: room.game.secret.word, done: true });
   assert.equal(phase(), 'RESULT');
   const v = view(impostor);
-  assert.deepEqual([v.winner, v.won, v.guesses[0].right, v.gain], ['innocents', false, true, 600]);
-  for (const p of good()) assert.equal(points()[p.id], 1400);
+  assert.deepEqual([v.winner, v.won, v.guesses[0].right, v.gain], ['innocents', false, true, 500]);
+  for (const p of good()) assert.equal(points()[p.id], 1500);
 });
 
 test('con più parole ognuna vale meno', () => {
@@ -143,10 +143,10 @@ test('con più parole ognuna vale meno', () => {
   const [impostor] = bad();
   allAccuse(impostor);
   pass(9200);
-  assert.equal(view(impostor).guessPoints, 300);
+  assert.equal(view(impostor).guessPoints, 250);
   room.act(impostor, { type: 'guess', text: room.game.secret.word, done: true });
-  assert.equal(view(impostor).gain, 300);
-  for (const p of good()) assert.equal(points()[p.id], 700);
+  assert.equal(view(impostor).gain, 250);
+  for (const p of good()) assert.equal(points()[p.id], 750);
 });
 
 test('con due impostori un voto giusto vale la metà, perché si vota più volte', () => {
@@ -159,7 +159,7 @@ test('con due impostori un voto giusto vale la metà, perché si vota più volte
   for (const id of voters) room.game.votes[id] = target;
   const one = voters.find(id => !room.game.isImpostor(id));
   room.debugSkip();
-  assert.equal(room.game.points[one], 200);
+  assert.equal(room.game.points[one], 250);
 });
 
 test('in pochi agli impostori bastano due innocenti eliminati', () => {
@@ -402,7 +402,7 @@ test('il totale dei punti è lo stesso con qualunque durata', () => {
     setup('impostore');
     room.changeSetting(people[0], 'impostore', 'ROUNDS', rounds);
     begin();
-    assert.ok(Math.abs(room.game.worth(1000) * rounds - 2000) <= 5 * rounds);
+    assert.ok(Math.abs(room.game.worth(2000) * rounds - 2000) <= 12.5 * rounds);
   }
 });
 

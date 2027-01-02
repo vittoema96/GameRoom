@@ -1,23 +1,24 @@
 import { h } from '/dom.js';
-import { act, finalScreen, header, progress, roster, score, screen, view, who } from '/room.js';
+import { act, finalScreen, header, number, progress, roster, score, screen, view, who } from '/room.js';
 import { play } from '/sound.js';
+import { absent, footer, heading, squeeze } from '/tv-parts.js';
 import { avatar, cover } from './cover.js';
+import { how } from './how.js';
 import { finale, music } from './music.js';
+import { timer } from './timer.js';
 
 /** Le schermate di Una Stella. Le regole stanno in src/games/stella. */
 export const stella = {
   cover,
+  timer,
   music,
   finale,
-  how: [
-    ['speech', 'Leggi una recensione vera e assurda'],
-    ['help', 'Scegli tra quattro risposte di che cosa parla'],
-    ['crown', 'Fai punti se indovini'],
-  ],
+  how,
 
   nickname: many => (many ? 'Clienti dell\'anno' : 'Cliente dell\'anno'),
 
-  screens: { GUESS: guessScreen, RESULT: resultScreen, FINAL: reviewsScreen },
+  screens: { GUESS: guessScreen, RESULT: () => resultScreen(), FINAL: reviewsScreen },
+  tv: { GUESS: tvGuess, RESULT: () => resultScreen(true) },
 
   key: v => [v.phase, v.round].join('/'),
 
@@ -25,6 +26,14 @@ export const stella = {
 
   summary: ({ ROUNDS }) => (ROUNDS === 1 ? '1 recensione' : `${ROUNDS} recensioni`),
 };
+
+function tvGuess() {
+  const foot = footer(progress);
+  const el = h('section.one-tv', {}, heading(title()), h('div.one-tv-stage', {}, h('div.one-tv-review', {}, card().el, h('p.one-tv-say', {}, 'Di che cosa parla?')),
+    h('ol.one-options', {}, view.options.map(text => h('li.one-row', {}, h('span', {}, text))))), foot.el);
+  squeeze(el, '.one-tv-review, .one-options');
+  return { el, update: foot.update };
+}
 
 const title = () => `Recensione ${view.round} di ${view.rounds}`;
 
@@ -85,8 +94,11 @@ const VOTES_MS = 700;
 const FALL_MS = [2200, 3500, 4800];
 const TRUTH_MS = 6500;
 
-function resultScreen() {
-  const { options, right, order, voters, missing, myVote } = view;
+/** Uguale sui telefoni e, con tv, sullo schermo comune. */
+function resultScreen(tv = false) {
+  const { options, right, order, voters, missing, myVote, fast } = view;
+  // Accanto al nome c'è tutto quello che ha preso, non solo il premio della velocità.
+  const won = name => view.worth.right + (fast.find(f => f.name === name)?.points ?? 0);
   const past = view.totalMs - view.remainingMs;
   const review = card();
   const note = h('div.one-note', { 'aria-live': 'polite' }, h('p', {}, 'Che cosa avete scelto?'));
@@ -97,15 +109,27 @@ function resultScreen() {
   const showVotes = () => rows.forEach(({ names }, k) => names.replaceChildren(...(voters[k].length ? voters[k].map(who) : [h('small', {}, 'Nessuno')])));
   const finish = () => {
     rows[right].el.classList.add('right');
+    // Accanto a ognuno, quanto ha preso. Dal più veloce.
+    rows[right].names.replaceChildren(...(voters[right].length ? [...voters[right]].sort((a, b) => won(b) - won(a)).map(name => h('span.one-fast', {}, who(name), h('small', {}, `+${number(won(name))}`))) : [h('small', {}, 'Nessuno')]));
     review.name(options[right]);
-    note.replaceChildren(score(view.gain, { none: myVote === null ? 'Non hai risposto' : 'Niente punti' }));
+    if (tv) {
+      note.replaceChildren(absent('Senza risposta: ', missing) ?? '');
+      squeeze(el, '.one-tv-review, .one-options');
+      return;
+    }
+    note.replaceChildren(score(view.gain ? view.gain.right + view.gain.fast : 0, { from: view.gain ? [['risposta giusta', view.gain.right], ['velocità', view.gain.fast]] : [], none: myVote === null ? 'Non hai risposto' : 'Niente punti' }));
     link.hidden = false;
   };
   const link = h('p.one-source', { hidden: true }, missing.length ? h('span', {}, 'Senza risposta: ', missing.map(who)) : null,
     h('a', { href: view.url, target: '_blank', rel: 'noopener noreferrer' }, `Fonte: ${view.about}`));
+  const answers = h('ul.one-options', {}, rows.map(r => r.el));
+  const foot = tv ? footer(undefined, false) : null;
+  const el = tv ? h('section.one-tv', {}, heading(title()), h('div.one-tv-stage', {}, h('div.one-tv-review', {}, review.el, note), answers), foot.el)
+    : h('section.one-result', {}, header(title(), false), review.el, note, answers, link);
+  if (tv) squeeze(el, '.one-tv-review, .one-options');
   // Chi rientra a metà vede subito quello che è già successo, senza suoni.
   const steps = [
-    [VOTES_MS, showVotes, 'pop'],
+    [VOTES_MS, () => { showVotes(); if (tv) squeeze(el, '.one-tv-review, .one-options'); }, 'pop'],
     ...order.map((k, n) => [FALL_MS[n], () => rows[k].el.classList.add('wrong'), 'wrong']),
     [FALL_MS[2] + 400, () => {}, 'roll'],
     [TRUTH_MS, finish, view.gain ? 'right' : 'hit'],
@@ -116,7 +140,8 @@ function resultScreen() {
     else timers.push(setTimeout(() => { run(); play(sound); }, ms - past));
   }
   return {
-    el: h('section.one-result', {}, header(title(), false), review.el, note, h('ul.one-options', {}, rows.map(r => r.el)), link),
+    el,
+    update: foot?.update,
     close: () => timers.forEach(clearTimeout),
   };
 }

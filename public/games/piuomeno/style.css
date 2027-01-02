@@ -47,7 +47,6 @@
 body:has(.pom-mine) { background: var(--red); }
 .pom-mine header { color: var(--paper); }
 .pom-mine header h1 { font-size: 36px; animation: pom-call .5s 3 ease-in-out; }
-.pom-mine .ropes i { background: var(--paper); }
 @keyframes pom-call { 50% { transform: scale(1.08); } }
 .pom-pick { margin: auto 0; display: grid; gap: 18px; color: var(--paper); }
 /* Il centro della maniglia, larga 56px, va da 28px dal bordo sinistro a 28px dal destro: le tacche sono allineate lì. */
@@ -65,7 +64,7 @@ body:has(.pom-mine) { background: var(--red); }
 .pom-ticks i:nth-child(5n + 1)::before { width: 4px; height: 15px; }
 .pom-fine { display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
 .pom-fine button { color: var(--ink); }
-.pom-mine .big.unready { color: var(--paper); background: color-mix(in srgb, var(--ink) 55%, var(--red)); }
+.pom-mine .big.unready { color: var(--paper); --face: color-mix(in srgb, var(--ink) 55%, var(--red)); }
 
 .pom-who { margin: auto 0; display: grid; justify-items: center; gap: 10px; text-align: center; text-wrap: balance; }
 .pom-who h2 { font-size: 24px; overflow-wrap: anywhere; }
@@ -122,6 +121,7 @@ body:has(.pom-mine) { background: var(--red); }
 .pom-rows { list-style: none; padding: 0; display: grid; gap: 4px; }
 .pom-rows li { display: grid; grid-template-columns: 128px 1fr auto; gap: 8px; align-items: baseline; padding: 8px 12px; border-radius: 8px; line-height: 1.25; border: 2px solid transparent; opacity: .7; }
 .pom-rows .right { opacity: 1; background: var(--paper); }
+.pom-rows .pom-own { opacity: 1; border-color: var(--ink); }
 .pom-rows li > span { min-width: 0; display: flex; flex-wrap: wrap; gap: 4px; font-size: 14px; }
 .pom-rows em { font: 400 16px/1 var(--display); }
 .pom-outcome .hint { padding: 2px 0; text-align: center; }
@@ -188,3 +188,19 @@ body:has(.pom-mine) { background: var(--red); }
 .tv .pom-rows li { grid-template-columns: calc(330 * var(--u)) 1fr auto; gap: calc(24 * var(--u)); padding: calc(10 * var(--u)) calc(28 * var(--u)); border-radius: calc(18 * var(--u)); border-width: 0; }
 .tv .pom-rows li > span { gap: calc(10 * var(--u)); font-size: calc(30 * var(--u)); }
 .tv .pom-rows em { font-size: calc(40 * var(--u)); }
+
+/* ---------- il tempo che scorre e il pulsante principale, a tema */
+
+[data-skin=piuomeno] .track > i { height: calc(12 * var(--t)); background: linear-gradient(90deg, var(--blue) 50%, var(--red) 50%); border: 2px solid var(--ink); }
+[data-skin=piuomeno] .big { border-radius: 99px; padding-inline: 54px; }
+[data-skin=piuomeno] .big::before, [data-skin=piuomeno] .big::after { content: ''; position: absolute; top: 50%; inset-inline: 12px auto; width: 32px; height: 32px; margin-top: -16px; border: 0; border-radius: 50%; opacity: 1; background: linear-gradient(#fff 0 0) 50% / 15px 4px no-repeat, var(--red); }
+[data-skin=piuomeno] .big::after { inset-inline: auto 12px; background: linear-gradient(#fff 0 0) 50% / 15px 4px no-repeat, linear-gradient(#fff 0 0) 50% / 4px 15px no-repeat, var(--blue); }
+
+/* ---------- la domanda sta su una cartellina da sondaggio, con la molla in cima */
+
+.pom-question { position: relative; margin-top: 12px; padding-top: 22px; border: 4px solid #8a5a34; }
+.pom-question::before { content: ''; position: absolute; left: 50%; top: -14px; width: 96px; height: 24px; margin-left: -48px; border: 3px solid var(--ink); border-radius: 9px 9px 5px 5px; background: linear-gradient(#d5dae6, #98a0b5); }
+.pom-ask { font: 400 19px/1.1 var(--display); text-align: center; }
+@media (max-height: 700px) { .pom-question { margin-top: 8px; padding: 12px 12px 6px; border-width: 3px; } .pom-question::before { top: -10px; width: 74px; height: 18px; margin-left: -37px; } .pom-ask { font-size: 17px; } }
+.tv .pom-question { margin-top: calc(24 * var(--u)); border-width: calc(9 * var(--u)); }
+.tv .pom-question::before { top: calc(-32 * var(--u)); width: calc(220 * var(--u)); height: calc(52 * var(--u)); margin-left: calc(-110 * var(--u)); border-width: calc(6 * var(--u)); border-radius: calc(20 * var(--u)) calc(20 * var(--u)) calc(10 * var(--u)) calc(10 * var(--u)); }
